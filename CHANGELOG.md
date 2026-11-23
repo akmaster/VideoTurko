@@ -2,6 +2,15 @@
 
 ## v0.1.3 (2026-11-21)
 
+### [v0.1.3] - CHG-056 | 2026-11-23 20:30 | [MERGE/FIX] Upstream PR #11 (RTX 3060 12 GB) Senkronizasyonu & İzole Katkı Dalı (fix-kuyruk-hash)
+- **Etkilenen Dosyalar:** `docs/KART_PROFILLERI.md`, `scripts/kuyruk.ps1`, `.agents/memory/CODEBASE_MAP.md`, `.agents/skills/videoturko-engine-pipeline/SKILL.md`, `CHANGELOG.md`
+- **Kullanıcı Talebi:** "tamam yeniliği çek ve sonra pr oluştur yeniliklerimizi ana projeye yollayalım" & "2 olsun ozaman risksiz olan bu değil mi ?" & "tamam sen yolla ve kural ve skil dosyalarımıda güncelle"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Upstream PR #11 Senkronizasyonu:** Ana depodan (`upstream/main`) yeni eklenen NVIDIA GeForce RTX 3060 12 GB masaüstü kartı profil verisi (`docs/KART_PROFILLERI.md`) sıfır çakışmayla yerel depoya çekildi.
+  2. **İzole Açık Kaynak Katkı Dalı (`fix-kuyruk-hash`):** Kullanıcının Web Studio arayüzü, promptları ve şablonlarının gizliliğini %100 korumak amacıyla ana projeden doğrudan dallanan `fix-kuyruk-hash` oluşturuldu; yalnızca `scripts/kuyruk.ps1` dosyasındaki `.NET SHA256` yedeği commit edildi ve `origin`'e (`akmaster/VideoTurko`) pushlandı.
+  3. **Hafıza & Beceri Entegrasyonu:** `videoturko-engine-pipeline` becerisi ve `CODEBASE_MAP.md` hafızası RTX 3060 12 GB kabul bantları ve kuyruk hash yedeği ile güncellendi.
+- **Doğrulama:** 259 birim testi %100 yeşil; `scripts/denetim.py` statik güvenlik ve gizlilik kapısı GECTI.
+
 ### [v0.1.3] - CHG-055 | 2026-11-23 19:48 | [DOCS/REFACTOR] 2026 Otonom Kural, Beceri ve Karar Mimarisi Senkronizasyonu (GlobalSkill.txt)
 - **Etkilenen Dosyalar:** `.agents/memory/CODEBASE_MAP.md`, `.agents/rules/rules.md`, `.agents/rules/studio-frontend.md`, `.agents/rules/studio-backend.md`, `.agents/rules/engine-scripts.md`, `.agents/rules/tests-qa.md`, `.agents/skills/skill-rules-architect/SKILL.md`, `.agents/skills/videoturko-engine-pipeline/SKILL.md`, `.agents/skills/videoturko-studio-fullstack/SKILL.md`, `.agents/skills/videoturko-quality-gate/SKILL.md`, `.agents/skills/videoturko-multiscene-director/SKILL.md`, `scripts/kuyruk.ps1`, `CHANGELOG.md`
 - **Kullanıcı Talebi:** `<DESKTOP>/GlobalSkill.txt` çerçevesinde rules ve skilleri güncelle, gerekirse yenilerini oluştur ve tablolu rapor sun.
