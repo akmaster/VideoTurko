@@ -14,6 +14,7 @@ __pycache__/
 /*.avi
 /*.mp4
 /tani_raporu.txt
+/istem_*.txt
 
 # yerel ortam ve kisisel dosyalar
 /.venv/

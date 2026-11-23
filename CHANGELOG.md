@@ -2,6 +2,16 @@
 
 ## v0.1.3 (2026-11-21)
 
+### [v0.1.3] - CHG-059 | 2026-11-23 23:55 | [DOCS/PROFILE] NVIDIA GeForce RTX 3070 Ti 8 GB Masaüstü Kart Profili, Test Raporu ve Upstream Senkronizasyonu
+- **Etkilenen Dosyalar:** `docs/KART_PROFILLERI.md`, `docs/RTX3070TI_TEST_RAPORU.md`, `scripts/kuyruk.ps1`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
+- **Kullanıcı Talebi:** "kendi ekran kartı bilgilerimi ekleyebilir miyim belgelerde 3070ti desktop göremedim" & "prompt vs kişisel bilgi yok değil mi" & "tamam herşey ihallet"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Upstream (PR #12-#15 ve 5ee40f9) Senkronizasyonu:** Ana depodan gelen topluluk kart profilleri (RTX 3060 Laptop unit 1/2, RTX 3060 Ti Linux 5s) ve `scripts/kuyruk.ps1` hash güvenlik fallback'i (`HASHYOK-<guid>`) eksiksiz senkronize edildi.
+  2. **RTX 3070 Ti 8 GB Masaüstü Profili (`docs/KART_PROFILLERI.md`):** Ampere masaüstü grubuna 8 GB VRAM, sm_86, `stock_cuda12` motoru ve 192 kareye kadar tek aşamalı sorunsuz üretim verileri (323–332 sn, tepe VRAM 7456 MiB) çift dilli (TR/EN) olarak eklendi.
+  3. **Ayrıntılı Test Raporu (`docs/RTX3070TI_TEST_RAPORU.md`):** 90, 107, 175 ve 192 karelik gerçek üretim ölçümleri, VRAM tepe ve boş marj değerleri, masaüstü ekran yükü toleransı ve kalite kapısı metrikleri hiçbir kişisel veri veya prompt sızıntısı olmadan (sıfır PII) belgelendi.
+  4. **İzole PR Dalı (`add-rtx3070ti-profil`):** `upstream/main` tabanlı, yalnızca profil ve dokümantasyonu içeren tertemiz bir dal oluşturulup `origin` deposuna pushlandı; ana depoya (`alexturkey/VideoTurko`) tek tıkla PR açılmaya hazırlandı.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (SONUC: GECTI), `git diff --staged` (0 sızıntı), birim testler %100 yeşil.
+
 ### [v0.1.3] - CHG-058 | 2026-11-23 22:45 | [FEAT/UI/DIRECTOR] Otomatik Film Zinciri (Storyboard) Adım Adım Sahne Onay Modu & Yeniden Çekim (Interactive Approval Mode)
 - **Etkilenen Dosyalar:** `scripts/otomatik_film.py`, `studio/server.py`, `studio/index.html`, `studio/style.css`, `studio/app.js`, `tests/test_otomatik_film.py`, `tests/test_studio_backend.py`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
 - **Kullanıcı Talebi:** "🎬 Otomatik Film Zinciri (Storyboard) onaylamalı mod getir. video teker teker kullanıcı onayladıkça oluşsun. meslea 2. sahne oluşturuldu kullanıcı beğenmezse tekrar oluştur desin ve önceki silinip tekrar oluşturulsun"
