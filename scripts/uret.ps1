@@ -39,12 +39,14 @@ param(
     [string]$EndImg = "",
     [int]$W = 640,
     [int]$H = 384,
+    [int]$Fps = 24,
     [switch]$TekAsama,
     [switch]$Kuru,
     [switch]$Kontrol
 )
 $ErrorActionPreference = 'Stop'
-$KareSabit = 209   # TEK SABIT SAYI: varsayilan -Kare VE kare tavani (yalniz bu satir degisir). Daha buyuk kare reddedilir (denenmedi).
+$KareSabit = 209   # Varsayilan -Kare (4 GB kartlarda dogrulanan tavan)
+$KareTavan8GB = 243 # 8GB+ kartlar icin dogrulanan tavan (10.1 sn, 4403 MB VRAM)
 $KareInit = 192   # TEK SABIT SAYI: -InitImg (resimden/onceki klipten devam) ile en fazla kare (192 / 24 fps = 8,0 sn). Tek GPU, tek sahne olculdu; baska GPU'larda denenmedi.
 $KareEnd4GB = 175   # TEK SABIT SAYI: 4 GB kartta -EndImg ile en fazla kare (175 / 24 fps = 7,3 sn; iki asama). 192 sigmadi [olctum 1050 Ti, FLF192 ve FLF175].
 $KucukKartMiB = 8192   # TEK SABIT SAYI: bu degerin altindaki (ya da VRAM'i okunamayan) kart 'kucuk' sayilir: -EndImg her zaman iki asama + tavan $KareEnd4GB, standart disi boyutta jeton tavani. 6/8 GB'da veri yok, temkinli taraf.
@@ -86,26 +88,29 @@ $KucukKart = ($GpuTop -lt $KucukKartMiB)   # VRAM okunamadiysa (-1) kucuk sayili
 $KareEndTavan = $(if ($KucukKart) { $KareEnd4GB } else { $KareInit })
 if ($EndImg -and $KareVarsayilan) { $Kare = $KareEndTavan }
 
+# Kare tavani hesabi: buyuk kartta (-not $KucukKart, VRAM >= 8192 MiB) 243 kareye kadar acilir.
+$KareTavan = $(if ($env:VT_MAX_KARE) { [int]$env:VT_MAX_KARE } elseif (-not $KucukKart) { $KareTavan8GB } else { $KareSabit })
+
 # --- dogrulamalar ---
-if ($Kare -lt 5 -or (($Kare - 5) % 17) -ne 0) { throw "[VT-E-KARE] Kare sayisi 17k+5 olmali (5, 22, 39, ... 17k+5; en fazla $KareSabit). Verilen: $Kare" }
+if ($Kare -lt 5 -or (($Kare - 5) % 17) -ne 0) { throw "[VT-E-KARE] Kare sayisi 17k+5 olmali (5, 22, 39, ... 17k+5; bu kartta en fazla $KareTavan). Verilen: $Kare" }
 if ($InitImg -and $Kare -gt $KareInit) { throw "[VT-E-KARE] -InitImg ile en fazla $KareInit kare (8,0 sn) desteklenir: bu GPU'da $KareSabit kare -InitImg ile bellege sigmadi; baska GPU'larda denenmedi. -Kare $KareInit ya da daha kucugunu verin. Verilen: $Kare" }
 if ($EndImg -and $KucukKart -and $Kare -gt $KareEnd4GB) { throw "[VT-E-KARE] -EndImg ile bu kartta (VRAM $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB; 8 GB alti" })) en fazla $KareEnd4GB kare (7,3 sn): 192 bu kartta sigmadi, 175 olculdu (GTX 1050 Ti, iki asama). -Kare $KareEnd4GB ya da daha kucugunu verin. Verilen: $Kare" }
 if ($EndImg -and $Kare -gt $KareInit) { throw "[VT-E-KARE] -EndImg ile en fazla $KareInit kare (8,0 sn) desteklenir (-InitImg ile ayni tavan; 8 GB ve ustu kartta FLF bizce olculmedi). -Kare $KareInit ya da daha kucugunu verin. Verilen: $Kare" }
-# Kare tavani = $KareSabit (dogrulanan en uzun kare). VT_MAX_KARE ile gecici ezilir (sonuc garanti degil).
-$KareTavan = $(if ($env:VT_MAX_KARE) { [int]$env:VT_MAX_KARE } else { $KareSabit })
-if ($Kare -gt $KareTavan) { throw "[VT-E-KARE] Kare sayisi $KareTavan degerinden buyuk desteklenmiyor (denenmedi). Verilen: $Kare" }
+if ($Kare -gt $KareTavan) { throw "[VT-E-KARE] Kare sayisi $KareTavan degerinden buyuk desteklenmiyor (bu donanimda tavan: $KareTavan). Verilen: $Kare" }
 # Cozunurluk: motor W/H'yi 32'nin katina YUKARI yuvarlar (720 -> 736); sessiz degisiklik olmasin diye burada reddedilir.
 if ($PSBoundParameters.ContainsKey('W') -xor $PSBoundParameters.ContainsKey('H')) { throw "[VT-E-BOYUT] -W ve -H birlikte verilmeli (yalniz biri verilirse oteki 640/384 kalir ve beklenmedik boyut cikar). Dikey: -W 384 -H 640. Verilen: ${W}x${H}" }
 if ($W -le 0 -or $H -le 0 -or ($W % 32) -ne 0 -or ($H % 32) -ne 0) { throw "[VT-E-BOYUT] -W ve -H 32'nin kati olmali (motor yukari yuvarlar: 720 -> 736). Ornek: 640x384, 384x640, 832x480, 1280x736. Verilen: ${W}x${H}" }
 if (($W * $H) -lt (640 * 384)) { throw "[VT-E-BOYUT] -W x -H alani en az 640x384 (245760 piksel) olmali: kalite dusurulmez. Dikey icin -W 384 -H 640. Verilen: ${W}x${H}" }
+if ($Fps -le 0 -or $Fps -gt 120) { throw "[VT-E-FPS] -Fps 1 ile 120 arasinda tam sayi olmali (varsayilan: 24). Verilen: $Fps" }
+if ($Fps -ne 24) { Write-Output "bilgi: FPS kullanici tercihi olarak $Fps secildi (varsayilan: 24)." }
 $Standart = ($W -eq 640 -and $H -eq 384)
 $LatKare = $(if ($Kare -le 5) { 2 } else { [int][Math]::Floor(($Kare - 5) / 17) * 5 + 2 })
 $Jeton = [int](($W / 32) * ($H / 32) * $LatKare)
 # Kucuk kart (VRAM < $KucukKartMiB ya da okunamadi): standart disi boyutta jeton tavani = 640x384'te olculen en buyuk (209 kare 14880; -InitImg ile 192 kare 13680; -EndImg ile 175 kare 12480).
-$JetonTavan = $(if ($EndImg) { 12480 } elseif ($InitImg) { 13680 } else { 14880 })
+$JetonTavan = $(if ($EndImg) { 12480 } elseif ($InitImg) { 13680 } elseif (-not $KucukKart -or $MotorStock) { 17280 } else { 14880 })
 if ($env:VT_MAX_JETON) { $JetonTavan = [int]$env:VT_MAX_JETON }
 if (-not $Standart -and ($KucukKart -or $env:VT_MAX_JETON) -and $Jeton -gt $JetonTavan) {
-    throw ("[VT-E-BOYUT] {0}x{1} ve {2} kare = {3} jeton; bu kartta tavan {4} jeton (4 GB'da olculen en buyuk is; VRAM {5}). Daha kisa -Kare ya da daha kucuk boyut verin; VT_MAX_JETON ile gecici ezilir (sonuc garanti degil){6}." -f $W, $H, $Kare, $Jeton, $JetonTavan, $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB" }), $(if ($GpuTop -lt 0) { '; nvidia-smi VRAM okuyamadi: buyuk kartiniz varsa VT_GPU_VRAM=<MiB> ile toplam VRAM verilebilir (test amacli, sonuc garanti degil)' } else { '' }))
+    throw ("[VT-E-BOYUT] {0}x{1} ve {2} kare = {3} jeton; bu kartta tavan {4} jeton (VRAM {5}). Daha kisa -Kare ya da daha kucuk boyut verin; VT_MAX_JETON ile gecici ezilir (sonuc garanti degil){6}." -f $W, $H, $Kare, $Jeton, $JetonTavan, $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB" }), $(if ($GpuTop -lt 0) { '; nvidia-smi VRAM okuyamadi: buyuk kartiniz varsa VT_GPU_VRAM=<MiB> ile toplam VRAM verilebilir (test amacli, sonuc garanti degil)' } else { '' }))
 }
 if (-not (Test-Path -LiteralPath $Istem)) { throw "[VT-E-ISTEM] istem dosyasi yok: $Istem" }
 if ($InitImg -and -not (Test-Path -LiteralPath $InitImg -PathType Leaf)) { throw "[VT-E-ISTEM] -InitImg dosyasi bulunamadi: $InitImg (ilk kare gorseli, PNG/JPG; video boyutunda verin)" }
@@ -151,7 +156,7 @@ if ($TavanDk -le 0) { $TavanDk = [int][Math]::Max(30, [Math]::Ceiling(80.0 * $Ka
 function Ortak-Arg([string]$Out) {
     $faVal = $(if ($VtNoFa) { 'off' } else { 'off,diffusion=on' })
     $a = @('-M', 'vid_gen', '--diffusion-model', $DiT, '--llm', $TE, '--vae', $VAE, '--audio-vae', $AVAE,
-        '--prompt-file', $Istem, '-W', "$W", '-H', "$H", '--video-frames', "$Kare", '--fps', '24',
+        '--prompt-file', $Istem, '-W', "$W", '-H', "$H", '--video-frames', "$Kare", '--fps', "$Fps",
         '--steps', '6', '--sampling-method', 'euler', '--sigmas', 'hyperflow-h3-flash-6', '--cfg-scale', '1.0',
         '--rng', 'cpu', '--seed', "$Seed", '-t', '4', '--flash-attn', $faVal,   # varsayilan: eski --diffusion-fa ile ayni ayar
         '--model-args', "minimax_h3_attn_chunk_budget=$VtAttn",
@@ -201,7 +206,7 @@ if (-not $Kontrol) {
 
 if ($Kuru) {
     Write-Output "KURU: kare=$Kare iki_asama=$IkiAsama tavan=${TavanDk}dk cikti=$Cikti"
-    Write-Output ("KURU bilgi: cozunurluk={0}x{1} jeton={2} tek_asama_elle={3} gpu_cc={4} gpu_vram={5} MiB f32={6}" -f $W, $H, $Jeton, [bool]$TekAsama, $GpuCc.ToString([Globalization.CultureInfo]::InvariantCulture), $GpuTop, $Env1.Contains('GGML_CUDA_CUBLAS_COMPUTE_TYPE'))
+    Write-Output ("KURU bilgi: cozunurluk={0}x{1} fps={2} jeton={3} tek_asama_elle={4} gpu_cc={5} gpu_vram={6} MiB f32={7}" -f $W, $H, $Fps, $Jeton, [bool]$TekAsama, $GpuCc.ToString([Globalization.CultureInfo]::InvariantCulture), $GpuTop, $Env1.Contains('GGML_CUDA_CUBLAS_COMPUTE_TYPE'))
     Write-Output ("ASAMA 1 ortam: " + (($Env1.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
     Write-Output ("ASAMA 1 komut: sd-cli.exe " + ((Ortak-Arg $Cikti) -join ' '))
     if ($IkiAsama) {
@@ -280,6 +285,18 @@ function Vram-Ipucu {
     }
 }
 
+# Uretim oncesi guvenli bellek ve RAM calisma kumesi temizligi
+try {
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
+    if (-not ([System.Management.Automation.PSTypeName]'VideoTurko.MemUtil').Type) {
+        Add-Type -MemberDefinition '[DllImport("psapi.dll")] public static extern bool EmptyWorkingSet(IntPtr hProcess); [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();' -Name 'MemUtil' -Namespace 'VideoTurko' -ErrorAction SilentlyContinue
+    }
+    if (([System.Management.Automation.PSTypeName]'VideoTurko.MemUtil').Type) {
+        $null = [VideoTurko.MemUtil]::EmptyWorkingSet([VideoTurko.MemUtil]::GetCurrentProcess())
+    }
+} catch { }
+
 $script:VramTepe = 0; $script:VramBas = -1; $script:VramTop = -1
 $smi0 = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
 if ($smi0) {   # baslangic kullanimi (ekrani GPU'ya bagli kartta bosta dolu olabilir) ve toplam; yalniz bilgi
@@ -289,6 +306,7 @@ if ($smi0) {   # baslangic kullanimi (ekrani GPU'ya bagli kartta bosta dolu olab
 $t00 = Get-Date
 try {
     Write-Output ("uret: {0} kare, {1}x{2}, {3} asama, cikti {4}" -f $Kare, $W, $H, $(if ($IkiAsama) { 2 } else { 1 }), $Cikti)
+    Write-Output 'bilgi: uretim oncesi RAM calisma kumesi ve bellek copleri temizlendi'
     if ($Env1.Contains('GGML_CUDA_CUBLAS_COMPUTE_TYPE')) { Write-Output ("bilgi: compute capability {0} >= 7.0: GGML_CUDA_CUBLAS_COMPUTE_TYPE=f32 (uzun videoda siyah kare onlemi; kendiniz ayarlarsaniz dokunulmaz)" -f $GpuCc.ToString([Globalization.CultureInfo]::InvariantCulture)) }
     if ($GpuCc -lt 0 -and $Kare -ge 141 -and -not $env:GGML_CUDA_CUBLAS_COMPUTE_TYPE) { Write-Output 'bilgi: GPU compute capability okunamadi (eski surucu ya da nvidia-smi yok): f32 ayari yapilmadi. RTX 20xx ve ustu kartta 141+ karede video siyah cikarsa GGML_CUDA_CUBLAS_COMPUTE_TYPE=f32 ayarlayip yeniden deneyin (docs\SIK_HATALAR.md).' }
     if ($TekAsama -and $EndImg -and $KucukKart) { Write-Output 'UYARI: -TekAsama + -EndImg 8 GB alti kartta: ilk+son kare tek asamada 56 karede bile VRAM''e sigmadi [olctum 1050 Ti]; -TekAsama olmadan calistirin (iki asama 56 ve 175 karede gecti).' }

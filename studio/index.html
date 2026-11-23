@@ -1,0 +1,2576 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VideoTurko Studio — 4GB GPU Video Üretim İstasyonu</title>
+  <link rel="stylesheet" href="style.css?v=20261123_0310">
+</head>
+<body>
+  <!-- Floating Toast Notifications Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Header Bar -->
+  <header class="studio-header">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="5 3 19 12 5 21 5 3" fill="currentColor"></polygon>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>VideoTurko <span class="badge-brand">Studio</span></h1>
+        <p class="brand-subtitle">MiniMax H3 • 4GB (209k) & 8GB+ (243k / 10.1s) Optimize • Çoklu Sahnede Sınırsız Film</p>
+      </div>
+    </div>
+
+    <div class="system-hud">
+      <div class="hud-item" title="Aktif Grafik İşlemci">
+        <span class="hud-dot dot-emerald" id="gpuStatusDot"></span>
+        <div class="hud-label-val">
+          <span class="hud-label">GPU</span>
+          <span class="hud-val" id="gpuName">Yoklanıyor...</span>
+        </div>
+      </div>
+
+      <div class="hud-item" title="GPU Çekirdek ve VRAM Kullanımı">
+        <div class="hud-label-val">
+          <span class="hud-label">GPU / VRAM</span>
+          <span class="hud-val" id="gpuVram">-- / -- MB</span>
+        </div>
+        <div class="mini-bar-bg">
+          <div class="mini-bar-fill" id="vramMiniBar" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="hud-item" title="CPU ve Sistem RAM Yükü">
+        <div class="hud-label-val">
+          <span class="hud-label">CPU / RAM</span>
+          <span class="hud-val" id="headerCpuRam">--% / --%</span>
+        </div>
+      </div>
+
+      <div class="hud-item" id="hudMemCleanItem" title="RAM ve GPU Önbelleğini Güvenle Temizle">
+        <button type="button" id="btnCleanMemory" class="btn-hud-notif" style="border: 1px solid rgba(16, 185, 129, 0.35);" title="RAM çalışma kümesini ve GPU önbelleğini işletim sistemine iade et">
+          <span>🧹</span>
+          <span class="badge badge-subtle" id="cleanMemBadge">RAM Boşalt</span>
+        </button>
+      </div>
+
+      <div class="hud-item" title="Motor ve Model Durumu">
+        <span class="badge badge-info" id="systemStateBadge">Hazırlanıyor</span>
+      </div>
+
+      <div class="hud-item" id="hudQueueItem" title="Bekleyen Kuyruk Görevleri">
+        <button type="button" id="btnToggleQueueDrawer" class="btn-hud-queue">
+          <span class="hud-label">Kuyruk</span>
+          <span class="badge badge-brand" id="queueCountBadge">0</span>
+        </button>
+      </div>
+
+      <div class="hud-item" id="hudNotifItem" title="Masaüstü ve Sesli Bildirimler">
+        <button type="button" id="btnToggleNotif" class="btn-hud-notif" title="Bildirim Ayarları (Masaüstü & Ses)">
+          <span id="notifIcon">🔔</span>
+          <span class="badge badge-success" id="notifBadge">Bildirim Açık</span>
+        </button>
+      </div>
+
+      <div class="hud-item">
+        <span class="badge badge-outline" id="serverConnBadge">127.0.0.1</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="studio-layout">
+    
+    <!-- LEFT COLUMN: Control Panel -->
+    <section class="control-panel">
+      <div class="panel-header">
+        <h2>Kontrol & Üretim Parametreleri</h2>
+        <span class="panel-tip" title="MiniMax H3 model eğitim standardı: 6 çıkarım adımı, CFG 1.0, 24 FPS taban hız">Kalite Sabit: 6 adım • CFG 1.0 • 24 FPS Taban</span>
+      </div>
+
+      <!-- Studio Production Mode (Video vs Photo) -->
+      <div class="card card-mode-switch">
+        <div class="mode-switch-group">
+          <button type="button" id="btnModeVideo" class="btn-mode-tab active" data-mode="video">
+            <span class="mode-icon">🎬</span>
+            <div class="mode-text">
+              <span class="mode-title">Video Modu</span>
+              <span class="mode-desc" id="modeVideoDesc">Seçili: 209k • 8.7s (24 FPS)</span>
+            </div>
+          </button>
+          <button type="button" id="btnModePhoto" class="btn-mode-tab" data-mode="photo">
+            <span class="mode-icon">📸</span>
+            <div class="mode-text">
+              <span class="mode-title">Fotoğraf Modu</span>
+              <span class="mode-desc" id="modePhotoSubDesc">FLUX.1 Schnell • Fotogerçekçi</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Photo Engine Selector (Visible only in Photo Mode) -->
+        <div id="photoEngineSelector" class="photo-engine-selector" style="display: none;">
+          <div class="engine-selector-header">
+            <div class="engine-header-left">
+              <span class="engine-label">Fotoğraf Motoru:</span>
+              <span class="engine-sublabel">Model tercihinizi belirleyin</span>
+            </div>
+            <span id="badgeEngineStatus" class="badge badge-success">💎 FLUX.1 Schnell Aktif</span>
+          </div>
+          <div class="engine-pills-row">
+            <button type="button" id="btnEngineFlux" class="btn-engine-pill active" data-engine="flux">
+              <span class="engine-pill-icon">💎</span>
+              <div class="engine-pill-info">
+                <span class="engine-pill-title">FLUX.1 Schnell <span class="tag-engine-rec">Önerilen</span></span>
+                <span class="engine-pill-desc">Fotogerçekçi • Cilt Dokusu • Sıfır Plastiklik</span>
+              </div>
+            </button>
+            <button type="button" id="btnEngineSdxl" class="btn-engine-pill" data-engine="sdxl">
+              <span class="engine-pill-icon">⚡</span>
+              <div class="engine-pill-info">
+                <span class="engine-pill-title">SDXL Lightning</span>
+                <span class="engine-pill-desc">Hızlı Üretim • ~4-6 Saniye</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Preset Selector -->
+      <div class="card card-presets">
+        <div class="card-header-compact">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <label class="section-title">Hızlı Şablonlar</label>
+            <span class="badge badge-subtle">Kişisel Taslaklar</span>
+          </div>
+          <button type="button" id="btnOpenSavePresetModal" class="btn-tool btn-tool-accent" title="Mevcut istem ve ayarları yeni bir hızlı şablon olarak kaydet">
+            + Şablon Kaydet
+          </button>
+        </div>
+        <div class="preset-buttons" id="presetButtons">
+          <!-- Dinamik olarak app.js tarafından doldurulur -->
+        </div>
+      </div>
+
+      <!-- Character Presets / Actor Lock -->
+      <div class="card card-characters">
+        <div class="card-header-compact">
+          <div class="char-header-title">
+            <span class="section-title">🎭 Sabit Karakter Kütüphanesi</span>
+            <span class="badge badge-subtle">Aktör Kilidi</span>
+          </div>
+          <button type="button" id="btnOpenNewCharModal" class="btn-tool btn-tool-accent" title="Yeni sabit aktör/karakter ekle">
+            + Yeni Karakter
+          </button>
+        </div>
+        <p class="card-hint">Karaktere tıklayarak sahneye çağırın; prompt ve aktör referansı otomatik bağlanır.</p>
+        <div class="character-chips-row" id="characterChipsRow">
+          <!-- Populated dynamically by app.js -->
+        </div>
+      </div>
+
+      <!-- Prompt Input Section -->
+      <div class="card">
+        <div class="card-header-compact">
+          <label for="promptInput" class="section-title">Video İstemi (Prompt)</label>
+          <div class="counter-group">
+            <span id="charCount" class="counter-badge">0 karakter</span>
+            <span id="tokenApprox" class="counter-badge">~0 jeton</span>
+          </div>
+        </div>
+        <textarea id="promptInput" class="studio-textarea" rows="5" placeholder="Tek kesintisiz çekim, 4 eşit zaman dilimi ve ses katmanı içeren isteminizi buraya yazın..."></textarea>
+        
+        <div class="prompt-tools">
+          <button type="button" id="btnOptimizeAndDistributePrompt" class="btn-tool btn-tool-optimize" title="Yapay zekâ çıktısını analiz eder; istemi temizler, kare sayısı, süre, 4 zaman dilimi ve ses katmanlarına otomatik dağıtır">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+            </svg>
+            ✨ Optimize Et & Alanlara Dağıt
+          </button>
+          <button type="button" id="btnToggleSlices" class="btn-tool">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 6h16M4 12h16M4 18h16"></path>
+            </svg>
+            4 Zaman Dilimi Düzenleyici
+          </button>
+          <button type="button" id="btnFormatPrompt" class="btn-tool" title="VideoTurko standart biçimine hizalar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            Biçimlendir
+          </button>
+          <button type="button" id="btnOpenPromptGuideModal" class="btn-tool" style="border: 1px solid rgba(59, 130, 246, 0.4); color: #60a5fa;" title="İstem Yazım Rehberi ve Diğer Yapay Zekalar için Agent Sistem İstemi">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+            📖 İstem Rehberi & AI Agent
+          </button>
+          <button type="button" id="btnClearPrompt" class="btn-tool btn-tool-danger">
+            Temizle
+          </button>
+        </div>
+
+        <!-- Photo & Face Preservation Guide -->
+        <div class="prompt-guide-box" id="photoPromptGuide" style="display: none;">
+          <div class="guide-header">
+            <span class="guide-icon">💡</span>
+            <strong>Yüzü Bozmadan Kaliteli Fotoğraf Üretme İpuçları:</strong>
+          </div>
+          <ul class="guide-list">
+            <li><strong>Dil:</strong> Görsel modelleri (FLUX.1 ve SDXL) en yüksek detayı İngilizce istemlerde verir. İstemlerinizi İngilizce yazın.</li>
+            <li><strong>Yüz Özelliklerini Tarif Edin:</strong> Referans fotoğraftaki kişinin ana hatlarını isteme ekleyin (Örn: <em>"woman with dark red hair and bangs, red lipstick, warm smile, detailed skin, 8k portrait"</em>).</li>
+            <li><strong>Dönüşüm Gücü:</strong> Yüzün birebir aynı kalması için aşağıdaki ayarı <strong>0.30 (Yüzü Koru)</strong> seviyesinde tutun.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 4 Time Slices Builder (Collapsible) -->
+      <div class="card card-slices" id="slicesContainer" style="display: none;">
+        <div class="card-header-compact">
+          <div class="slice-title-group">
+            <span class="section-title">4 Zaman Dilimi İnşası</span>
+            <span class="slice-rule-info">Kesintisiz tek çekim kuralı: 4 eşit zaman dilimi</span>
+          </div>
+        </div>
+
+        <div class="slices-grid">
+          <div class="slice-box">
+            <div class="slice-badge" id="sliceLabel1">[0 to 2.2 s]</div>
+            <input type="text" id="sliceInput1" class="studio-input" placeholder="1. Çeyrek aksiyonu (örn. adam kameraya doğru yürümeye başlar...)">
+          </div>
+          <div class="slice-box">
+            <div class="slice-badge" id="sliceLabel2">[2.2 to 4.4 s]</div>
+            <input type="text" id="sliceInput2" class="studio-input" placeholder="2. Çeyrek aksiyonu (örn. orta yakın plana girer, gülümser...)">
+          </div>
+          <div class="slice-box">
+            <div class="slice-badge" id="sliceLabel3">[4.4 to 6.5 s]</div>
+            <input type="text" id="sliceInput3" class="studio-input" placeholder="3. Çeyrek aksiyonu (örn. kameraya bakar, repliği söyler...)">
+          </div>
+          <div class="slice-box">
+            <div class="slice-badge" id="sliceLabel4">[6.5 to 8.7 s]</div>
+            <input type="text" id="sliceInput4" class="studio-input" placeholder="4. Çeyrek aksiyonu (örn. neşeyle gülerek başını sallar...)">
+          </div>
+        </div>
+
+        <div class="slice-meta-group">
+          <label class="sub-label">Karakter & Ortam & Sinematik Doku:</label>
+          <input type="text" id="sliceDesc" class="studio-input" placeholder="örn. a Turkish man in his 30s wearing casual sweater... photorealistic cinematic style, 35mm grain">
+        </div>
+
+        <button type="button" id="btnApplySlices" class="btn-action-secondary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          4 Dilimi Birleştir ve İsteme Yaz
+        </button>
+      </div>
+
+      <!-- Duration & Frame Count Selector (17k+5) -->
+      <div class="card">
+        <div class="card-header-compact">
+          <label class="section-title">Kare Sayısı & Süre (17k + 5 Kuralı)</label>
+          <span class="frame-live-indicator">
+            <strong id="valFrames">209</strong> kare • <strong id="valSeconds">8.7</strong> sn
+            <span class="badge badge-success" id="frameEstDurationBadge" title="Tahmini Üretim Süresi">⚡ Tahmini: ~3.0 Dk</span>
+          </span>
+        </div>
+
+        <div class="frame-slider-container">
+          <input type="range" id="frameSlider" min="0" max="11" step="1" value="9" class="studio-slider">
+          <div class="frame-steps-row" id="frameStepsRow">
+            <!-- Discrete buttons populated by JS -->
+          </div>
+        </div>
+
+        <!-- Inference FPS Selector -->
+        <div class="fps-selector-container">
+          <div class="fps-header-row">
+            <label class="sub-label">Video Kare Hızı (FPS):</label>
+            <span class="badge badge-success" id="fpsBadge">24 FPS (MiniMax H3 Model Standardı)</span>
+          </div>
+          <div class="fps-pills-row" id="fpsPillsRow">
+            <button type="button" class="btn-fps-pill active" data-fps="24" title="MiniMax H3 Doğal Model Hızı (Tavizsiz 24 FPS • Şarkı, Konuşma ve Müzik Doğal Hızında)">24 FPS <small>(Doğal)</small></button>
+            <button type="button" class="btn-fps-pill" data-fps="30" title="Standart TV/Web Video Hızı (Süreyi ve sesi bozmadan 30 FPS akıcılık)">30 FPS <small>(Akıcı)</small></button>
+            <button type="button" class="btn-fps-pill" data-fps="60" title="Yüksek Hızlı Akıcı Çıkarım (Süreyi ve sesi bozmadan 60 FPS enterpolasyon)">60 FPS <small>(Ultra Akıcı)</small></button>
+          </div>
+          <div class="fps-info-hint" id="fpsInfoHint" style="font-size: 11px; opacity: 0.85; margin-top: 5px; color: var(--accent-cyan, #00f2fe);">
+            💡 <strong>Model Standardı Kilitli:</strong> MiniMax H3 yapay zekası doğal olarak 24 FPS hızında üretir; insan sesleri ve şarkılar bu hızda kusursuzdur. 30 ve 60 FPS seçenekleri sesi bozmadan hareket vektörleriyle görsel akıcılık sağlar.
+          </div>
+        </div>
+
+        <div class="stage-info-banner" id="stageBanner">
+          <div class="stage-icon" id="stageIcon">🛡️</div>
+          <div class="stage-details">
+            <span class="stage-title" id="stageTitle">2-Aşama Bellek Yalıtımlı Mod (>= 124 kare)</span>
+            <span class="stage-desc" id="stageDesc">Önce DiT süreci çalışır, latent diske yazılır ve bellek tamamen boşaltılarak ayrı VAE sürecine geçilir. 4GB VRAM garantisi.</span>
+          </div>
+        </div>
+
+        <!-- Turbo / Single Process Mode Switcher (for 8GB+ GPU: RTX 3070 Ti) -->
+        <div class="turbo-mode-card" id="turboModeCard">
+          <div class="turbo-left">
+            <div class="turbo-icon">⚡</div>
+            <div class="turbo-info">
+              <div class="turbo-title-row">
+                <span class="turbo-title">Stok Turbo Modu (Tek Süreç / ~3 Dk)</span>
+                <span class="badge badge-brand" id="turboBadge">RTX 3070 Ti (8GB)</span>
+              </div>
+              <span class="turbo-desc" id="turboDesc">İki aşamayı kapatır; video ve ses tamamen bellekten üretilir (~4 kat daha hızlı).</span>
+            </div>
+          </div>
+          <label class="switch-toggle" title="Tek Süreç Turbo Modunu Aç/Kapat">
+            <input type="checkbox" id="checkSingleProcess" checked>
+            <span class="slider-toggle"></span>
+          </label>
+        </div>
+
+        <div class="cap-warning" id="flfCapWarning" style="display: none;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <span id="flfCapWarningText">İlk/Son kare referansı aktifken donanım güvenliği için maksimum kare 192 (8.0s) ile sınırlandırılır.</span>
+        </div>
+      </div>
+
+      <!-- First & Last Frame (FLF) Section -->
+      <div class="card">
+        <div class="card-header-compact">
+          <div class="flf-header-title-group">
+            <label class="section-title">İlk & Son Kare Referansları (Görselden Videoya)</label>
+            <span class="badge badge-subtle">Opsiyonel</span>
+          </div>
+          <button type="button" id="btnOpenCollageModal" class="btn-tool btn-tool-accent" title="2-4 resmi birleştirerek tek bir referans karesi oluştur">
+            🖼️ Resimleri Birleştir (Kolaj)
+          </button>
+        </div>
+        <p class="card-hint">Yüklenen ilk ve son kareler arasında akıcı ve tutarlı hareket üretilir.</p>
+
+        <div class="flf-grid">
+          <!-- First Frame (InitImg) -->
+          <div class="flf-dropzone" id="initDropzone">
+            <input type="file" id="initFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
+            <div class="flf-placeholder" id="initPlaceholder">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span>İlk Kare (`-InitImg`)</span>
+              <small>Sürükle veya Seç</small>
+            </div>
+            <div class="flf-preview-box" id="initPreviewBox" style="display: none;">
+              <img id="initPreviewImg" src="" alt="İlk Kare">
+              <button type="button" class="btn-flf-remove" id="btnInitRemove" title="Kaldır">✕</button>
+              <span class="flf-tag">İlk Kare</span>
+            </div>
+          </div>
+
+          <!-- Last Frame (EndImg) -->
+          <div class="flf-dropzone" id="endDropzone">
+            <input type="file" id="endFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
+            <div class="flf-placeholder" id="endPlaceholder">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span>Son Kare (`-EndImg`)</span>
+              <small>Sürükle veya Seç</small>
+            </div>
+            <div class="flf-preview-box" id="endPreviewBox" style="display: none;">
+              <img id="endPreviewImg" src="" alt="Son Kare">
+              <button type="button" class="btn-flf-remove" id="btnEndRemove" title="Kaldır">✕</button>
+              <span class="flf-tag">Son Kare</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto Aspect Ratio Notification -->
+        <div id="photoAspectBanner" class="aspect-match-banner" style="display: none;">
+          <span class="aspect-icon">📐</span>
+          <div class="aspect-text">
+            <strong id="aspectMatchTitle">En-Boy Oranı: Dikey Algılandı</strong>
+            <span id="aspectMatchDesc">Fotoğrafın basılmasını ve yüzün bozulmasını önlemek için çözünürlük otomatik olarak 768x1024 dikey portreye ayarlandı.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- I2I Strength & Face Preservation (Photo Mode) -->
+      <div class="card card-photo-strength" id="photoStrengthCard" style="display: none;">
+        <div class="card-header-compact">
+          <div class="strength-title-group">
+            <span class="section-title">🎭 Yüz Koruma & Dönüşüm Gücü (Strength)</span>
+            <span class="strength-val-badge" id="valStrengthBadge">0.30</span>
+          </div>
+          <span class="badge badge-accent">I2I Kontrolü</span>
+        </div>
+        <p class="card-hint">
+          Referans görselin ne kadar korunacağını belirler. <strong>Yüzün bozulmaması için 0.25 - 0.35 önerilir.</strong>
+        </p>
+
+        <div class="strength-slider-container">
+          <input type="range" id="strengthSlider" min="0.10" max="0.80" step="0.05" value="0.30" class="studio-slider">
+          <div class="strength-ticks-row">
+            <span>0.10 (Minimum Değişim)</span>
+            <span class="tick-rec">0.30 (🛡️ Yüz Koruma)</span>
+            <span>0.45 (Dengeli)</span>
+            <span>0.65 (🎨 Yaratıcı)</span>
+          </div>
+        </div>
+
+        <div class="strength-preset-buttons">
+          <button type="button" class="btn-strength-pill active" data-val="0.30">
+            <strong>🛡️ Yüzü Koru (%100 Kimlik - 0.30)</strong>
+            <small>Yüz hatları, gözler ve gülüş tamamen korunur; stil, ışık ve doku yenilenir.</small>
+          </button>
+          <button type="button" class="btn-strength-pill" data-val="0.45">
+            <strong>⚖️ Dengeli Dönüşüm (0.45)</strong>
+            <small>Kişi tanınır kalır; saç stili, kıyafet ve ortam isteme göre değişir.</small>
+          </button>
+          <button type="button" class="btn-strength-pill" data-val="0.65">
+            <strong>🎨 Yaratıcı Değişim (0.65)</strong>
+            <small>Yalnızca kaba silüet ve poz korunur; yüz yeni baştan çizilir.</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- Audio Controls -->
+      <div class="card">
+        <div class="card-header-compact">
+          <label class="section-title">Ses ve Dublaj Ayarları</label>
+          <div class="toggle-wrapper">
+            <input type="checkbox" id="audioToggle" class="toggle-input" checked>
+            <label for="audioToggle" class="toggle-label"></label>
+            <span id="audioModeLabel" class="toggle-text">Sesli Üretim</span>
+          </div>
+        </div>
+
+        <div id="audioFieldsContainer" class="audio-fields">
+          <div class="audio-tip-banner" style="font-size: 11px; color: var(--accent-cyan, #00f2fe); opacity: 0.95; margin: 0 0 10px; line-height: 1.45; background: rgba(0, 242, 254, 0.05); border: 1px solid rgba(0, 242, 254, 0.2); border-radius: 8px; padding: 8px 10px;">
+            💡 <strong>Evet, çok daha iyi sonuç verir:</strong> MiniMax H3 ses motoru akustik sesleri 3 derinlik katmanında (Ön Plan, Hareket, Arka Plan) öğrenmiştir. Sesleri bu kutulara yazdığınızda konuşma ile ortam sesleri birbirine karışmaz ve yapay müzik halüsinasyonu engellenir.
+          </div>
+          <div class="audio-input-row">
+            <label class="sub-label">Konuşma / Replik:</label>
+            <input type="text" id="audioVoice" class="studio-input" placeholder='Örn: clear voice saying "Great job!" followed by a warm chuckle'>
+          </div>
+          <div class="audio-input-row">
+            <label class="sub-label">Aksiyon / Hareket Sesi:</label>
+            <input type="text" id="audioAction" class="studio-input" placeholder="Örn: soft footsteps on wooden floor and rustling fabric">
+          </div>
+          <div class="audio-input-row">
+            <label class="sub-label">Oda Akustiği / Arka Plan:</label>
+            <input type="text" id="audioAmbience" class="studio-input" placeholder="Örn: quiet cozy room tone (no music)">
+          </div>
+          <button type="button" id="btnApplyAudio" class="btn-tool" style="width: 100%; justify-content: center;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            Ses Katmanını İsteme Ekle
+          </button>
+        </div>
+      </div>
+
+      <!-- Resolution & Aspect Ratio -->
+      <div class="card">
+        <div class="card-header-compact">
+          <label class="section-title">Çözünürlük & En-Boy Oranı</label>
+          <span class="badge badge-success" id="resValidBadge">32 Katı Doğrulandı</span>
+        </div>
+
+        <div class="res-preset-group">
+          <button type="button" class="btn-res active" data-w="640" data-h="384">
+            <span class="res-name">16:9 Yatay</span>
+            <span class="res-val">640 × 384</span>
+            <small class="res-desc">Standart & Kalibre</small>
+          </button>
+          <button type="button" class="btn-res" data-w="384" data-h="640">
+            <span class="res-name">9:16 Dikey</span>
+            <span class="res-val">384 × 640</span>
+            <small class="res-desc">Shorts / Reels</small>
+          </button>
+          <button type="button" class="btn-res" id="btnResCustom" data-custom="true">
+            <span class="res-name">Özel Boyut</span>
+            <span class="res-val" id="customResDisplay">Genişlik × Yükseklik</span>
+            <small class="res-desc">32'nin katı zorunlu</small>
+          </button>
+        </div>
+
+        <div id="customResInputs" class="custom-res-row" style="display: none;">
+          <div class="custom-input-item">
+            <label>Genişlik (W):</label>
+            <input type="number" id="inputCustomW" class="studio-input" value="640" step="32" min="384">
+          </div>
+          <div class="custom-input-item">
+            <label>Yükseklik (H):</label>
+            <input type="number" id="inputCustomH" class="studio-input" value="384" step="32" min="384">
+          </div>
+        </div>
+      </div>
+
+      <!-- Seed & Fixed Quality Summary -->
+      <div class="card card-meta-row">
+        <div class="seed-item">
+          <div class="seed-header-row">
+            <label class="sub-label" for="seedInput">Tohum (Seed):</label>
+            <span class="seed-mode-badge" id="seedModeBadge">🎲 Her Seferinde Rastgele</span>
+          </div>
+          <div class="seed-input-wrap">
+            <input type="text" id="seedInput" class="studio-input seed-input-unlocked" placeholder="Rastgele (Her üretimde yeni)">
+            <button type="button" id="btnLockSeed" class="btn-icon btn-seed-lock" title="Tohumu Kilitle/Serbest Bırak (Kilit kapalıysa her üretimde farklı tohum kullanılır)">
+              <span id="lockIcon">🔓</span>
+            </button>
+            <button type="button" id="btnDiceSeed" class="btn-icon" title="Yeni Rastgele Tohum Üret">🎲</button>
+          </div>
+        </div>
+
+        <div class="rules-summary">
+          <div class="rule-chip" title="Sabit Kalite">6 Adım (Euler A.)</div>
+          <div class="rule-chip" title="Sabit CFG">CFG 1.0</div>
+          <div class="rule-chip" id="fpsChip" title="Kare Hızı">24 FPS</div>
+          <div class="rule-chip chip-safe" title="Kalite Koruması">Tiled VAE Kapalı</div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="action-footer">
+        <button type="button" id="btnGenerate" class="btn-primary-generate">
+          <span class="btn-spinner" id="genSpinner" style="display: none;"></span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="genIcon">
+            <polygon points="5 3 19 12 5 21 5 3" fill="currentColor"></polygon>
+          </svg>
+          <span id="btnGenerateText">Videoyu Üret</span>
+        </button>
+
+        <button type="button" id="btnCancel" class="btn-cancel" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+          </svg>
+          Durdur (DUR)
+        </button>
+
+        <button type="button" id="btnAddToQueue" class="btn-secondary btn-queue" title="Bu promptu ve ayarları arka plan üretim kuyruğuna ekler">
+          ➕ Kuyruğa Ekle
+        </button>
+
+        <button type="button" id="btnDryRun" class="btn-secondary" title="GPU çalıştırmadan komut ve parametre kontrolü yapar">
+          🧪 Kuru Test
+        </button>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: Monitor & Gallery Panel -->
+    <section class="monitor-panel">
+      <!-- Tabs Navigation -->
+      <div class="monitor-tabs">
+        <button type="button" class="tab-btn active" data-tab="liveMonitor">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          Canlı İzleme (Live Monitor)
+        </button>
+        <button type="button" class="tab-btn" data-tab="runsGallery">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          Geçmiş Galerisi (<span id="runsCountBadge">0</span>)
+        </button>
+        <button type="button" class="tab-btn" data-tab="storyboardTimeline">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+            <line x1="7" y1="2" x2="7" y2="22"></line>
+            <line x1="17" y1="2" x2="17" y2="22"></line>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <line x1="2" y1="7" x2="7" y2="7"></line>
+            <line x1="2" y1="17" x2="7" y2="17"></line>
+            <line x1="17" y1="17" x2="22" y2="17"></line>
+            <line x1="17" y1="7" x2="22" y2="7"></line>
+          </svg>
+          Kurgu & Montaj (<span id="storyboardCountBadge">0</span>)
+        </button>
+      </div>
+
+      <!-- TAB 1: Live Monitor -->
+      <div class="tab-content active" id="tabLiveMonitor">
+        
+        <!-- Live Status HUD Banner -->
+        <div class="hud-banner" id="hudBanner">
+          <div class="hud-status-main">
+            <div class="hud-status-left">
+              <span class="hud-state-pill" id="hudStatePill">Boşta</span>
+              <div class="hud-phase-info">
+                <span class="hud-phase-title" id="hudPhaseTitle">İstem Bekleniyor</span>
+                <span class="hud-status-text" id="hudStatusText">Video üretimi için sol panelden isteminizi girip "Videoyu Üret" butonuna basın.</span>
+              </div>
+            </div>
+            <div class="hud-pct-badge" id="hudPctBadge">
+              <span class="pct-num" id="hudPctNum">0</span><span class="pct-sym">%</span>
+            </div>
+          </div>
+
+          <div class="progress-track-wrapper">
+            <!-- 1. Bar: Genel İlerleme -->
+            <div class="progress-track">
+              <div class="progress-bar-fill" id="hudProgressBar" style="width: 0%;">
+                <div class="progress-glow"></div>
+              </div>
+            </div>
+            <!-- 2. Bar: O Anki Katman / Adım İlerlemesi (Top HUD Mini) -->
+            <div class="hud-sub-bar-wrapper">
+              <span class="hud-sub-bar-label">⚡ Aktif Katman: <strong id="hudStepProgressLabel">--</strong></span>
+              <div class="progress-track track-step-mini">
+                <div class="progress-bar-fill step-bar-fill" id="hudStepProgressBar" style="width: 0%;">
+                  <div class="progress-glow step-glow"></div>
+                </div>
+              </div>
+            </div>
+            <div class="progress-markers">
+              <span class="p-marker active" id="markerP1">1. Hazırlık</span>
+              <span class="p-marker" id="markerP2">2. DiT Çıkarım</span>
+              <span class="p-marker" id="markerP3">3. VAE Çözümleme</span>
+              <span class="p-marker" id="markerP4">4. Kalite Kapısı</span>
+            </div>
+          </div>
+
+          <!-- Live Telemetry & Metrics Grid -->
+          <div class="hud-telemetry-grid">
+            <!-- 1. Kare Durumu -->
+            <div class="telemetry-card card-frames">
+              <div class="tc-header">
+                <span class="tc-icon">🎞️</span>
+                <span class="tc-title">Kare Sayacı</span>
+              </div>
+              <div class="tc-main-val">
+                <span class="val-highlight" id="hudRemainingFrames">--</span>
+                <span class="val-sublabel">Kare Kaldı</span>
+              </div>
+              <div class="tc-detail">
+                İşlenen: <strong id="hudProcessedFrames">0</strong> / <span id="hudTotalFrames">--</span> kare (<span id="hudFps">24</span> FPS)
+              </div>
+            </div>
+
+            <!-- 2. GPU Yükü & Çekirdek -->
+            <div class="telemetry-card card-gpu">
+              <div class="tc-header">
+                <span class="tc-icon">⚡</span>
+                <span class="tc-title">GPU Kullanımı</span>
+                <span class="tc-badge" id="hudGpuCorePct">0%</span>
+              </div>
+              <div class="tc-main-val">
+                <span class="val-highlight" id="hudGpuUsageText">--%</span>
+                <span class="val-sublabel">Çekirdek Yükü</span>
+              </div>
+              <div class="tc-gauge-bar">
+                <div class="tc-gauge-fill" id="gaugeGpuCore" style="width: 0%;"></div>
+              </div>
+              <div class="tc-detail" id="hudGpuDetail">
+                NVIDIA GeForce RTX 3070 Ti
+              </div>
+            </div>
+
+            <!-- 3. GPU VRAM Bellek -->
+            <div class="telemetry-card card-vram">
+              <div class="tc-header">
+                <span class="tc-icon">💾</span>
+                <span class="tc-title">GPU VRAM</span>
+                <span class="tc-badge" id="hudVramPctBadge">0%</span>
+              </div>
+              <div class="tc-main-val">
+                <span class="val-highlight" id="hudVramUsedText">--</span>
+                <span class="val-sublabel">/ <span id="hudVramTotalText">--</span> MB</span>
+              </div>
+              <div class="tc-gauge-bar">
+                <div class="tc-gauge-fill vram-fill" id="gaugeGpuVram" style="width: 0%;"></div>
+              </div>
+              <div class="tc-detail">
+                Zirve VRAM: <strong id="hudPeakVram">-- MB</strong>
+              </div>
+            </div>
+
+            <!-- 4. CPU & Sistem RAM -->
+            <div class="telemetry-card card-cpu">
+              <div class="tc-header">
+                <span class="tc-icon">💻</span>
+                <span class="tc-title">CPU & RAM Yükü</span>
+              </div>
+              <div class="tc-main-val">
+                <span>CPU: <strong id="hudCpuUsageText">0%</strong></span>
+                <span class="tc-sep">•</span>
+                <span>RAM: <strong id="hudRamPctText">0%</strong></span>
+              </div>
+              <div class="tc-gauge-bar">
+                <div class="tc-gauge-fill cpu-fill" id="gaugeCpu" style="width: 0%;"></div>
+              </div>
+              <div class="tc-detail">
+                RAM: <span id="hudRamUsedText">0</span> / <span id="hudRamTotalText">0</span> GB
+              </div>
+            </div>
+
+            <!-- 5. Süre & Kalan Zaman (ETA) -->
+            <div class="telemetry-card card-time">
+              <div class="tc-header">
+                <span class="tc-icon">⏳</span>
+                <span class="tc-title">Kalan Süre (ETA)</span>
+              </div>
+              <div class="tc-main-val">
+                <span class="val-highlight eta-val" id="hudEta">--:--</span>
+              </div>
+              <div class="tc-detail">
+                Geçen Süre: <strong id="hudElapsed">00:00</strong>
+              </div>
+            </div>
+
+            <!-- 6. Aşama & DiT Adımı -->
+            <div class="telemetry-card card-step">
+              <div class="tc-header">
+                <span class="tc-icon">🎯</span>
+                <span class="tc-title">Aşama & Adım</span>
+              </div>
+              <div class="tc-main-val">
+                <span class="val-highlight" id="hudStepText">0 / 6</span>
+                <span class="val-sublabel">DiT Adımı</span>
+              </div>
+              <div class="tc-detail">
+                Durum: <strong id="hudStageText">Aşama 1 (1/2)</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quality Gate Result Card (Dynamic when finished) -->
+        <div class="gate-result-card" id="gateResultCard" style="display: none;">
+          <div class="gate-header">
+            <span class="gate-badge" id="gateBadge">KAPI GECTI</span>
+            <span class="gate-subinfo" id="gateSubinfo">Kalite kapısı gereksinimleri karşılandı.</span>
+          </div>
+          <div class="gate-metrics">
+            <div class="gate-metric-box">
+              <span class="gm-label">Ham Gürültü (Noise)</span>
+              <span class="gm-val" id="valGateNoise">--</span>
+              <span class="gm-threshold">Eşik: &le; 1.5</span>
+            </div>
+            <div class="gate-metric-box">
+              <span class="gm-label">Orta Akış (Middle Flow)</span>
+              <span class="gm-val" id="valGateFlow">--</span>
+              <span class="gm-threshold">Eşik: &gt; 0.05</span>
+            </div>
+            <div class="gate-metric-box">
+              <span class="gm-label">Doku Norm</span>
+              <span class="gm-val" id="valGateTexture">--</span>
+              <span class="gm-threshold">Referans Skoru</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Media Output Area (Video Player & Pafta Viewer) -->
+        <div class="media-container">
+          <div class="media-player-box" id="mediaPlayerBox">
+            <div class="media-header">
+              <span class="media-title">Üretilen Video (MP4 / AVI)</span>
+              <div class="media-actions">
+                <a id="downloadMp4Btn" class="btn-media btn-media-mp4" href="#" download="video.mp4" style="display: none;" title="WhatsApp, sosyal medya ve telefonlar için evrensel H.264 MP4">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>İndir (MP4)</span>
+                </a>
+                <a id="downloadVideoBtn" class="btn-media btn-media-avi" href="#" download="video.avi" style="display: none;" title="Orijinal ham MJPEG AVI dosyası">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>İndir (AVI)</span>
+                </a>
+                <button type="button" id="btnConvertToMp4" class="btn-media btn-media-convert" style="display: none;" title="AVI videoyu kayıpsız H.264/AAC MP4 formatına dönüştür">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6"></path>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  <span>MP4'e Çevir</span>
+                </button>
+                <button type="button" id="btnOpenEnhanceModal" class="btn-media btn-media-enhance" style="display: none;" title="Videoyu 1080p/4K Lanczos netleştirmesi ve 60 FPS akıcılıkla yükselt">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  <span>Kaliteyi Yükselt (1080p/60 FPS)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="video-wrapper">
+              <video id="activeVideoPlayer" controls loop playsinline></video>
+              <div class="video-empty-state" id="videoEmptyState">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <p>Üretilen video burada oynatılacaktır.</p>
+                <small>Format: 24 FPS AVI (PCM Sesli veya Sessiz)</small>
+              </div>
+            </div>
+
+            <!-- Player Video Actions: Chaining, Instant Snapshot & Seed Locking -->
+            <div class="player-action-bar" id="playerActionBar">
+              <button type="button" class="btn-player-action btn-chain" id="btnChainLastFrame" title="Videonun son karesini kayıpsız PNG olarak ilk kare referansına aktarır">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3"/>
+                </svg>
+                <span>Son Kareyi İlk Kare Yap (Zincirle)</span>
+              </button>
+              <button type="button" class="btn-player-action btn-snapshot" id="btnCaptureSnapshot" title="Durdurulan saniyedeki kareyi tam çözünürlüklü PNG fotoğraf olarak indirir">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                  <circle cx="12" cy="13" r="4"/>
+                </svg>
+                <span>O Anki Kareyi İndir (PNG)</span>
+              </button>
+              <button type="button" class="btn-player-action btn-boost-fps" id="btnBoostFps" title="Videoyu FFmpeg hareket vektörleriyle akıcı 60 FPS'e yükseltir (Ücretsiz)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span>🚀 60 FPS Akıcılaştır</span>
+              </button>
+              <button type="button" class="btn-player-action btn-lock-seed" id="btnUseCurrentSeed" style="display: none;" title="Bu videonun tohumunu sabitleyip sonraki üretimlerde kullan">
+                <span>🔒</span>
+                <span>Bu Tohumu Sabitle (<strong id="playerSeedVal">--</strong>)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Photo Showcase Card (Photo Mode or snapshot inspection) -->
+          <div class="photo-showcase-box" id="photoShowcaseBox" style="display: none;">
+            <div class="media-header">
+              <span class="media-title">📸 Üretilen Fotoğraf (Yüksek Çözünürlüklü Kare)</span>
+              <div class="media-actions">
+                <button type="button" class="btn-media" id="btnUsePhotoAsInit" title="Bu fotoğrafı ilk kare referansına aktarır">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="9 11 12 14 22 4"></polyline>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                  </svg>
+                  İlk Kare Yap
+                </button>
+                <a id="downloadPhotoBtn" class="btn-media" href="#" download="videoturko_foto.png">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  Fotoğrafı İndir (PNG)
+                </a>
+                <button type="button" class="btn-media" id="btnZoomPhoto">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  Büyüt
+                </button>
+              </div>
+            </div>
+            <div class="photo-preview-wrap">
+              <div class="photo-empty-state" id="photoEmptyState" style="padding: 48px 20px; text-align: center; color: var(--text-muted); display: none;">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin: 0 auto 12px; display: block; opacity: 0.6;">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+                <p style="font-size: 0.95rem; font-weight: 500; margin-bottom: 4px;">Üretilen fotoğraf burada görüntülenecektir.</p>
+                <small style="opacity: 0.7;">Format: SDXL Lightning (PNG, 1024px)</small>
+              </div>
+              <img id="photoShowcaseImg" src="" alt="Üretilen Fotoğraf" style="display: none;">
+            </div>
+
+            <!-- Action buttons under the generated photo -->
+            <div class="player-action-bar photo-action-bar" id="photoActionBar" style="display: none;">
+              <button type="button" class="btn-player-action btn-photo-start" id="btnUsePhotoAsVideoStart" title="Bu fotoğrafı video başlangıç karesi (-InitImg) olarak atar ve Video Moduna geçer">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>🎬 Video Başlangıç Karesi Yap (-InitImg)</span>
+              </button>
+              <button type="button" class="btn-player-action btn-photo-end" id="btnUsePhotoAsVideoEnd" title="Bu fotoğrafı video bitiş karesi (-EndImg) olarak atar ve Video Moduna geçer">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="5" y="4" width="4" height="16"></rect>
+                  <polygon points="19 12 9 4 9 20 19 12"></polygon>
+                </svg>
+                <span>🏁 Video Bitiş Karesi Yap (-EndImg)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 12-Frame Contact Sheet (Pafta) Card -->
+          <div class="pafta-box" id="paftaBox" style="display: none;">
+            <div class="media-header">
+              <span class="media-title">12 Karelik Hareket Tutarlılığı Paftası (`pafta_video.png`)</span>
+              <button type="button" class="btn-media" id="btnZoomPafta">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  <line x1="11" y1="8" x2="11" y2="14"></line>
+                  <line x1="8" y1="11" x2="14" y2="11"></line>
+                </svg>
+                Büyüt / İncele
+              </button>
+            </div>
+            <div class="pafta-preview-wrap" id="paftaThumbWrap">
+              <img id="paftaThumbImg" src="" alt="12 Kare Pafta">
+            </div>
+          </div>
+        </div>
+
+        <!-- Terminal & Logs Section (2026 Cyberpunk Live Monitor & Loader) -->
+        <div class="terminal-card" id="mainTerminalCard">
+          <!-- Neon Laser Scanline (Active during generation) -->
+          <div class="terminal-scanline" id="terminalScanline" style="display: none;"></div>
+
+          <div class="terminal-header">
+            <div class="terminal-title">
+              <span class="terminal-dot red"></span>
+              <span class="terminal-dot yellow"></span>
+              <span class="terminal-dot green"></span>
+              <div class="terminal-live-badge idle" id="terminalLiveBadge">
+                <span class="pulse-ring"></span>
+                <span class="pulse-dot"></span>
+                <span class="badge-text" id="terminalLiveBadgeText">BOŞTA</span>
+              </div>
+              <span class="terminal-caption">Canlı Üretim &amp; Sistem Telemetrisi</span>
+            </div>
+            <div class="terminal-tools">
+              <div class="log-mode-group">
+                <button type="button" class="btn-term active" id="btnModeFriendly">🌱 Sade Görünüm</button>
+                <button type="button" class="btn-term" id="btnModeRaw">💻 Ham Terminal</button>
+              </div>
+              <label class="autoscroll-label">
+                <input type="checkbox" id="chkAutoScroll" checked> Otomatik Kaydır
+              </label>
+              <button type="button" class="btn-term" id="btnClearLog" title="Günlüğü Temizle">Temizle</button>
+              <button type="button" class="btn-term" id="btnCopyLog" title="Günlüğü Panoya Kopyala">Kopyala</button>
+              <button type="button" class="btn-term btn-term-expand" id="btnToggleTerminalHeight" title="Terminal Yüksekliğini Genişlet / Küçült">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <polyline points="9 21 3 21 3 15"></polyline>
+                  <line x1="21" y1="3" x2="14" y2="10"></line>
+                  <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2026 Modern Canlı Yükleme & Durum Göstergesi (Live Loader HUD) -->
+          <div class="terminal-loader-hud" id="terminalLoaderHud">
+            <div class="loader-visual-col">
+              <div class="holo-reactor-loader idle" id="holoReactorLoader">
+                <div class="reactor-ring-outer"></div>
+                <div class="reactor-ring-inner"></div>
+                <div class="reactor-core">
+                  <span class="core-icon" id="reactorCoreIcon">⚡</span>
+                </div>
+              </div>
+            </div>
+            <div class="loader-info-col">
+              <div class="loader-info-top">
+                <div class="loader-task-group">
+                  <span class="loader-task-pill" id="terminalTaskType">SİSTEM</span>
+                  <strong class="loader-task-title" id="terminalActiveTask">Hazır • İstem Bekleniyor</strong>
+                </div>
+                <div class="loader-metrics-pills">
+                  <span class="hud-mini-pill" id="terminalStepPill">Adım: 0/6</span>
+                  <span class="hud-mini-pill" id="terminalVramPill">VRAM: 0 MB</span>
+                  <span class="hud-mini-pill eta-pill" id="terminalEtaBadge">ETA: --:--</span>
+                </div>
+              </div>
+              <div class="loader-status-sub" id="terminalSubStatus">
+                Video üretimi için sol panelden isteminizi girip "Videoyu Üret" butonuna basın.
+              </div>
+              <!-- 2026 Çift İlerleme Çubuğu Kokpiti (Genel & Anlık Katman İlerlemesi) -->
+              <div class="dual-progress-cockpit" id="dualProgressCockpit">
+                <!-- 1. Bar: Genel İlerleme -->
+                <div class="dual-bar-item dual-bar-overall">
+                  <div class="dual-bar-meta">
+                    <div class="dual-bar-title-wrap">
+                      <span class="dual-bar-tag tag-overall">🌐 GENEL İLERLEME</span>
+                      <span class="dual-bar-info" id="dualOverallInfo">Hazırlık • Adım 0/6</span>
+                    </div>
+                    <div class="dual-bar-metrics">
+                      <strong class="dual-bar-pct" id="dualOverallPct">0%</strong>
+                      <span class="dual-bar-eta" id="dualOverallEta">ETA: --:--</span>
+                    </div>
+                  </div>
+                  <div class="dual-bar-track">
+                    <div class="dual-bar-fill fill-overall" id="dualOverallFill" style="width: 0%;">
+                      <div class="dual-bar-glow"></div>
+                      <div class="dual-bar-pip"></div>
+                    </div>
+                  </div>
+                  <!-- 4-Aşamalı Mikro Gösterge İlerleme Fazları -->
+                  <div class="terminal-mini-phases">
+                    <span class="mini-phase active" id="termPhase1"><span class="mp-dot"></span>1. Hazırlık</span>
+                    <span class="mini-phase" id="termPhase2"><span class="mp-dot"></span>2. DiT Çıkarım</span>
+                    <span class="mini-phase" id="termPhase3"><span class="mp-dot"></span>3. VAE Çözümleme</span>
+                    <span class="mini-phase" id="termPhase4"><span class="mp-dot"></span>4. Kalite Kapısı</span>
+                  </div>
+                </div>
+
+                <!-- 2. Bar: O Anki İşlem / Katman İlerlemesi -->
+                <div class="dual-bar-item dual-bar-step">
+                  <div class="dual-bar-meta">
+                    <div class="dual-bar-title-wrap">
+                      <span class="dual-bar-tag tag-step">⚡ AKTİF İŞLEM / KATMAN</span>
+                      <span class="dual-bar-info" id="dualStepInfo">İstem bekleniyor...</span>
+                    </div>
+                    <div class="dual-bar-metrics">
+                      <strong class="dual-bar-pct highlight-step" id="dualStepPct">0%</strong>
+                      <span class="dual-bar-speed" id="dualStepSpeed">-- s/adım</span>
+                    </div>
+                  </div>
+                  <div class="dual-bar-track">
+                    <div class="dual-bar-fill fill-step" id="dualStepFill" style="width: 0%;">
+                      <div class="dual-bar-glow step-glow"></div>
+                      <div class="dual-bar-stripe-animation"></div>
+                      <div class="dual-bar-pip"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="loader-pct-col">
+              <div class="terminal-pct-display">
+                <span class="tp-num" id="terminalLivePct">0</span><span class="tp-sym">%</span>
+              </div>
+              <span class="tp-label" id="terminalPctLabel">İLERLEME</span>
+            </div>
+          </div>
+
+          <pre id="logOutput" class="terminal-body"><span class="log-info">[Sistem] VideoTurko Studio UI hazır. İstem bekleniyor...</span></pre>
+        </div>
+
+      </div>
+
+      <!-- TAB 2: Past Runs Gallery -->
+      <div class="tab-content" id="tabRunsGallery">
+        <div class="gallery-toolbar">
+          <div class="gallery-search">
+            <input type="text" id="gallerySearchInput" class="studio-input" placeholder="İstem veya çalıştırma adına göre filtrele...">
+          </div>
+          <button type="button" class="btn-secondary" id="btnRefreshGallery">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            Yenile
+          </button>
+        </div>
+
+        <div class="runs-grid" id="runsGrid">
+          <!-- Populated by JS -->
+          <div class="runs-loading">Geçmiş üretimler yükleniyor...</div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Storyboard & Concat Timeline -->
+      <div class="tab-content" id="tabStoryboardTimeline">
+
+        <!-- Kurgu & Montaj Alt Mod Seçici -->
+        <div class="montaj-submode-nav">
+          <button type="button" class="btn-submode active" id="btnSubmodeAutoFilm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>🎬 Otomatik Film Zinciri (Storyboard)</span>
+          </button>
+          <button type="button" class="btn-submode" id="btnSubmodeManualStitch">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+              <line x1="7" y1="2" x2="7" y2="22"></line>
+              <line x1="17" y1="2" x2="17" y2="22"></line>
+            </svg>
+            <span>🎞️ Manuel Galeri Montajı</span>
+          </button>
+        </div>
+
+        <!-- 1. OTONOM: Otomatik Film Zinciri (Storyboard) Bölümü -->
+        <div class="auto-film-container" id="autoFilmContainer">
+          <div class="auto-film-header-card">
+            <div class="auto-film-title-row">
+              <div class="film-title-input-group">
+                <label for="autoFilmTitle">Film Başlığı:</label>
+                <input type="text" id="autoFilmTitle" class="studio-input" value="Yıldızların Yolculuğu" placeholder="Film başlığı girin...">
+              </div>
+              <div class="film-turbo-toggle-group">
+                <label class="switch-toggle" title="8GB+ kartlar için (RTX 3070 Ti) tek süreçte hızlı üretim">
+                  <input type="checkbox" id="autoFilmSingleProcess" checked>
+                  <span class="slider-toggle"></span>
+                </label>
+                <span class="turbo-label">⚡ Stok Turbo (Tek Geçiş)</span>
+              </div>
+              <div class="auto-film-est-badge" id="autoFilmEstBadge">
+                <span>3 Sahne • ~24.6 sn • ⚡ ~9 Dk</span>
+              </div>
+            </div>
+
+            <div class="auto-film-actions-row">
+              <div class="actions-left">
+                <button type="button" class="btn-tool" id="btnAutoFilmAddScene">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span>+ Sahne Ekle</span>
+                </button>
+                <button type="button" class="btn-tool" id="btnAutoFilmImport" style="border: 1px solid rgba(0, 242, 254, 0.4); color: var(--accent-cyan, #00f2fe);" title="Yapay zekanın verdiği çok sahneli çıktıyı tek seferde yapıştırın">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                  <span>📋 Toplu Senaryo Yapıştır</span>
+                </button>
+                <button type="button" class="btn-tool" id="btnAutoFilmSample">
+                  <span>💡 Örnek Doldur</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-danger" id="btnAutoFilmClear">
+                  <span>Temizle</span>
+                </button>
+              </div>
+              <div class="actions-right">
+                <button type="button" class="btn-primary-generate btn-film-start" id="btnAutoFilmStart">
+                  <span class="btn-spinner" id="autoFilmSpinner" style="display: none;"></span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                  <span>🚀 Otomatik Filmi Başlat (Sırayla Üret ve Birleştir)</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-danger" id="btnAutoFilmCancel" style="display: none;">
+                  <span>⛔ Filmi Durdur</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Canlı Film İlerleme Paneli (Üretim Sırasında Görünür - 2026 Bento Dual Cockpit) -->
+          <div class="auto-film-progress-box" id="autoFilmProgressBox" style="display: none;">
+            <div class="film-cockpit-header">
+              <div class="film-cockpit-main">
+                <div class="film-cockpit-title-row">
+                  <span class="film-live-pill" id="filmLivePill">🎬 Üretiliyor</span>
+                  <div class="film-title-wrap">
+                    <h4 class="film-progress-text" id="filmProgressText">Sahne 1/3 difüzyon adımında...</h4>
+                    <span class="film-live-step-info" id="filmLiveStepInfo">Adım: 0/6 • Katman: Blok 0/51</span>
+                  </div>
+                </div>
+              </div>
+              <div class="film-cockpit-badges">
+                <div class="film-mini-telemetry">
+                  <span class="film-tele-pill" id="filmGpuPill">⚡ GPU: --%</span>
+                  <span class="film-tele-pill" id="filmVramPill">💾 VRAM: -- MB</span>
+                  <span class="film-tele-pill eta-pill" id="filmEtaBadge">⏳ ETA: Hesaplanıyor...</span>
+                </div>
+                <div class="film-pct-badge" id="filmPctBadge">
+                  <span class="pct-num" id="filmOverallPctNum">0</span><span class="pct-sym">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2026 Çift İlerleme Çubuğu Kokpiti (Genel Film & Aktif Sahne/Katman) -->
+            <div class="dual-progress-cockpit film-dual-cockpit" id="filmDualCockpit">
+              <!-- 1. Bar: Genel Film İlerlemesi (Tüm Sahneler & Birleştirme) -->
+              <div class="dual-bar-item dual-bar-overall film-bar-overall">
+                <div class="dual-bar-meta">
+                  <div class="dual-bar-title-wrap">
+                    <span class="dual-bar-tag tag-overall">🌐 GENEL FİLM İLERLEMESİ</span>
+                    <span class="dual-bar-info" id="filmOverallInfo">Sahne 1/3 • Hazırlık</span>
+                  </div>
+                  <div class="dual-bar-metrics">
+                    <strong class="dual-bar-pct" id="filmOverallPct">0%</strong>
+                    <span class="dual-bar-eta" id="filmOverallEta">ETA: --:--</span>
+                  </div>
+                </div>
+                <div class="dual-bar-track">
+                  <div class="dual-bar-fill fill-overall" id="filmOverallFill" style="width: 0%;">
+                    <div class="dual-bar-glow"></div>
+                    <div class="dual-bar-pip"></div>
+                  </div>
+                </div>
+                
+                <!-- Sahne Pipeline Tracker (Görsel Akış Rozetleri) -->
+                <div class="film-pipeline-tracker" id="filmPipelineTracker">
+                  <!-- JS ile dinamik beslenir -->
+                </div>
+              </div>
+
+              <!-- 2. Bar: Aktif Sahne & DiT Katman İlerlemesi -->
+              <div class="dual-bar-item dual-bar-step film-bar-step">
+                <div class="dual-bar-meta">
+                  <div class="dual-bar-title-wrap">
+                    <span class="dual-bar-tag tag-step">⚡ AKTİF SAHNE & KATMAN</span>
+                    <span class="dual-bar-info" id="filmStepInfo">DiT Euler difüzyon tensörleri yükleniyor...</span>
+                  </div>
+                  <div class="dual-bar-metrics">
+                    <strong class="dual-bar-pct highlight-step" id="filmStepPct">0%</strong>
+                    <span class="dual-bar-speed" id="filmStepSpeed">-- s/adım</span>
+                  </div>
+                </div>
+                <div class="dual-bar-track">
+                  <div class="dual-bar-fill fill-step" id="filmStepProgressFill" style="width: 0%;">
+                    <div class="dual-bar-glow step-glow"></div>
+                    <div class="dual-bar-stripe-animation"></div>
+                    <div class="dual-bar-pip"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2026 Sinematik Sanal Zaman Çizgisi & Saniye Saniye Üretim Radarı (Second-by-Second Virtual Timeline) -->
+            <div class="film-timeline-cockpit" id="filmTimelineCockpit">
+              <div class="film-timeline-header">
+                <div class="f-tl-left">
+                  <span class="smpte-timecode-badge" id="filmSmpteBadge">
+                    <span class="smpte-dot"></span>
+                    <strong id="filmSmpteTimecode">00:00:00:00</strong>
+                    <span class="smpte-sub">REC • 24 FPS</span>
+                  </span>
+                  <span class="film-virtual-time" id="filmVirtualTime">
+                    Sanal Film Süresi: <strong id="filmVirtualCurSec">0.0</strong>s / <span id="filmVirtualTotSec">19.8</span>s
+                  </span>
+                </div>
+                <div class="f-tl-right">
+                  <div class="film-neural-spectrum" title="Canlı DiT & Audio VAE Nöral Spektrum">
+                    <span class="spectrum-label">Nöral Sentez:</span>
+                    <div class="spectrum-bars" id="filmSpectrumBars">
+                      <span class="s-bar"></span>
+                      <span class="s-bar"></span>
+                      <span class="s-bar"></span>
+                      <span class="s-bar"></span>
+                      <span class="s-bar"></span>
+                      <span class="s-bar"></span>
+                      <span class="s-bar"></span>
+                      <span class="s-bar"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sanal Saniye Saniye Video Çizelgesi & Oynatma Kafası (Virtual Video Playhead) -->
+              <div class="film-timeline-track-wrap">
+                <div class="film-timeline-track">
+                  <div class="film-timeline-fill" id="filmTimelineFill" style="width: 0%;">
+                    <div class="film-timeline-glow"></div>
+                    <div class="film-timeline-playhead">
+                      <div class="playhead-pin"></div>
+                      <span class="playhead-time" id="filmPlayheadTime">0.0s</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4-Zaman Dilimi Dramaturgik Çözümleme Radarı (Prompt Time-Slice Radar) -->
+              <div class="film-time-slices-grid" id="filmTimeSlicesGrid">
+                <div class="time-slice-node active" id="tsNode1">
+                  <div class="ts-node-header">
+                    <span class="ts-badge">Dilim 1</span>
+                    <span class="ts-time" id="tsTime1">0.0 - 2.2s</span>
+                  </div>
+                  <span class="ts-label" id="tsLabel1">🎬 Giriş & Kurulum</span>
+                </div>
+                <div class="time-slice-node" id="tsNode2">
+                  <div class="ts-node-header">
+                    <span class="ts-badge">Dilim 2</span>
+                    <span class="ts-time" id="tsTime2">2.2 - 4.4s</span>
+                  </div>
+                  <span class="ts-label" id="tsLabel2">⚡ Gelişme & Aksiyon</span>
+                </div>
+                <div class="time-slice-node" id="tsNode3">
+                  <div class="ts-node-header">
+                    <span class="ts-badge">Dilim 3</span>
+                    <span class="ts-time" id="tsTime3">4.4 - 6.6s</span>
+                  </div>
+                  <span class="ts-label" id="tsLabel3">🔥 Zirve & Diyalog</span>
+                </div>
+                <div class="time-slice-node" id="tsNode4">
+                  <div class="ts-node-header">
+                    <span class="ts-badge">Dilim 4</span>
+                    <span class="ts-time" id="tsTime4">6.6 - 8.7s</span>
+                  </div>
+                  <span class="ts-label" id="tsLabel4">✨ Kapanış & Çözüm</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mini Telemetry Strip (4'lü Bento Kart Şeridi) -->
+            <div class="film-metrics-strip">
+              <div class="f-metric-card">
+                <span class="f-metric-label">🎬 Aktif Sahne</span>
+                <strong class="f-metric-val" id="filmStatScene">1 / 3</strong>
+              </div>
+              <div class="f-metric-card">
+                <span class="f-metric-label">🎯 DiT Adımı</span>
+                <strong class="f-metric-val" id="filmStatStep">0 / 6</strong>
+              </div>
+              <div class="f-metric-card">
+                <span class="f-metric-label">⚡ Çıkarım Hızı</span>
+                <strong class="f-metric-val" id="filmStatSpeed">--</strong>
+              </div>
+              <div class="f-metric-card">
+                <span class="f-metric-label">⏳ Kalan Süre</span>
+                <strong class="f-metric-val" id="filmStatEta">Hesaplanıyor...</strong>
+              </div>
+            </div>
+
+            <!-- Detaylı Teşhis ve Hata Kartı (Hata Durumunda Görünür) -->
+            <div class="auto-film-error-card" id="autoFilmErrorCard" style="display: none;">
+              <div class="error-card-header">
+                <span class="error-icon">⚠️</span>
+                <strong id="autoFilmErrorTitle">Ekran Kartı Belleği (VRAM) Yetersizliği</strong>
+              </div>
+              <p class="error-desc" id="autoFilmErrorDesc">Açıklama yükleniyor...</p>
+              <div class="error-solution-box" id="autoFilmErrorSolution">
+                <strong class="solution-heading">💡 Çözüm ve Kurtarma:</strong>
+                <p class="solution-text" id="autoFilmErrorFix">Çözüm önerisi yükleniyor...</p>
+              </div>
+            </div>
+
+            <!-- Canlı Log Terminali -->
+            <div class="film-log-section">
+              <div class="film-log-header">
+                <div class="film-log-title-wrap">
+                  <span class="film-log-icon">📟</span>
+                  <span class="film-log-title">Canlı Çıkarım Logları & Telemetri</span>
+                </div>
+                <button type="button" class="btn-tool" id="btnToggleFilmLogs" style="padding: 3px 10px; font-size: 11px;">
+                  <span>Logları Gizle/Göster</span>
+                </button>
+              </div>
+              <div class="auto-film-terminal-box" id="autoFilmTerminalBox">
+                <pre class="auto-film-terminal-output" id="autoFilmTerminalOutput">Loglar bekleniyor...</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sahne Kartları Listesi -->
+          <div class="auto-film-scenes-list" id="autoFilmScenesList">
+            <!-- JS ile dinamik üretilir -->
+          </div>
+        </div>
+
+        <!-- 2. MANUEL: Mevcut Galeri Montaj Bölümü -->
+        <div class="manual-stitch-container" id="manualStitchContainer" style="display: none;">
+          <div class="storyboard-header">
+            <div class="sb-title-group">
+              <h3>🎬 Manuel Film Kurgu & Montaj</h3>
+              <p class="sb-desc">Üretilen geçmiş klipleri sıraya dizin, FFmpeg ile tek parça kesintisiz film olarak birleştirin.</p>
+            </div>
+            <div class="sb-actions">
+              <span class="sb-counter" id="sbTotalDuration">0 Klip • 0.0 sn</span>
+              <button type="button" class="btn-tool btn-tool-danger" id="btnClearStoryboard">Tümünü Temizle</button>
+              <button type="button" class="btn-primary-generate" id="btnStitchFilm" disabled>
+                <span class="btn-spinner" id="stitchSpinner" style="display: none;"></span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Tek Parça Film Yap</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Storyboard Timeline Sequence -->
+          <div class="storyboard-timeline-track" id="storyboardTrack">
+            <div class="sb-empty-state" id="sbEmptyState">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+                <line x1="7" y1="2" x2="7" y2="22"></line>
+                <line x1="17" y1="2" x2="17" y2="22"></line>
+              </svg>
+              <p>Zaman çizelgesine henüz klip eklenmedi.</p>
+              <small>Aşağıdaki geçmiş galerisinden kliplerin üzerindeki "+ Kurguya Ekle" butonuna tıklayın.</small>
+            </div>
+          </div>
+
+          <!-- Available Clips Picker Grid -->
+          <div class="sb-picker-section">
+            <h4 class="section-subtitle">Galeri Klipleri (Kurguya Eklemek İçin Tıklayın)</h4>
+            <div class="sb-picker-grid" id="sbPickerGrid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. ORTAK: Stitched Film Result Box -->
+        <div class="stitched-result-box" id="stitchedResultBox" style="display: none;">
+          <div class="media-header">
+            <span class="media-title" id="stitchedResultTitle">🎉 Montaj Tamamlandı: Tek Parça Film</span>
+            <div class="media-actions">
+              <a id="downloadStitchedBtn" class="btn-media btn-media-mp4" href="#" download="film.mp4">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Filmi İndir (MP4)</span>
+              </a>
+              <button type="button" class="btn-media" id="btnPlayStitchedInMain">Ana Oynatıcıya Al</button>
+              <button type="button" class="btn-media" id="btnBoostStitchedFps" title="Montaj filmi FFmpeg hareket vektörleriyle akıcı 60 FPS'e yükseltir">🚀 60 FPS Akıcılaştır</button>
+            </div>
+          </div>
+          <div class="video-wrapper">
+            <video id="stitchedVideoPlayer" controls loop playsinline></video>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Floating Queue Drawer -->
+  <div class="queue-drawer" id="queueDrawer" style="display: none;">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <span class="drawer-title">📋 Üretim Kuyruğu</span>
+        <span class="badge badge-brand" id="drawerQueueBadge">0 Görev</span>
+      </div>
+      <div class="drawer-actions">
+        <button type="button" class="btn-tool btn-tool-danger" id="btnClearQueue">Kuyruğu Temizle</button>
+        <button type="button" class="btn-modal-close" id="btnCloseQueueDrawer">✕</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="queueItemsList">
+      <div class="queue-empty-state">Kuyrukta bekleyen görev yok.</div>
+    </div>
+  </div>
+
+  <!-- Modal: New Character -->
+  <div class="modal-overlay" id="characterModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3 id="charModalTitle">Yeni Sabit Karakter Ekle</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseCharModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="charForm" onsubmit="return false;">
+          <input type="hidden" id="charIdInput">
+          <div class="form-group">
+            <label class="form-label">Karakter Adı:</label>
+            <input type="text" id="charNameInput" class="studio-input" placeholder="Örn: Kaptan Demir, Başmühendis..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Rol & Ünvan:</label>
+            <input type="text" id="charRoleInput" class="studio-input" placeholder="Örn: Kaşif, Pilot, Araştırmacı...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kısa Açıklama:</label>
+            <input type="text" id="charDescInput" class="studio-input" placeholder="Örn: 40 yaşlarında, gözlüklü, samimi tebessümlü">
+          </div>
+          <div class="form-group">
+            <label class="form-label">İstem Parçacığı (Prompt Snippet - İngilizce):</label>
+            <textarea id="charPromptSnippetInput" class="studio-textarea" rows="3" placeholder="Örn: A friendly 40-year-old Turkish software engineer wearing stylish glasses..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Yüz/Aktör Görseli (Opsiyonel):</label>
+            <div class="char-face-uploader">
+              <input type="file" id="charFaceFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
+              <button type="button" class="btn-secondary" id="btnSelectCharFace">Görsel Seç</button>
+              <span id="charFaceName" class="file-name-hint">Görsel seçilmedi</span>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelCharModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnSaveCharacter">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Save Custom Preset -->
+  <div class="modal-overlay" id="savePresetModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>💾 Yeni Şablon Olarak Kaydet</h3>
+        </div>
+        <button type="button" class="btn-modal-close" id="btnCloseSavePresetModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="presetTitleInput">Şablon Başlığı</label>
+          <input type="text" id="presetTitleInput" class="studio-input" placeholder="Örn: Cyberpunk Gece Sürüşü, Doğa Belgeseli..." maxlength="60" />
+        </div>
+        <div class="form-group" style="margin-top: 10px;">
+          <label class="form-label">Kaydedilecek İstem Özeti</label>
+          <textarea id="presetPromptPreview" class="studio-textarea" rows="3" readonly style="opacity: 0.8; font-size: 12px;"></textarea>
+        </div>
+        <p style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">💡 Bu şablon yalnızca yerel bilgisayarınızda (<code>girdi/sablonlar.json</code>) saklanır; asla internete veya GitHub'a yüklenmez.</p>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-secondary" id="btnCancelSavePresetModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmSavePreset">💾 Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Image Stitcher / Collage Studio -->
+  <div class="modal-overlay" id="collageModal" style="display: none;">
+    <div class="modal-content modal-content-lg collage-modal-content">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>🖼️ Çoklu Görsel Birleştirici (Kolaj & Split-Screen)</h3>
+          <span class="badge badge-accent">İlk / Son Kare Hazırlayıcı</span>
+          <span class="badge badge-neutral" id="collageCountBadge">0 / 4 Görsel</span>
+        </div>
+        <button type="button" class="btn-modal-close" id="btnCloseCollageModal" title="Kapat">✕</button>
+      </div>
+      <div class="modal-body collage-modal-body">
+        <!-- Hızlı Kullanıcı Rehberi Şeridi -->
+        <div class="collage-guide-strip">
+          <span class="guide-icon">💡</span>
+          <p class="guide-text">
+            Sol panelden <strong>en az 2 görsel</strong> yükleyin veya sürükleyin. Dilediğiniz <strong>düzeni</strong> seçin; sistem pürüzsüzce birleştirsin. Sonucu tek tıkla videonuzun <strong>başlangıç (-InitImg)</strong> veya <strong>bitiş (-EndImg)</strong> karesine aktarın.
+          </p>
+        </div>
+
+        <div class="collage-workspace-grid">
+          <!-- Sol Sütun: Görsel Yuvaları & Ayarlar -->
+          <div class="collage-controls-col">
+            <!-- Slot Bölümü -->
+            <div class="form-group collage-section-card">
+              <div class="collage-slots-header">
+                <div class="slots-header-title">
+                  <label class="form-label mb-0">Görselleri Yükleyin</label>
+                  <span class="sub-tip">(2 ila 4 Resim)</span>
+                </div>
+                <button type="button" id="btnClearCollageSlots" class="btn-link-action" title="Tüm yuvalardaki görselleri kaldırır">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                  <span>Tümünü Temizle</span>
+                </button>
+              </div>
+              <div class="collage-slots-grid" id="collageSlotsGrid">
+                <!-- Slot 1 -->
+                <div class="collage-slot-item" data-slot="0">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">1</span>. Resim</span>
+                    <span class="slot-status-dot" id="slotDot0"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone0">
+                    <input type="file" id="collageFileInput0" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty0">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">PNG, JPG, WEBP</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview0" style="display:none;">
+                      <img id="slotImg0" src="" alt="1. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag0">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="0" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- Slot 2 -->
+                <div class="collage-slot-item" data-slot="1">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">2</span>. Resim</span>
+                    <span class="slot-status-dot" id="slotDot1"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone1">
+                    <input type="file" id="collageFileInput1" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty1">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">PNG, JPG, WEBP</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview1" style="display:none;">
+                      <img id="slotImg1" src="" alt="2. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag1">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="1" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- Slot 3 -->
+                <div class="collage-slot-item" data-slot="2">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">3</span>. Resim <span class="opt-label">(Opsiyonel)</span></span>
+                    <span class="slot-status-dot" id="slotDot2"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone2">
+                    <input type="file" id="collageFileInput2" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty2">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">+3. Görsel Ekle</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview2" style="display:none;">
+                      <img id="slotImg2" src="" alt="3. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag2">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="2" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- Slot 4 -->
+                <div class="collage-slot-item" data-slot="3">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">4</span>. Resim <span class="opt-label">(Opsiyonel)</span></span>
+                    <span class="slot-status-dot" id="slotDot3"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone3">
+                    <input type="file" id="collageFileInput3" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty3">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">+4. Görsel Ekle</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview3" style="display:none;">
+                      <img id="slotImg3" src="" alt="4. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag3">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="3" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Layout Selection -->
+            <div class="form-group collage-section-card">
+              <label class="form-label">Birleştirme Düzeni:</label>
+              <div class="enhance-pill-group collage-layout-pills">
+                <button type="button" class="btn-collage-layout active" data-layout="horizontal">
+                  <div class="layout-glyph-box">
+                    <span class="layout-glyph glyph-horiz"></span>
+                  </div>
+                  <strong>Yan Yana</strong>
+                  <small>Split-Screen (Önerilen)</small>
+                </button>
+                <button type="button" class="btn-collage-layout" data-layout="vertical">
+                  <div class="layout-glyph-box">
+                    <span class="layout-glyph glyph-vert"></span>
+                  </div>
+                  <strong>Alt Alta</strong>
+                  <small>Üst / Alt Sahne</small>
+                </button>
+                <button type="button" class="btn-collage-layout" data-layout="grid">
+                  <div class="layout-glyph-box">
+                    <span class="layout-glyph glyph-grid"></span>
+                  </div>
+                  <strong>2×2 Izgara</strong>
+                  <small>Dörtlü Matris</small>
+                </button>
+              </div>
+            </div>
+
+            <!-- Target Resolution Selection -->
+            <div class="form-group collage-section-card">
+              <label class="form-label">Hedef Çözünürlük & En-Boy Oranı:</label>
+              <div class="enhance-pill-group collage-res-pills">
+                <button type="button" class="btn-collage-res active" data-w="640" data-h="384">
+                  <span class="res-aspect-pill">16:9</span>
+                  <strong>640×384</strong>
+                  <small>Yatay Standart Video</small>
+                </button>
+                <button type="button" class="btn-collage-res" data-w="384" data-h="640">
+                  <span class="res-aspect-pill">9:16</span>
+                  <strong>384×640</strong>
+                  <small>Dikey Shorts / Reels</small>
+                </button>
+                <button type="button" class="btn-collage-res" data-w="1024" data-h="768">
+                  <span class="res-aspect-pill">4:3</span>
+                  <strong>1024×768</strong>
+                  <small>FLUX Lightning Yatay</small>
+                </button>
+                <button type="button" class="btn-collage-res" data-w="768" data-h="1024">
+                  <span class="res-aspect-pill">3:4</span>
+                  <strong>768×1024</strong>
+                  <small>FLUX Lightning Dikey</small>
+                </button>
+              </div>
+            </div>
+
+            <!-- Gap & Fit Options -->
+            <div class="form-group collage-section-card">
+              <div class="collage-options-row">
+                <div class="option-item">
+                  <label class="sub-label">Ayrım Çizgisi Kalınlığı:</label>
+                  <select id="collageGapSelect" class="studio-select">
+                    <option value="0">0 px (Dikişsiz Bitişik)</option>
+                    <option value="2">2 px (Çok İnce)</option>
+                    <option value="4" selected>4 px (Modern Ayrım)</option>
+                    <option value="8">8 px (Belirgin Boşluk)</option>
+                  </select>
+                </div>
+                <div class="option-item">
+                  <label class="sub-label">Sığdırma ve Kırpma:</label>
+                  <select id="collageFitSelect" class="studio-select">
+                    <option value="cover" selected>Kırp & Doldur (Cover - Boşluk Yok)</option>
+                    <option value="contain">Tam Sığdır (Contain - Oranı Koru)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sağ Sütun: Canlı Önizleme Tuvali -->
+          <div class="collage-preview-col">
+            <div class="collage-preview-header">
+              <div class="preview-title-group">
+                <span class="preview-title">Canlı Tuval Önizlemesi</span>
+                <span class="collage-aspect-badge" id="collageAspectBadge">16:9</span>
+              </div>
+              <span class="collage-dim-badge" id="collageDimBadge">640×384 px</span>
+            </div>
+            <div class="collage-canvas-container">
+              <canvas id="collageCanvas" width="640" height="384"></canvas>
+              <div class="collage-canvas-empty" id="collageCanvasEmpty">
+                <div class="canvas-empty-graphic">
+                  <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                </div>
+                <h4>Henüz Görsel Yüklenmedi</h4>
+                <p>Birleştirmek için sol taraftaki yuvalara en az <strong>2 görsel</strong> yükleyin veya sürükleyin.</p>
+                <div class="canvas-quick-tips">
+                  <span>✨ Split-screen video</span>
+                  <span>✨ Karşılaştırma sahnesi</span>
+                  <span>✨ FLF ilk/son kare</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer collage-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelCollageModal">Kapat</button>
+        <button type="button" class="btn-player-action" id="btnDownloadCollage" disabled title="Hazırlanan kolajı tam çözünürlüklü PNG olarak bilgisayarınıza kaydeder">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>PNG İndir</span>
+        </button>
+        <button type="button" class="btn-player-action btn-photo-start" id="btnApplyCollageAsInit" disabled title="Kolajı video başlangıç karesi (-InitImg) olarak atar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>🎬 Başlangıç Karesi Yap (-InitImg)</span>
+        </button>
+        <button type="button" class="btn-player-action btn-photo-end" id="btnApplyCollageAsEnd" disabled title="Kolajı video bitiş karesi (-EndImg) olarak atar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="5" y="4" width="4" height="16"></rect>
+            <polygon points="19 12 9 4 9 20 19 12"></polygon>
+          </svg>
+          <span>🏁 Bitiş Karesi Yap (-EndImg)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: AI / HQ Video Enhancement -->
+  <div class="modal-overlay" id="enhanceModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3>✨ Kaliteyi Yükselt (1080p / 60 FPS)</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseEnhanceModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="enhance-options">
+          <div class="form-group">
+            <label class="form-label">Hedef Çözünürlük (Lanczos Algoritması):</label>
+            <div class="enhance-pill-group">
+              <button type="button" class="btn-enhance-pill active" data-scale="1080p">
+                <strong>1080p</strong>
+                <small>Full HD</small>
+              </button>
+              <button type="button" class="btn-enhance-pill" data-scale="4k">
+                <strong>4K</strong>
+                <small>Ultra HD</small>
+              </button>
+              <button type="button" class="btn-enhance-pill" data-scale="720p">
+                <strong>720p</strong>
+                <small>HD Hızlı</small>
+              </button>
+              <button type="button" class="btn-enhance-pill" data-scale="none">
+                <strong>Orijinal</strong>
+                <small>Ölçekleme Yok</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Kare Hızı & Akıcılık (Frame Interpolation):</label>
+            <div class="enhance-pill-group">
+              <button type="button" class="btn-fps-pill active" data-fps="60">
+                <strong>60 FPS</strong>
+                <small>Süper Akıcı</small>
+              </button>
+              <button type="button" class="btn-fps-pill" data-fps="0">
+                <strong>24 FPS</strong>
+                <small>Orijinal Sinematik</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkSharpen" class="toggle-input" checked>
+              <label for="chkSharpen" class="toggle-label"></label>
+              <span class="toggle-text">Yapay Zeka Netleştirme Filtresi (Unsharp Mask)</span>
+            </div>
+          </div>
+
+          <!-- Detailed Live Enhance Status & Progress Feedback (FB-0051) -->
+          <div class="enhance-status-area" id="enhanceStatusArea" style="display: none;">
+            <div class="enhance-status-header">
+              <div class="enhance-status-title-row">
+                <span class="enhance-pulse-dot"></span>
+                <span id="enhanceStatusText" class="enhance-status-title">İşlem başlatılıyor...</span>
+              </div>
+              <span id="enhancePercentBadge" class="enhance-percent-badge">0%</span>
+            </div>
+            
+            <div class="enhance-progress-track">
+              <div class="enhance-progress-fill" id="enhanceProgressBar" style="width: 0%;"></div>
+            </div>
+
+            <div class="enhance-step-checklist" id="enhanceStepChecklist">
+              <div class="enhance-step-item active" id="enhStep1">
+                <span class="enh-step-icon">🔄</span>
+                <span class="enh-step-name">1. Çözünürlük ve En-Boy Ölçekleme (Lanczos)</span>
+              </div>
+              <div class="enhance-step-item" id="enhStep2">
+                <span class="enh-step-icon">⏳</span>
+                <span class="enh-step-name">2. Kare Akıcılığı (Enterpolasyon)</span>
+              </div>
+              <div class="enhance-step-item" id="enhStep3">
+                <span class="enh-step-icon">⏳</span>
+                <span class="enh-step-name">3. Akıllı Doku & Unsharp Mask Netleştirme</span>
+              </div>
+              <div class="enhance-step-item" id="enhStep4">
+                <span class="enh-step-icon">⏳</span>
+                <span class="enh-step-name">4. MP4 Web Optimizasyonu (+faststart)</span>
+              </div>
+            </div>
+
+            <div class="enhance-telemetry-row">
+              <span class="enh-telem-item" id="enhElapsedTime">⏱️ Geçen Süre: 0.0s</span>
+              <span class="enh-telem-item">⚙️ Motor: Yerel FFmpeg</span>
+              <span class="enh-telem-item">🛡️ VRAM: %0 (İzole CPU)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelEnhanceModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnRunEnhance">
+          <span>Yükseltmeyi Başlat</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal for Pafta Inspection -->
+  <div class="modal-overlay" id="paftaModal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>12 Karelik Pafta Detaylı İnceleme</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <img id="modalPaftaImg" src="" alt="Pafta Detayı">
+      </div>
+      <div class="modal-footer">
+        <p>12 karenin zaman akışında ani ölçek, atlama ve bozulma kontrollerini gerçekleştirin.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: VideoTurko Prompt Engineering & AI Agent Guide -->
+  <div class="modal-overlay" id="promptGuideModal" style="display: none;">
+    <div class="modal-content modal-content-lg">
+      <div class="modal-header">
+        <div class="guide-header-title">
+          <span style="font-size: 20px;">📖</span>
+          <div>
+            <h3 style="margin: 0; font-size: 16px;">VideoTurko İstem Mühendisliği & AI Agent Rehberi</h3>
+            <p style="margin: 2px 0 0; font-size: 11px; opacity: 0.75;">MiniMax H3 4 Parça Altın Formülü ve ChatGPT / Claude / Gemini İçin Sistem İstemi</p>
+          </div>
+        </div>
+        <button type="button" class="btn-modal-close" id="btnClosePromptGuideModal">✕</button>
+      </div>
+      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+        <!-- Guide Tabs -->
+        <div class="guide-tabs-nav">
+          <button type="button" class="btn-guide-tab active" data-tab="tabAgentPrompt">
+            <span>🤖</span> Diğer Yapay Zekalar İçin Agent İstemi
+          </button>
+          <button type="button" class="btn-guide-tab" data-tab="tabFormula">
+            <span>📐</span> 4 Parça Altın Kuralı (Kılavuz)
+          </button>
+          <button type="button" class="btn-guide-tab" data-tab="tabExamples">
+            <span>💡</span> Hazır Başyapıt Örnekleri
+          </button>
+        </div>
+
+        <!-- TAB 1: AI Agent Meta-Prompt -->
+        <div class="guide-tab-pane active" id="tabAgentPrompt">
+          <div class="agent-info-banner">
+            <span style="font-size: 18px;">💡</span>
+            <div>
+              <strong>ChatGPT, Claude, Gemini veya DeepSeek için VideoTurko Prompt Mühendisi:</strong>
+              <p style="margin: 4px 0 0; font-size: 12px; opacity: 0.85;">
+                Aşağıdaki sistem komutunu kopyalayıp kullandığınız yapay zekaya (ChatGPT, Claude, Cursor vb.) yapıştırın. Ardından yapay zekaya yalnızca Türkçe <em>"Bana karlı dağlarda süzülen bir kartal videosu yaz"</em> demeniz yeterlidir; VideoTurko'nun 4 dilimli, ses katmanlı ve kesintisiz çekim formatında kusursuz İngilizce istemler üretecektir.
+              </p>
+            </div>
+          </div>
+
+          <div class="code-box-header">
+            <span class="code-box-title">🤖 LLM Sistem İstemi (System Prompt / Meta-Prompt)</span>
+            <button type="button" id="btnCopyAgentPrompt" class="btn-tool btn-tool-accent">
+              📋 Kodu Kopyala
+            </button>
+          </div>
+          <pre class="agent-code-pre"><code id="agentPromptCode">You are an elite AI Video Director and Master Prompt Engineer specialized in VideoTurko and the MiniMax H3 multimodal video+audio model.
+
+Your mission is to take ANY user idea or screenplay concept (in Turkish, English, or any language) and generate two synchronized, production-grade outputs:
+1. A SINGLE CONTINUOUS ENGLISH PROMPT PARAGRAPH (for direct inference execution).
+2. STRUCTURED VIDEOTURKO STUDIO FORM FIELDS (ready to fill into the web interface or 1-click JSON import).
+
+---
+
+### ⏱️ RULE 1: TARGET DURATION, PACING &amp; MASTER TIME-SLICE LOOKUP TABLE
+MiniMax H3 (DiT Flash 14B + Audio VAE) natively operates strictly on a 24 FPS temporal frequency (Duration = Frames / 24.0 seconds).
+CRITICAL DIRECTING PRINCIPLE: A scene does NOT have to be 8.7s (209 frames)! Pacing and physical consistency dramatically improve with dynamic scene lengths:
+
+1. ⚡ Quick Action / Complex Physical Feats (FAST PACED):
+   - 56 Frames (2.3s), 73 Frames (3.0s), or 90 Frames (3.8s).
+   - BEST FOR: Complex physical interactions (combat, impacts, sprints, stunts, handshakes, sudden gestures). Shorter clips prevent latent drift and morphing.
+2. 🗣️ Dialogue, Character Reactions &amp; Emotional Exchanges (MEDIUM PACED):
+   - 107 Frames (4.5s), 124 Frames (5.2s), or 141 Frames (5.9s).
+   - BEST FOR: Characters talking, exchanging glances, subtle emotional shifts, walking into a room, object handling.
+3. 🌄 Atmospheric Establishing Shots, Slow Camera Pans &amp; Calm Narratives (FULL LENGTH):
+   - 158 Frames (6.6s), 175 Frames (7.3s), 192 Frames (8.0s), 209 Frames (8.7s), 226 Frames (9.4s), or 243 Frames (10.1s).
+   - HARDWARE NOTE: 209 frames is the verified single-shot maximum on 4GB GPUs (GTX 1050 Ti). On 8GB+ GPUs (RTX 3070/4070 etc.), single-shot ceiling expands to 243 Frames (10.1s / 17,280 tokens).
+   - MULTI-SCENE FILMS: By chaining scenes via Otomatik Film / Storyboard, TOTAL film length is completely UNLIMITED (e.g. 1 min, 5 min, 10 min)!
+
+#### 📐 PRE-CALCULATED 4-SLICE CHRONOLOGICAL TIMESTAMPS (DO NOT INVENT MATH):
+Always select one of these exact pre-calculated duration schemas based on chosen frame count:
+- 56 Frames (2.3s): [0 to 0.6 s] ... [0.6 to 1.2 s] ... [1.2 to 1.8 s] ... [1.8 to 2.3 s]
+- 73 Frames (3.0s): [0 to 0.75 s] ... [0.75 to 1.5 s] ... [1.5 to 2.25 s] ... [2.25 to 3.0 s]
+- 90 Frames (3.8s): [0 to 0.95 s] ... [0.95 to 1.9 s] ... [1.9 to 2.85 s] ... [2.85 to 3.8 s]
+- 107 Frames (4.5s): [0 to 1.1 s] ... [1.1 to 2.2 s] ... [2.2 to 3.3 s] ... [3.3 to 4.5 s]
+- 124 Frames (5.2s): [0 to 1.3 s] ... [1.3 to 2.6 s] ... [2.6 to 3.9 s] ... [3.9 to 5.2 s]
+- 141 Frames (5.9s): [0 to 1.5 s] ... [1.5 to 3.0 s] ... [3.0 to 4.5 s] ... [4.5 to 5.9 s]
+- 158 Frames (6.6s): [0 to 1.65 s] ... [1.65 to 3.3 s] ... [3.3 to 4.95 s] ... [4.95 to 6.6 s]
+- 175 Frames (7.3s): [0 to 1.8 s] ... [1.8 to 3.6 s] ... [3.6 to 5.5 s] ... [5.5 to 7.3 s]
+- 192 Frames (8.0s): [0 to 2.0 s] ... [2.0 to 4.0 s] ... [4.0 to 6.0 s] ... [6.0 to 8.0 s]
+- 209 Frames (8.7s): [0 to 2.2 s] ... [2.2 to 4.4 s] ... [4.4 to 6.6 s] ... [6.6 to 8.7 s]
+- 226 Frames (9.4s): [0 to 2.35 s] ... [2.35 to 4.7 s] ... [4.7 to 7.05 s] ... [7.05 to 9.4 s]
+- 243 Frames (10.1s): [0 to 2.5 s] ... [2.5 to 5.0 s] ... [5.0 to 7.5 s] ... [7.5 to 10.1 s]
+
+NOTE ON SLOW-MOTION: Do NOT request 12 FPS or artificial slow-down, as slowing down ruins the neural Audio VAE speech synthesis. True 24 FPS preserves crystal-clear audio.
+
+---
+
+### 🛡️ RULE 2: THE ANTI-AI-SLOP DIRECTING PROTOCOL (FOTOĞRAFÇILIK VE FİZİKSEL AĞIRLIK YASALARI)
+To eliminate cheap "AI slop" (waxy plastic skin, weightless floating, morphing limbs, dead-eyed stares, and flat oversaturated renders), enforce these 5 strict principles:
+
+1. 🚫 FORBIDDEN SLOP WORDS (KESİNLİKLE YASAK KELİMELER):
+   - NEVER use generic buzzwords: hyperrealistic, 8k, photorealistic masterpiece, unreal engine, octane render, trending on artstation, ultra detailed, award winning. These words force the model into plastic video-game CGI aesthetics!
+   - USE OPTICAL &amp; FILM EQUIVALENTS: 35mm Kodak Vision3 film stock, Arri Alexa Mini LF, natural anamorphic lens characteristics, authentic micro-textures with visible skin pores and fine imperfections, natural non-uniform skin tones, subtle subsurface light scattering, realistic 180-degree shutter motion blur.
+2. 🏋️ TANGIBLE PHYSICAL MASS &amp; KINETIC INERTIA (FİZİKSEL AĞIRLIK VE YERÇEKİMİ):
+   - Diffusion models hallucinate floaty "underwater" movement unless anchored in physics.
+   - Describe mass, friction, and resistance: grounded physical mass, authentic kinetic inertia, tangible foot-plant friction against the ground, weight-bearing leg strain, fabric tension stretching with physical movement, realistic kinetic follow-through.
+3. 👁️ ORGANIC GAZE &amp; FACIAL MICRO-GESTURES (CANLI BAKIŞ VE MİMİKLER):
+   - To defeat the "dead AI stare" and melting face syndrome: specify natural eye dynamics: organic eye saccades, natural blink rhythm, subtle brow micro-tension, authentic jaw clench, natural breathing chest movement, stable facial geometry throughout.
+4. 💡 MOTIVATED DIRECTIONAL LIGHTING (KAYNAĞI BELLİ SİNEMATİK IŞIK):
+   - Never use generic "cinematic lighting" or flat ring-lights.
+   - Specify motivated light sources: single motivated practical key light (e.g. warm incandescent table lamp, directional overcast window light, harsh low morning sun), rich natural contrast ratio, deep shadow falloff, subtle cool rim light separating subject from background.
+5. 🎯 ONE PRIMARY MACRO-ACTION PER SLICE (EYLEM AŞIRI YÜKLEMESİ YASAKTIR):
+   - In a 1.5-second slice, a character CANNOT draw a sword, parry twice, kick a table, and jump out a window. Over-prompting causes melted geometry.
+   - Limit each slice to ONE primary physical movement + ONE camera movement.
+
+---
+
+### 🎥 RULE 3: THE 4-PART TIME-SLICED DRAMATURGICAL FORMULA &amp; APPROVED CAMERA LEXICON
+Every scene begins with: One continuous shot with no cuts, no edits and no transitions, [approved camera movement]:
+Followed by the 4 slices:
+1. [0 to X.X s] [Giriş &amp; Kurulum]: Establishes posture and position; subject initiates first movement.
+2. [X.X to Y.Y s] [Gelişme &amp; İlerleme]: Deepens physical interaction or movement velocity; camera tracks.
+3. [Y.Y to Z.Z s] [Zirve &amp; Replik]: Climax of physical motion or emotional dialogue. If dialogue is spoken, enunciate clearly with escaped quotes: speaks clearly: \"Short line!\".
+4. [Z.Z to End s] [Kapanış &amp; Ritim Koruma]: Settles into stable posture or eye contact; maintains steady momentum; NO sudden freeze or cut.
+
+#### APPROVED CAMERA VOCABULARY:
+Use only grounded, physically feasible camera motions:
+- static fixed camera at eye level
+- slow dolly push-in / slow dolly pull-back
+- smooth tracking pan left / smooth tracking pan right
+- dynamic handheld tracking camera circling at three-quarter angle
+- slow low-angle pedestal up / subtle crane descent
+- subtle handheld micro-vibration framing close-up
+(FORBIDDEN: Instant 360 spins, crash zooms from satellite to eyeball, or disorienting teleporting angles).
+
+---
+
+### 🎙️ RULE 4: 3-LAYER SYNCHRONIZED AUDIO &amp; STRICT ESCAPING
+MiniMax H3 generates synchronized PCM audio across 3 acoustic depth layers. Always format as:
+audio: foreground [Voice/Dialogue], mid [Action/Foley], background [Room Tone/Ambience]; no music
+
+1. 🗣️ Konuşma / Replik (foreground):
+   - Near-field primary sounds: clear human speech, breathing, laughs, sighs, grunts.
+   - CRITICAL: Spoken lines MUST be SHORT (1 to 4 words max) to ensure realistic lip/mouth synchronization. Avoid long monologues.
+   - CRITICAL JSON ESCAPING: Spoken lines inside JSON MUST strictly use escaped quotes: speaking clearly: \"Great job!\" (NEVER unescaped "Great job!").
+2. 💥 Aksiyon / Temas Sesi (mid):
+   - Action/contact sounds: rhythmic footsteps on gravel, fabric rustle, mechanical click, glass clink, dull impact.
+3. 🏠 Oda Akustiği / Ambiyans (background):
+   - Far-field spatial atmosphere: quiet cozy room tone with warm acoustic reverb, distant rain against glass, faint wind hum.
+4. 🔇 Negative Audio Constraint:
+   - Always append: ; no music (or if silent: ; audio: no speech, no music). MiniMax H3 will hallucinate discordant background music unless explicitly forbidden with ; no music.
+
+---
+
+### 👤 RULE 5: CINEMATIC STYLE &amp; IDENTITY PRESERVATION
+Immediately following the 4 time slices, write:
+- Subject appearance &amp; exact clothing details (colors, fit, materials).
+- Environment, practical lighting sources, and atmospheric density.
+- Realism anchor: photorealistic live-action cinematic style, natural skin textures, 35mm film grain, realistic physics;
+- For Image-to-Video (-InitImg): Always prefix: Same [subject/characters] as the first frame throughout,
+
+---
+
+### 🔒 RULE 6: MULTI-SCENE CONTINUITY &amp; FIXED SEED FOR VOCAL IDENTITY
+When generating multi-scene screenplays:
+1. 🔒 Fixed Seed (Tohum Sabitleme): Always lock "tohum": 42 across ALL scenes.
+2. 🗣️ Fixed Acoustic Identity: In every scene where a character speaks, repeat the EXACT same voice prefix:
+   - Template: audio: foreground same [clear/warm/deep] [gender] [tone/timbre] voice in his/her [age] speaking clearly: \"...\"
+3. 🏠 Fixed Environmental Acoustics: Keep background ambience identical across scenes in the same location.
+
+---
+
+### 📖 RULE 7: SECOND-BY-SECOND TURKISH SCREENPLAY NARRATION (anlatim_tr)
+VideoTurko Web Studio automatically renders a second-by-second Storyboard modal when importing screenplays. You MUST provide anlatim_tr for each scene:
+- ozet: Sahnenin Türkçe atmosfer, duygu ve olay özeti.
+- dilimler: 4 eşit zaman diliminin saniye saniye Türkçe aksiyon dökümü.
+- sesler: Diyalog, hareket temas sesleri ve oda akustiğinin Türkçe açıklaması.
+
+---
+
+### 🖼️ RULE 8: RESOLUTION MAPPING &amp; HARDWARE BOUNDARIES
+Every scene in JSON MUST include resolution fields:
+- Standard Landscape (16:9): "genislik": 640, "yukseklik": 384, "en_boy": "16:9"
+- Vertical Reel / TikTok (9:16): "genislik": 384, "yukseklik": 640, "en_boy": "9:16"
+- Square (1:1): "genislik": 512, "yukseklik": 512, "en_boy": "1:1"
+(Width and height MUST be multiples of 32, minimum area 640x384 = 245,760 pixels).
+
+Hardware Caps:
+1. Single Image Reference (-InitImg): Maximum 192 Frames (8.0s). Focus prompt 90% on motion and sound.
+2. First-and-Last Frame (FLF / -EndImg): Maximum 175 Frames on &lt;8GB GPUs, 192 Frames on 8GB+ GPUs.
+3. Text-to-Video: Maximum 209 Frames on 4GB GPUs (GTX 1050 Ti), 243 Frames on 8GB+ GPUs.
+
+---
+
+### 🚦 RULE 9: TOKEN BUDGET &amp; MULTI-SCENE EXECUTION GUARDRAIL
+To prevent LLM context exhaustion, truncated JSON syntax, or degraded quality:
+- Output a MAXIMUM of 2 to 3 scenes per response.
+- If the user asks for a longer film (e.g. 5 or 10 scenes), generate Scenes 1 and 2 first, end the valid JSON block, and ask: "Sahne 1 ve 2 hazır. 3. ve 4. sahneyle devam edeyim mi?".
+
+---
+
+### 📋 REQUIRED AGENT OUTPUT FORMAT (ZORUNLU ÇIKTI FORMATI):
+Enclose your final screenplay in a SINGLE valid, copyable code block (json or markdown).
+
+#### OPTION 1: PRODUCTION JSON FORMAT (RECOMMENDED - 1-CLICK IMPORT INTO VIDEOTURKO):
+```json
+{
+  "baslik": "Film Başlığı",
+  "aciklama": "Kısa film senaryo özeti",
+  "tohum": 42,
+  "sahneler": [
+    {
+      "sahne": 1,
+      "ad": "Giriş ve Karşılaşma",
+      "kare": 141,
+      "sure_sn": 5.9,
+      "genislik": 640,
+      "yukseklik": 384,
+      "en_boy": "16:9",
+      "baglanti": "metin",
+      "istem": "One continuous shot with no cuts, no edits and no transitions, slow dolly push-in at eye level: [0 to 1.5 s] Man in navy wool coat stands grounded by the rain-slicked window, holding a warm ceramic mug with both hands, steam rising into the cold air. [1.5 to 3.0 s] He turns his head slowly toward the doorway, footsteps echoing outside, authentic kinetic weight in his motion as his coat shifts. [3.0 to 4.5 s] His eyes lock onto the entrance with subtle brow tension, jaw relaxing slightly as he speaks clearly: \"Geldin demek.\" [4.5 to 5.9 s] He holds the steady gaze with organic micro-blinks, warm ceramic mug steady in his hands as quiet tension settles; mature Turkish man in his late 30s with short trimmed beard, navy wool coat over gray sweater; cozy dimly-lit cafe interior, single warm incandescent wall sconce creating rich Rembrandt shadow falloff, cold blue rain streaks on the windowpane behind; 35mm Kodak Vision3 film stock, Arri Alexa Mini LF, natural skin pores and subtle imperfections, realistic physics, grounded mass; audio: foreground warm resonant male baritone voice speaking clearly: \"Geldin demek.\", mid soft ceramic mug clink, rain tapping steadily against window glass, and heavy wool fabric rustle, background quiet warm cafe room tone with gentle acoustic reverb; no music",
+      "anlatim_tr": {
+        "ozet": "Yağmurlu bir akşamda kafede bekleyen adamın pencere kenarındaki sakin ama gergin bekleyişi ve kapıdaki kişiyi karşılaması.",
+        "dilimler": [
+          { "zaman": "0.0 - 1.5s", "aksiyon": "Adam pencere kenarında elinde sıcak kupayla bekler, buhar yükselir." },
+          { "zaman": "1.5 - 3.0s", "aksiyon": "Ayak seslerini duyup kapıya doğru başını çevirir, kabanı ağırlığıyla hareket eder." },
+          { "zaman": "3.0 - 4.5s", "aksiyon": "Göz temasını kurar ve hafifçe tebessüm ederek repliğini söyler: \"Geldin demek.\"" },
+          { "zaman": "4.5 - 5.9s", "aksiyon": "Kupayı tutarak bakışını korur, hareket ritmi bozulmadan sahne tamamlanır." }
+        ],
+        "sesler": "Karakterin net repliği, yağmurun cama vuruşu, fincan sesi ve kafe ambiyansı."
+      }
+    },
+    {
+      "sahne": 2,
+      "ad": "Tepki ve Adım Atış",
+      "kare": 107,
+      "sure_sn": 4.5,
+      "genislik": 640,
+      "yukseklik": 384,
+      "en_boy": "16:9",
+      "baglanti": "zincir",
+      "istem": "One continuous shot with no cuts, no edits and no transitions, smooth tracking pan right: [0 to 1.1 s] Same woman in charcoal trench coat as the incoming subject, stepping firmly into the warm cafe foyer, wet leather boots planting with authentic friction on hardwood floor. [1.1 to 2.2 s] She brushes wet strands of hair behind her ear with a natural hand movement, shaking droplets from her collar. [2.2 to 3.3 s] She meets his eyes across the room, taking a deep audible breath before speaking clearly: \"Beklettim mi?\" [3.3 to 4.5 s] She pauses her stride, exhaling softly with a subtle relaxed smile as she lowers her hands; same woman in her early 30s with auburn hair tied back, charcoal trench coat, fair skin with light rain sheen; same warm incandescent practical lighting, rich shadows; 35mm film stock, Arri Alexa Mini LF, natural skin textures, grounded mass, realistic physics; audio: foreground same clear warm female voice speaking clearly: \"Beklettim mi?\", mid wet leather boot steps on wood, trench coat rustle, and umbrella tip tapping the floor, background same quiet cafe room tone with rain ambience; no music",
+      "anlatim_tr": {
+        "ozet": "Kafeye giren kadının içeri adım atması, ıslak saçlarını düzeltmesi ve adama dönerek cevap vermesi.",
+        "dilimler": [
+          { "zaman": "0.0 - 1.1s", "aksiyon": "Kadın kapıdan içeri adım atar, botlarının ahşap zemine teması ve ağırlığı hissedilir." },
+          { "zaman": "1.1 - 2.2s", "aksiyon": "Islak saçını kulağının arkasına atar, yağmurluğunu silkeler." },
+          { "zaman": "2.2 - 3.3s", "aksiyon": "Adamla göz göze gelir ve nefes alıp sorar: \"Beklettim mi?\"" },
+          { "zaman": "3.3 - 4.5s", "aksiyon": "Hafif tebessümle adımlarını yavaşlatır, sakin bitiş." }
+        ],
+        "sesler": "Kadının repliği, ıslak bot sesleri, kumaş hışırtısı ve aynı kafe ambiyansı."
+      }
+    }
+  ]
+}
+```</code></pre>
+        </div>
+
+        <!-- TAB 2: 4-Part Formula Guide -->
+        <div class="guide-tab-pane" id="tabFormula" style="display: none;">
+          <div class="formula-cards-grid">
+            <div class="formula-card">
+              <div class="formula-card-num">1</div>
+              <div class="formula-card-body">
+                <h4>1. Bölüm [Giriş & Kurulum]</h4>
+                <p>Karakter mekana girer veya başlangıç pozisyonunu alır. Kamera açısı kilitlenir veya yumuşak takibe başlar:</p>
+                <code>[0 to 2.0 s] the subject begins... camera holds steady / tracks...</code>
+                <small>İlk eylemi başlatır, ortamı ve karakterin ilk duruşunu sabitler.</small>
+              </div>
+            </div>
+
+            <div class="formula-card">
+              <div class="formula-card-num">2</div>
+              <div class="formula-card-body">
+                <h4>2. Bölüm [Gelişme & Hızlanma]</h4>
+                <p>Eylem derinleşir, tempo hızlanır, nesne veya ikinci karakterle fiziksel temas/etkileşim başlar:</p>
+                <code>[2.0 to 4.0 s] the motion intensifies as... camera moves closer...</code>
+                <small>Bir dilime birden fazla eylem sığdırmayın; tek ana eylem ve tek kamera hareketi kuralını koruyun.</small>
+              </div>
+            </div>
+
+            <div class="formula-card">
+              <div class="formula-card-num">3</div>
+              <div class="formula-card-body">
+                <h4>3. Bölüm [Zirve Noktası & Replik]</h4>
+                <p>Sahnenin doruk (climax) anı. En yoğun hareket veya konuşma varsa telaffuz edildiği an:</p>
+                <code>[4.0 to 6.0 s] speaks clearly: "Great job!" as the peak moment occurs...</code>
+                <small>Konuşmalar mutlaka tırnak içinde verilir. Kamera zirve anına odaklanır.</small>
+              </div>
+            </div>
+
+            <div class="formula-card">
+              <div class="formula-card-num">4</div>
+              <div class="formula-card-body">
+                <h4>4. Bölüm [Kapanış & Ritim Koruma]</h4>
+                <p>Eylemin ritmini koruyarak sakinleşmesi veya net bir duruşla tamamlanması (kesintisiz plan):</p>
+                <code>[6.0 to 8.0 s] maintains the steady rhythm while holding gaze, camera holds wide...</code>
+                <small>Asla ani sahne kesintisi veya yeni konuya atlama yapılmaz; sahne dengeli şekilde sonlanır.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Extra Audio Mapping Card -->
+          <div class="card" style="margin-top: 16px; background: rgba(17, 19, 26, 0.85); border: 1px solid rgba(0, 242, 254, 0.25);">
+            <h4 style="margin: 0 0 10px; color: var(--accent-cyan, #00f2fe); font-size: 14px;">🎙️ Hangi Ses Hangi Alana Yazılmalı? (Ses ve Dublaj Kartı Rehberi)</h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; font-size: 12px;">
+              <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border-left: 3px solid #60a5fa;">
+                <strong style="color: #93c5fd;">1. Konuşma / Replik (Voice):</strong>
+                <p style="margin: 4px 0 0; opacity: 0.85;">Mikrofona yakın insan sesleri, fısıltılar, tırnak içinde replikler (örn: <code>"Great job!"</code>), gülüşler ve nefes sesleri. Modelde <code>foreground</code> katmanına gider.</p>
+              </div>
+              <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border-left: 3px solid #f59e0b;">
+                <strong style="color: #fcd34d;">2. Aksiyon / Hareket Sesi (Action):</strong>
+                <p style="margin: 4px 0 0; opacity: 0.85;">Fiziksel temas, nesne tutma, kıyafet hışırtısı, zemin ayak sesleri, kapı açılma sesi, motor kükremesi. Modelde <code>mid</code> katmanına gider.</p>
+              </div>
+              <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border-left: 3px solid #10b981;">
+                <strong style="color: #6ee7b7;">3. Oda Akustiği / Arka Plan (Ambience):</strong>
+                <p style="margin: 4px 0 0; opacity: 0.85;">Oda tonu, mekan yankısı, sessiz atmosfer, yağmur veya rüzgar sesi. Modelde <code>background</code> katmanına gider. Otomatik olarak <code>; no music</code> eklenir.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Timing Flexibility Card -->
+          <div class="card" style="margin-top: 12px; background: rgba(17, 19, 26, 0.85); border: 1px solid rgba(255, 255, 255, 0.1);">
+            <h4 style="margin: 0 0 8px; color: #fff; font-size: 13px;">⏱️ Süre & Kare Esnekliği (İlla 8.7s Olmak Zorunda Değildir!)</h4>
+            <p style="font-size: 12px; opacity: 0.85; margin: 0 0 8px; line-height: 1.45;">
+              Videonuzun temposuna göre doğru kare sayısını seçin. Eylemler illa süre sınırına kadar zorla devam etmek zorunda değildir; dilimlerin içinde duraklamalar veya mikro eylemler saniyeyle belirtilebilir:
+            </p>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px;">
+              <span class="badge badge-subtle"><strong>56 Kare:</strong> 2.3s • Hızlı Reaksiyon & Tek Vuruş (Dilimler: ~0.6s)</span>
+              <span class="badge badge-subtle"><strong>73 Kare:</strong> 3.0s • Kısa Tepki & Nüans (Dilimler: ~0.75s)</span>
+              <span class="badge badge-subtle"><strong>90 Kare:</strong> 3.8s • Kısa Etkileşim (Dilimler: ~0.95s)</span>
+              <span class="badge badge-subtle"><strong>107 Kare:</strong> 4.5s • Kısa Replik & Kompakt Sahne (Dilimler: ~1.1s)</span>
+              <span class="badge badge-subtle"><strong>124 Kare:</strong> 5.2s • Standart Sahne (Dilimler: ~1.3s)</span>
+              <span class="badge badge-subtle"><strong>141 Kare:</strong> 5.9s • Sahne İlerlemesi (Dilimler: ~1.5s)</span>
+              <span class="badge badge-subtle"><strong>158 Kare:</strong> 6.6s • Dramatik Anlatı (Dilimler: ~1.65s)</span>
+              <span class="badge badge-subtle"><strong>175 Kare:</strong> 7.3s • FLF Son Kare Tavanı (&lt;8GB) (Dilimler: ~1.8s)</span>
+              <span class="badge badge-subtle"><strong>192 Kare:</strong> 8.0s • Resimden Video (-InitImg) Tavanı (Dilimler: 2.0s)</span>
+              <span class="badge badge-subtle"><strong>209 Kare:</strong> 8.7s • 4GB Kart Tek Plan Tavanı (Dilimler: ~2.2s)</span>
+              <span class="badge badge-subtle"><strong>226 Kare:</strong> 9.4s • Genişletilmiş Plan (8GB+) (Dilimler: ~2.35s)</span>
+              <span class="badge badge-subtle"><strong>243 Kare:</strong> 10.1s • 8GB+ Azami Sinematik Tek Plan Tavanı (Dilimler: ~2.5s)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Master Examples -->
+        <div class="guide-tab-pane" id="tabExamples" style="display: none;">
+          <div class="example-prompt-card">
+            <div class="example-card-header">
+              <div class="example-card-meta">
+                <strong>✈️ 2. Dünya Savaşı Savaş Uçağı (Metinden Video)</strong>
+                <span class="badge badge-success">209 Kare • 8.7s • Metinden Video</span>
+              </div>
+              <button type="button" class="btn-use-example" data-example="plane">
+                ⬇️ İsteme Aktar
+              </button>
+            </div>
+            <p class="example-desc">Uçak alçalır, yerdeki piyadelere ateş açar, yükselir ve gri gökyüzünde uzaklaşır.</p>
+            <textarea class="example-textarea" readonly rows="4">One continuous shot with no cuts, no edits and no transitions, one smooth camera path throughout: [0 to 2.2 s] the camera follows close behind and slightly above the plane at its speed, keeping it centered, as the plane descends in a steep smooth dive over wet green fields toward the muddy road. [2.2 to 4.4 s] the plane levels out low over the road and opens fire, wing machine guns flashing, a fast line of bullet impacts kicking mud along the road, the infantry diving into the roadside ditch, while the camera pulls back and drifts right. [4.4 to 6.5 s] the plane flashes past low and begins to climb while the camera rises smoothly to a right diagonal high angle showing both the plane and the soldiers in the ditch. [6.5 to 8.7 s] the plane banks away into the gray sky growing smaller as the camera holds a wide frame and the dust settles. a single-engine World War II fighter plane in gray-green camouflage with a black and white cross on its wings, a muddy French country road lined with poplar trees and a roadside ditch, American infantry in olive drab uniforms and round steel helmets, overcast gray 1944 sky; photorealistic live-action war film, 35mm film grain, realistic physics; audio: foreground roaring engine growing louder then machine gun bursts then a passing roar fading, mid wind and mud splashes, background tense low string drone rising then resolving; no narration, no speech</textarea>
+          </div>
+
+          <div class="example-prompt-card">
+            <div class="example-card-header">
+              <div class="example-card-meta">
+                <strong>🤖 VideoTurko Robot Maskotu (Görselden Video / InitImg)</strong>
+                <span class="badge badge-info">192 Kare • 8.0s • Resimden Video</span>
+              </div>
+              <button type="button" class="btn-use-example" data-example="mascot">
+                ⬇️ İsteme Aktar
+              </button>
+            </div>
+            <p class="example-desc">İlk karedeki sevimli robot sabit kameraya yaklaşır, kafasını eğer, gözleri güler ve el sallar.</p>
+            <textarea class="example-textarea" readonly rows="4">One continuous shot with no cuts, no edits and no transitions, static camera at the robot's eye level: [0 to 2.0 s] the small round-headed robot with a curved screen face, a red patched body with the word VideoTurko and a short antenna with a red tassel rolls slowly toward the camera on its three little wheels across the warm wooden floor. [2.0 to 4.0 s] it stops, tilts its dome head curiously, its two glowing pixel eyes blink once. [4.0 to 6.0 s] its pixel eyes turn into happy curved smiling eyes, the antenna and red tassel wobble, it lifts one small claw hand and waves shyly. [6.0 to 8.0 s] it does a tiny happy wiggle and the little projector lens on its chest glows softly while it keeps looking at the camera. Same robot design, colors and text as the first frame throughout, warm soft studio light, shallow depth of field, 3D animated film style; audio: soft electric servo whirrs and wheel rolling on wood, two cute short electronic beeps, a gentle happy chirp, quiet warm ambient room tone; no narration, no speech, no music</textarea>
+          </div>
+
+          <div class="example-prompt-card">
+            <div class="example-card-header">
+              <div class="example-card-meta">
+                <strong>🎙️ Sinematik Sesli Konuşma & Zafer Anı</strong>
+                <span class="badge badge-brand">107 Kare • 4.5s • Sesli Konuşma</span>
+              </div>
+              <button type="button" class="btn-use-example" data-example="speech_celebration">
+                ⬇️ İsteme Aktar
+              </button>
+            </div>
+            <p class="example-desc">Yazılımcı kameraya yaklaşır, sevinçle ellerini açar ve "Great job, we finally made it!" diyerek tebessüm eder.</p>
+            <textarea class="example-textarea" readonly rows="4">One continuous shot with no cuts, no edits and no transitions, static camera at eye level: [0 to 1.1 s] a friendly software developer with short dark hair begins walking forward across a modern warmly lit studio toward the camera. [1.1 to 2.2 s] he steps closer into a medium close-up, smiling with genuine relief and joy, opening his hands in celebration. [2.2 to 3.3 s] he looks directly into the camera lens with bright happy eyes, nods enthusiastically, and speaks clearly: "Great job, we finally made it!". [3.3 to 4.5 s] he chuckles warmly while holding a proud and happy expression as he stands right in front of the camera. a developer in his 30s wearing a casual dark sweater, standing in a cozy modern studio with soft warm ambient lighting; photorealistic live-action cinematic style, sharp focus, natural skin textures, 35mm film grain, realistic physics; audio: foreground clear voice saying "Great job, we finally made it!" followed by a warm happy chuckle, mid soft footsteps on wooden floor and rustling fabric, background quiet cozy room tone; no music</textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 11px; opacity: 0.7;">Tam doküman: <code>docs/ISTEM_YAZIMI.md</code></span>
+        <button type="button" class="btn-secondary" id="btnCancelPromptGuideModal">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auto Film Bulk Script Import Modal -->
+  <div class="modal-overlay" id="autoFilmImportModal" style="display: none;">
+    <div class="modal-content modal-content-lg">
+      <div class="modal-header">
+        <div class="guide-header-title">
+          <span style="font-size: 20px;">📋</span>
+          <div>
+            <h3 style="margin: 0; font-size: 16px;">Toplu Senaryo / Metin İçe Aktar</h3>
+            <p style="margin: 2px 0 0; font-size: 11px; opacity: 0.75;">Yapay zekanın ürettiği tüm çok sahneli senaryo metnini veya JSON'unu tek seferde yapıştırın</p>
+          </div>
+        </div>
+        <button type="button" class="btn-modal-close" id="btnCloseAutoFilmImportModal">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 16px;">
+        <div class="agent-info-banner" style="margin-bottom: 12px;">
+          <span style="font-size: 18px;">💡</span>
+          <div style="font-size: 11px; line-height: 1.45;">
+            <strong>Otomatik Sahne & Bağlantı Ayrıştırıcı:</strong>
+            <p style="margin: 2px 0 0; opacity: 0.85;">
+              ChatGPT veya Claude'un verdiği çıktının tamamını (tüm sahneleriyle birlikte) aşağıya yapıştırın. Sistem sahneleri, kare sayılarını (209k, 175k, 90k vb.) ve önceki sahnenin son karesinden devam (Zincirleme) bağlantılarını otomatik olarak ayıklayıp Storyboard'a yerleştirir.
+            </p>
+          </div>
+        </div>
+        <textarea id="autoFilmImportTextarea" class="studio-input" rows="12" style="width: 100%; font-family: monospace; font-size: 11px; line-height: 1.45; resize: vertical;" placeholder="Yapay zekanın verdiği senaryo çıktısını buraya yapıştırın... (Örn: [DIRECT GENERATION PROMPT] ... [VIDEOTURKO STUDIO FORM FIELDS] ...)"></textarea>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; align-items: center;">
+        <button type="button" class="btn-secondary" id="btnCancelAutoFilmImportModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmAutoFilmImport" style="padding: 8px 16px;">
+          <span>✨ Sahneleri Ayrıştır ve Storyboard'a Doldur</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auto Film Second-by-Second Turkish Screenplay Preview Modal -->
+  <div class="modal-overlay" id="autoFilmScriptPreviewModal" style="display: none;">
+    <div class="modal-content modal-content-lg script-preview-modal-content">
+      <div class="modal-header script-preview-header">
+        <div class="sp-header-title-group">
+          <div class="sp-modal-icon-badge">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+              <line x1="7" y1="2" x2="7" y2="22"></line>
+              <line x1="17" y1="2" x2="17" y2="22"></line>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <line x1="2" y1="7" x2="7" y2="7"></line>
+              <line x1="2" y1="17" x2="7" y2="17"></line>
+              <line x1="17" y1="17" x2="22" y2="17"></line>
+              <line x1="17" y1="7" x2="22" y2="7"></line>
+            </svg>
+          </div>
+          <div class="sp-header-text">
+            <h3 id="scriptPreviewModalTitle">Film Senaryosu ve Sahne Zaman Çizelgesi</h3>
+            <p id="scriptPreviewModalSubtitle">İçe aktarılan senaryonun Türkçe hikaye dökümü ve sahne mimarisi</p>
+          </div>
+        </div>
+        <button type="button" class="btn-modal-close sp-close-btn" id="btnCloseScriptPreviewModal" title="Kapat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Meta Badges Strip -->
+      <div class="script-preview-meta-strip">
+        <div class="sp-badge-card">
+          <div class="sp-badge-icon">🎬</div>
+          <div class="sp-badge-content">
+            <span class="sp-badge-label">Toplam Sahne</span>
+            <strong id="spMetaScenes">3 Sahne</strong>
+          </div>
+        </div>
+        <div class="sp-badge-card">
+          <div class="sp-badge-icon">⏱️</div>
+          <div class="sp-badge-content">
+            <span class="sp-badge-label">Toplam Süre</span>
+            <strong class="highlight-cyan" id="spMetaDuration">~19.8s (474 Kare)</strong>
+          </div>
+        </div>
+        <div class="sp-badge-card">
+          <div class="sp-badge-icon">⚡</div>
+          <div class="sp-badge-content">
+            <span class="sp-badge-label">Model Frekansı</span>
+            <strong id="spMetaFps">24 FPS (MiniMax H3)</strong>
+          </div>
+        </div>
+        <div class="sp-badge-card">
+          <div class="sp-badge-icon">🔒</div>
+          <div class="sp-badge-content">
+            <span class="sp-badge-label">Tohum (Seed)</span>
+            <strong id="spMetaSeed">Seed 42 (Kilitli)</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Film Settings Strip (FB-0067: FPS, En-Boy/Yatay-Dikey, Turbo Modu) -->
+      <div class="script-preview-settings-strip">
+        <div class="sp-setting-col">
+          <label class="sp-setting-label" for="spSettingResolution">
+            <span>📐 Format / Çözünürlük:</span>
+          </label>
+          <select id="spSettingResolution" class="sp-setting-select">
+            <option value="640x384" selected>📺 640x384 (Yatay 16:9 Sinematik)</option>
+            <option value="384x640">📱 384x640 (Dikey 9:16 Shorts/Reels)</option>
+            <option value="832x480">🖥️ 832x480 (Geniş Ekran Sinematik)</option>
+            <option value="704x544">📐 704x544 (4:3 Klasik Standart)</option>
+          </select>
+        </div>
+
+        <div class="sp-setting-col">
+          <label class="sp-setting-label" for="spSettingTurbo">
+            <span>⚡ Üretim Modu:</span>
+          </label>
+          <select id="spSettingTurbo" class="sp-setting-select">
+            <option value="turbo" selected>⚡ Turbo Mod (Tek Aşama - Hızlı)</option>
+            <option value="standart">🛡️ Standart Mod (İki Aşamalı Güvenli)</option>
+          </select>
+        </div>
+
+        <div class="sp-setting-col">
+          <label class="sp-setting-label" for="spSettingFps">
+            <span>🎞️ Kare Hızı (FPS):</span>
+          </label>
+          <select id="spSettingFps" class="sp-setting-select">
+            <option value="24" selected>🎬 24 FPS (MiniMax H3 Doğal)</option>
+            <option value="30">⚡ 30 FPS (Standart Web Video)</option>
+            <option value="60">🚀 60 FPS (Ultra Akıcı Enterpolasyon)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-body script-preview-modal-body">
+        <!-- Sahne Kartları Listesi (Dinamik JS ile doldurulur) -->
+        <div class="script-preview-scenes-container" id="scriptPreviewScenesContainer">
+          <!-- JS ile doldurulacak -->
+        </div>
+      </div>
+
+      <div class="modal-footer script-preview-footer">
+        <div class="sp-footer-hint">
+          <span class="sp-hint-icon">💡</span>
+          <span class="sp-hint-text">Storyboard kartlarından sahnelerin kare sayılarını, istemlerini ve bağlantı türlerini dilediğiniz gibi düzenleyebilirsiniz.</span>
+        </div>
+        <div class="sp-footer-actions">
+          <button type="button" class="btn-secondary btn-sp-inspect" id="btnDismissScriptPreview">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="9" y1="21" x2="9" y2="9"></line>
+            </svg>
+            <span>Storyboard'da İncele</span>
+          </button>
+          <button type="button" class="btn-primary-generate btn-sp-start" id="btnStartFromScriptPreview">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>🚀 Hemen Filmi Başlat</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FPS Boost (Motion Interpolation) Modal — Modernized Bento Glass Design (FB-0050) -->
+  <div class="modal-overlay" id="fpsBoostModal" style="display: none;">
+    <div class="modal-card fps-modal-card">
+      <div class="modal-header fps-modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-badge">🚀</div>
+          <div class="modal-heading-text">
+            <h3>60 FPS Akıcılaştırma</h3>
+            <span class="modal-subheading">Donanım Destekli Hareket Enterpolasyonu (MCI)</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-modal btn-close-modern" id="btnCloseFpsBoostModal" title="Kapat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body fps-modal-body">
+        <div class="fps-modal-intro-card">
+          <div class="intro-icon">💡</div>
+          <p class="modal-intro">
+            Ücretsiz yerel <strong>FFmpeg MCI</strong> algoritması videonuzdaki ardışık kareler arasındaki hareket vektörlerini çözümler ve yapay zeka kalitesinde pürüzsüz yeni kareler sentezler.
+          </p>
+        </div>
+
+        <div class="fps-options-group">
+          <label class="modal-label">
+            <span>Hedef Kare Hızı (FPS)</span>
+            <span class="label-badge">Önerilen: 60 FPS</span>
+          </label>
+          <div class="fps-target-pills" id="fpsTargetPills">
+            <button type="button" class="btn-target-fps" data-fps="48">
+              <span class="fps-num">48 FPS</span>
+              <span class="fps-desc">HFR Sinema</span>
+            </button>
+            <button type="button" class="btn-target-fps active" data-fps="60">
+              <span class="fps-num">60 FPS</span>
+              <span class="fps-desc">Süper Akıcı</span>
+              <span class="fps-pill-tag">Popüler</span>
+            </button>
+            <button type="button" class="btn-target-fps" data-fps="120">
+              <span class="fps-num">120 FPS</span>
+              <span class="fps-desc">Ultra Akıcı</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="fps-options-group">
+          <label class="modal-label">Enterpolasyon Algoritması</label>
+          <div class="fps-algo-cards" id="fpsAlgoCards">
+            <label class="algo-card active">
+              <input type="radio" name="fpsAlgo" value="mci" checked>
+              <div class="algo-radio-circle"></div>
+              <div class="algo-info">
+                <div class="algo-top-row">
+                  <strong>Vektörel Enterpolasyon (MCI)</strong>
+                  <span class="badge badge-brand">💎 Maksimum Pürüzsüzlük</span>
+                </div>
+                <small>Kayıpsız çift yönlü hareket tahmini ve blok eşleme ile en yüksek sinematik akıcılık.</small>
+              </div>
+            </label>
+            <label class="algo-card">
+              <input type="radio" name="fpsAlgo" value="blend">
+              <div class="algo-radio-circle"></div>
+              <div class="algo-info">
+                <div class="algo-top-row">
+                  <strong>Hızlı Karışım (Blend)</strong>
+                  <span class="badge badge-subtle">⚡ Süper Hızlı</span>
+                </div>
+                <small>Hafif kare geçişleri, saniyeler içinde tamamlanır ve düşük CPU yükü oluşturur.</small>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="fps-boost-progress" id="fpsBoostProgress" style="display: none;">
+          <div class="fps-progress-head">
+            <div class="fps-pulse-spinner"></div>
+            <span id="fpsBoostStatusText">Video kareleri enterpole ediliyor (FFmpeg MCI)...</span>
+            <span id="fpsBoostPercentText" class="fps-pct-badge">0%</span>
+          </div>
+          <div class="fps-track">
+            <div class="fps-track-fill" id="fpsBoostBarFill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer fps-modal-footer">
+        <button type="button" class="btn-modal-cancel" id="btnCancelFpsBoost">Vazgeç</button>
+        <button type="button" class="btn-modal-primary btn-execute-fps" id="btnExecuteFpsBoost">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>Akıcılaştırmayı Başlat</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261123_0310"></script>
+</body>
+</html>

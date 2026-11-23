@@ -1,0 +1,6 @@
+# Sahne 1
+One continuous shot with no cuts, no edits and no transitions, static camera at eye level: [0 to 2.2 s] an astronaut steps onto the red surface of Mars. [2.2 to 4.4 s] he raises his visor and looks into the distance. [4.4 to 6.6 s] he walks forward slowly. [6.6 to 8.7 s] he plants a beacon into the red soil; cinematic style; audio: foreground breathing, mid wind, background hum; no music
+
+---
+# Sahne 2
+One continuous shot with no cuts, no edits and no transitions, slow forward dolly: [0 to 2.0 s] the beacon begins flashing with blue light. [2.0 to 4.0 s] the astronaut watches the beacon activate. [4.0 to 6.0 s] dust swirls around the base of the beacon. [6.0 to 8.0 s] he turns and walks toward the rover; cinematic style; audio: foreground beacon beeping, mid footsteps, background wind; no music

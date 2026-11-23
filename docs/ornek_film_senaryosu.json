@@ -1,0 +1,28 @@
+{
+  "baslik": "Yildizlarin Yolculugu",
+  "aciklama": "3 sahneli ornek otomatik film zinciri senaryosu",
+  "tek_asama": true,
+  "genislik": 640,
+  "yukseklik": 384,
+  "tohum": 42,
+  "sahneler": [
+    {
+      "sahne": 1,
+      "ad": "Gokyuzune Bakis",
+      "istem": "One continuous shot with no cuts, no edits and no transitions, static camera at eye level: [0 to 2.2 s] a cute fluffy mascot creature with large expressive dark eyes sits quietly on a grassy hill, gazing up at a starry night sky. [2.2 to 4.4 s] it points its tiny paw upward as a bright glowing shooting star slowly streaks across the atmosphere. [4.4 to 6.6 s] the creature tilts its head with wonder and curiosity, its soft fur gently rustling in the night breeze. [6.6 to 8.7 s] it stands up on two hind legs, holding a hopeful and determined gaze toward the luminous horizon; soft photorealistic style, sharp focus, volumetric moonlight, 35mm film grain, realistic physics; audio: foreground soft nighttime wind and gentle grass rustle, mid distant cricket chirps, background serene quiet ambient room tone; no narration, no speech, no music",
+      "kare": 209
+    },
+    {
+      "sahne": 2,
+      "ad": "Tepeden Inis",
+      "istem": "One continuous shot with no cuts, no edits and no transitions, slow forward tracking camera: [0 to 2.0 s] the cute fluffy mascot creature begins hopping gently down the slope of the grassy hill under the starry sky. [2.0 to 4.0 s] it pauses beside a cluster of small softly glowing wildflowers, sniffing them with curious twitching whiskers. [4.0 to 6.0 s] a warm golden firefly floats into view, hovering in front of the creature's face as its eyes widen in delight. [6.0 to 8.0 s] it extends its small paw toward the light and smiles warmly while taking another step along the winding trail; soft photorealistic style, sharp focus, volumetric moonlight, realistic physics; audio: foreground soft padding footsteps on damp grass and gentle rustling foliage, mid quiet firefly hum, background soft night breeze; no narration, no speech, no music",
+      "kare": 192
+    },
+    {
+      "sahne": 3,
+      "ad": "Gizemli Isik",
+      "istem": "One continuous shot with no cuts, no edits and no transitions, slow pan right following motion: [0 to 2.0 s] the fluffy mascot creature reaches the edge of a tranquil mirror-like pond that reflects the starry galaxy above. [2.0 to 4.0 s] it kneels gently at the water's edge, creating tiny concentric ripples with its paw that shimmer with blue luminescence. [4.0 to 6.0 s] the entire water surface softly glows with enchanting celestial light as the creature looks back up smiling with awe. [6.0 to 8.0 s] it sits peacefully at the pond bank, bathed in warm ethereal glow, content and at peace; soft photorealistic style, sharp focus, luminous water highlights, 35mm film grain, realistic physics; audio: foreground gentle water ripples and soft splashing, mid quiet nighttime breeze, background deep serene celestial atmosphere; no narration, no speech, no music",
+      "kare": 192
+    }
+  ]
+}

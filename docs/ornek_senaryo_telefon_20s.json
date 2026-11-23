@@ -1,0 +1,31 @@
+{
+  "baslik": "Telefon Gorusmesi (20s Kisa Film)",
+  "aciklama": "3 sahneli, 19.8 saniye toplam sureli, kristal sesli kesintisiz kisa film",
+  "tek_asama": true,
+  "genislik": 640,
+  "yukseklik": 384,
+  "tohum": 42,
+  "sahneler": [
+    {
+      "sahne": 1,
+      "ad": "Telefon Calar",
+      "baglanti": "metin",
+      "kare": 209,
+      "istem": "One continuous shot with no cuts, no edits and no transitions, static camera at eye level: [0 to 2.2 s] a 30-year-old Turkish man sits on a sofa in a warm modern apartment, phone vibrating on the wooden coffee table in front of him; [2.2 to 4.4 s] he reaches forward, picks up the phone and brings it to his ear, expression attentive; [4.4 to 6.6 s] he listens carefully, eyes focused, slight nod beginning; [6.6 to 8.7 s] a small smile starts to form as he continues listening. Same man throughout, short dark hair, light stubble, white t-shirt, cozy modern apartment with warm side lighting; photorealistic live-action cinematic style, natural skin textures, 35mm film grain, realistic physics; audio: foreground quiet listening breath, mid soft phone pickup and fabric rustle, background quiet cozy modern apartment room tone with warm acoustic reverb; no music"
+    },
+    {
+      "sahne": 2,
+      "ad": "Evet Geliyorum",
+      "baglanti": "zincir",
+      "kare": 175,
+      "istem": "One continuous shot with no cuts, no edits and no transitions, slow push-in to face: [0 to 1.8 s] the same man still holding the phone to his ear, smile growing wider; [1.8 to 3.6 s] he takes a short breath, eyes brightening; [3.6 to 5.5 s] he speaks clearly with a warm confident tone: \"Evet, geliyorum.\"; [5.5 to 7.3 s] he holds the phone, soft smile remaining, slight nod of confirmation. Same man, white t-shirt, modern apartment; photorealistic live-action cinematic style, natural skin textures, 35mm film grain, realistic physics; audio: foreground same clear warm resonant Turkish male baritone voice in his 30s speaking clearly: \"Evet, geliyorum.\" followed by a quiet breath, mid minimal fabric movement, background quiet cozy modern apartment room tone with warm acoustic reverb; no music"
+    },
+    {
+      "sahne": 3,
+      "ad": "Kapanis ve Rahatlama",
+      "baglanti": "zincir",
+      "kare": 90,
+      "istem": "One continuous shot with no cuts, no edits and no transitions, static camera: [0 to 0.95 s] the man lowers the phone from his ear and looks at the screen briefly; [0.95 to 1.9 s] he sets the phone gently back on the table; [1.9 to 2.85 s] he leans back into the sofa with a relaxed, satisfied expression; [2.85 to 3.8 s] he holds the calm posture, eyes soft and content. Same man throughout, white t-shirt, modern apartment; photorealistic live-action cinematic style, natural skin textures, 35mm film grain, realistic physics; audio: foreground soft contented exhale, mid gentle phone placement on wood, background quiet cozy modern apartment room tone with warm acoustic reverb; no music"
+    }
+  ]
+}

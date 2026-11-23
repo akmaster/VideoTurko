@@ -14,3 +14,11 @@ __pycache__/
 /*.avi
 /*.mp4
 /tani_raporu.txt
+
+# yerel ortam ve kisisel dosyalar
+/.venv/
+/.onbellek/
+/.agents/
+/girdi/
+/istem_*.txt
+

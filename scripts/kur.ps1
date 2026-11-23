@@ -42,7 +42,20 @@ $ZipCuda = @{ ad = 'videoturko-cuda-runtime-12.8-win64.zip'; url = $(if ($env:VT
 
 function Say([string]$m) { Write-Output $m }
 function Dur-Kontrol { if (Test-Path -LiteralPath $DurDosya) { Say 'DURDU (DUR dosyasi)'; exit 4 } }
-function Sha256([string]$p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
+function Sha256([string]$p) {
+    if (Get-Command Get-FileHash -ErrorAction SilentlyContinue) {
+        return (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower()
+    }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($p)
+    try {
+        $hashBytes = $sha.ComputeHash($stream)
+        return (-join ($hashBytes | ForEach-Object { $_.ToString('x2') }))
+    } finally {
+        $stream.Close()
+        $sha.Dispose()
+    }
+}
 $uyari = New-Object System.Collections.ArrayList
 $hata = New-Object System.Collections.ArrayList
 $script:KuruHata = $false
@@ -228,9 +241,16 @@ function Zip-Al($z, [string]$yerel, [string]$hedefDizin) {
             Write-Host "  indiriliyor: $($z.ad)"
             & curl.exe -L --fail --retry 3 --retry-delay 5 -C - --progress-bar -o $part $z.url
             if ($LASTEXITCODE -ne 0) { throw "indirme basarisiz: $($z.url)" }
-            $got = Sha256 $part
+            Start-Sleep -Milliseconds 500
+            $got = ''
+            for ($retry = 0; $retry -lt 5; $retry++) {
+                try { $got = Sha256 $part; break } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $got) { $got = Sha256 $part }
             if ($got -ne $z.sha.ToLower()) { Remove-Item -LiteralPath $part -Force; throw "sha256 tutmadi: $($z.ad) beklenen $($z.sha) gelen $got" }
-            Move-Item -LiteralPath $part -Destination $zipYol -Force
+            for ($retry = 0; $retry -lt 5; $retry++) {
+                try { Move-Item -LiteralPath $part -Destination $zipYol -Force; break } catch { Start-Sleep -Milliseconds 500 }
+            }
         }
     } else {
         if (-not (Test-Path -LiteralPath $zipYol)) { throw "ZIP2:yerel zip dosyasi bulunamadi: $zipYol" }
@@ -270,7 +290,12 @@ function Adim-Motor {
             $zip = Zip-Al $p[0] $p[1] $tmp
             $ac = Join-Path $tmp ('ac_' + $p[0].ad)
             if (Test-Path -LiteralPath $ac) { Remove-Item -LiteralPath $ac -Recurse -Force }
-            Expand-Archive -LiteralPath $zip -DestinationPath $ac -Force
+            try {
+                Expand-Archive -LiteralPath $zip -DestinationPath $ac -Force
+            } catch {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $ac)
+            }
             New-Item -ItemType Directory -Force $Motor | Out-Null
             # Iki zip'te ayni adli README.txt / SHA256SUMS.txt var (icerikleri farkli): ikili ve DLL'ler $Motor'a, geri kalan (lisans, README, SHA256SUMS) zip adli alt klasore: cakisma yok.
             $dosyalar = @(Get-ChildItem -LiteralPath $ac -Recurse -File)

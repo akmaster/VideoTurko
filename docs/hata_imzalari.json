@@ -838,6 +838,26 @@
    "capa": "docs/SIK_HATALAR.md#vt-e-ses"
   },
   {
+   "kod": "VT-E-FPS",
+   "tur": "hata",
+   "sik_hatalar": "33",
+   "yayinlayan": [
+    "uret.ps1"
+   ],
+   "baslik_en": "Invalid FPS parameter (-Fps)",
+   "baslik_tr": "Gecersiz FPS parametresi (-Fps)",
+   "imza": [
+    "[VT-E-FPS]",
+    "FPS 1..120 araliginda olmalidir"
+   ],
+   "ornek_log": [
+    "[VT-E-FPS] FPS 1..120 araliginda olmalidir (verilen: 0)"
+   ],
+   "ilk_adim_en": "Choose a valid FPS between 1 and 120 (recommended: 24 for MiniMax H3, or 12, 16, 30, 60).",
+   "ilk_adim_tr": "1 ile 120 arasinda gecerli bir FPS degeri secin (onerilen: MiniMax H3 icin 24, ya da 12, 16, 30, 60).",
+   "capa": "docs/SIK_HATALAR.md#vt-e-fps"
+  },
+  {
    "kod": "VT-E-PY",
    "tur": "hata",
    "sik_hatalar": "20",
