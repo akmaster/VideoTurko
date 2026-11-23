@@ -2,6 +2,42 @@
 
 ## v0.1.3 (2026-11-21)
 
+### [v0.1.3] - CHG-058 | 2026-11-23 22:45 | [FEAT/UI/DIRECTOR] Otomatik Film Zinciri (Storyboard) Adım Adım Sahne Onay Modu & Yeniden Çekim (Interactive Approval Mode)
+- **Etkilenen Dosyalar:** `scripts/otomatik_film.py`, `studio/server.py`, `studio/index.html`, `studio/style.css`, `studio/app.js`, `tests/test_otomatik_film.py`, `tests/test_studio_backend.py`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
+- **Kullanıcı Talebi:** "🎬 Otomatik Film Zinciri (Storyboard) onaylamalı mod getir. video teker teker kullanıcı onayladıkça oluşsun. meslea 2. sahne oluşturuldu kullanıcı beğenmezse tekrar oluştur desin ve önceki silinip tekrar oluşturulsun"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Motor & Döngü Düzeyinde Onaylı Mod (`scripts/otomatik_film.py`):**
+     - CLI'a `--onayli` argümanı ve senaryo JSON şemasına `"onayli_mod": true` parametresi eklendi.
+     - `while sahne_idx < toplam_sahne` dinamik sahne döngüsü kuruldu. Sahne tamamlandığında durum `"onay_bekliyor"` aşamasına çekilerek video diskte hazır tutulur ve kullanıcı sinyali (`onay.signal`, `retry.signal`, `birlestir.signal`) dinlenir.
+     - **Otomatik Silme ve Yeniden Çekim (Retry):** Kullanıcı beğenmediğinde o sahneye ait eski `video.avi`, ham loglar ve devir kareleri diskten güvenle silinir, tamamlanan klipler listesi geri alınır ve sahne indeksi artırılmadan aynı sahne baştan temiz bir şekilde üretilir.
+     - **Dinamik İstem Revizyonu:** Kullanıcı yeniden çekerken promptu revize etmek isterse `guncel_istem.txt` üzerinden yeni istem otomatik yüklenir.
+     - **Sürücü Uyumlu Göreli Yol Dayanıklılığı (`rel_kok`):** Windows'ta farklı sürücüler (C: / D:) arasındaki `relative_to` çökmeleri `rel_kok()` güvenli sarmalayıcısı ile önlendi.
+  2. **Arka Plan API Entegrasyonu (`studio/server.py`):**
+     - `POST /api/film/action` uç noktası eklendi (`approve`, `retry`, `stitch` aksiyonları; path traversal engeli `is_safe_subpath`, maksimum 500 KB yük boyutu).
+     - `POST /api/film/start` API'si `approval_mode: true` parametresini kabul edecek şekilde genişletildi.
+     - Sunucu yeniden başlatma koruması `onay_bekliyor` durumunu da kapsayacak şekilde güncellendi.
+  3. **Web Studio Arayüzü & Onay Kokpiti (`studio/index.html` & `studio/style.css`):**
+     - Storyboard araç çubuğuna *"✋ Sahne Onay Modu"* toggle anahtarı (`#autoFilmApprovalMode`) eklendi.
+     - Üretim ilerleme paneline video oynatıcılı, canlı altın sarısı cyberpunk temalı **Sahne Onay Kokpiti (`#autoFilmApprovalCockpit`)** entegre edildi.
+     - Önizleme video oynatıcısı, isteğe bağlı istem revizyon metin kutusu ve 3 net eylem butonu (`✅ Onayla ve Sıradaki Sahneye Geç`, `🔄 Beğenmedim, Sil ve Yeniden Çek`, `✂️ Buraya Kadarki Sahnelerle Filmi Bitir`) yerleştirildi.
+  4. **İstemci Reaktif Yönetimi (`studio/app.js`):**
+     - `pollFilmStatus` içerisinde `durum === 'onay_bekliyor'` canlı yakalama desteği, video otomatik yükleme ve oynatma sağlandı.
+     - Timeline ve Pipeline Tracker üzerinde aktif onay bekleyen sahne `✋` ikonu ile vurgulandı.
+     - Onay, yeniden çekim ve erken montaj eylemleri için REST API çağrıları ve kullanıcı bildirimleri (toast/log) bağlandı.
+  5. **Uçtan Uca Otomatik Test Güvencesi:**
+     - `tests/test_otomatik_film.py`: `test_onayli_mod_akisi` ile retry, eski dosya silme, revize istem, onay ve erken montaj akışları test edildi.
+     - `tests/test_studio_backend.py`: `test_film_approval_mode_and_actions` ile API 400/404 sınırları, `approve`, `retry` ve `stitch` sinyal yazımları doğrulandı.
+- **Doğrulama:** `python -m unittest tests/test_otomatik_film.py tests/test_studio_backend.py` (46 test %100 yeşil), `python scripts/denetim.py --hizli` (SONUC: GECTI), `node -c studio/app.js` (Sözdizimi OK).
+- **Etkilenen Dosyalar:** `docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`, `studio/index.html`, `CHANGELOG.md`, `feedback-db.json`
+- **Kullanıcı Talebi / Geri Bildirim (FB-0070):** "Bu prompta akıl ekler misin mesela bir eylem veya senaryo yazdım yapay zeka bana sorular sorarak daha etkileyici daha uzun (uzun olması gerekiyorsa) yada bana önerielr vs sunsun şunu ekleyelimmi vs vs"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Yönetmen Aklı & Proaktif Karar Mekanizması (RULE 0: Director Intelligence):** LLM'e körü körüne tek seferlik metin üretmek yerine, kullanıcı fikrini sinematik olarak analiz eden, eylemin fiziksel karmaşıklığına göre en uygun kare sayısını (56-90 karelik hızlı aksiyon vs. 158-209 karelik atmosfer) ve çoklu sahneye bölme gereğini tartan bir kreatif yönetmen rolü kazandırıldı.
+  2. **Yaratıcı Öneriler & Açıklayıcı Yönetmen Soruları (Ask & Propose):** Karakterin yüz gerilimi, pratik ışık kaynakları, ortam sesleri, kısa net replikler ve fiziksel temas direnci konularında kullanıcıya 1-2 somut alternatif ve geliştirme sorusu yöneltme kuralı eklendi.
+  3. **Varsayılan Altın Çekim Kolaylığı (Default Golden Take):** Kullanıcıyı bekletmemek adına hem öneri ve soruları sunan, hem de ilk girdiye dayanan üretim kalitesindeki hazır istemi ve JSON senaryo bloğunu eksiksiz veren çift katmanlı yanıt standardı getirildi.
+  4. **Web Studio & Dokümantasyon Senkronizasyonu:** `studio/index.html` altındaki `#agentPromptCode` ve `docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md` v2.1 Director Intelligence Edition ile birebir eşitlendi.
+  5. **Geri Bildirim DB Güncellemesi:** `FB-0070` yerel geri bildirim veritabanında `tamamlandi` olarak işaretlendi (Tüm 25 geri bildirim %100 tamamlandı).
+- **Doğrulama:** `python scripts/denetim.py --hizli` (SONUC: GECTI), `node -c studio/app.js` (Sözdizimi OK), `mark-done.js --check` (0 bekleyen, %100 OK).
+
 ### [v0.1.3] - CHG-056 | 2026-11-23 20:30 | [MERGE/FIX] Upstream PR #11 (RTX 3060 12 GB) Senkronizasyonu & İzole Katkı Dalı (fix-kuyruk-hash)
 - **Etkilenen Dosyalar:** `docs/KART_PROFILLERI.md`, `scripts/kuyruk.ps1`, `.agents/memory/CODEBASE_MAP.md`, `.agents/skills/videoturko-engine-pipeline/SKILL.md`, `CHANGELOG.md`
 - **Kullanıcı Talebi:** "tamam yeniliği çek ve sonra pr oluştur yeniliklerimizi ana projeye yollayalım" & "2 olsun ozaman risksiz olan bu değil mi ?" & "tamam sen yolla ve kural ve skil dosyalarımıda güncelle"

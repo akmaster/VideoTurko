@@ -151,6 +151,108 @@ class TestOtomatikFilm(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn("Kuru test basariyla tamamlandi", msg)
 
+    def test_onayli_mod_akisi(self):
+        import threading
+        import time
+        from unittest.mock import patch
+
+        film_dir = self.temp_dir / "film_onay_test"
+        film_dir.mkdir(parents=True, exist_ok=True)
+
+        sen = {
+            "baslik": "Onay Test Film",
+            "onayli_mod": True,
+            "sahneler": [
+                {"sahne": 1, "istem": "Sahne 1 istemi", "kare": 209},
+                {"sahne": 2, "istem": "Sahne 2 istemi", "kare": 192}
+            ]
+        }
+
+        # _surec_kostur yerine mock: sahte video.avi oluşturup 0 dönsün
+        retry_tetiklendi = False
+
+        def fake_surec_kostur(args_list):
+            nonlocal retry_tetiklendi
+            # Sahne klasörünü tespit et ve sahte video.avi oluştur
+            for idx, arg in enumerate(args_list):
+                if arg == "-Cikti":
+                    out_p = Path(args_list[idx + 1])
+                    out_p.parent.mkdir(parents=True, exist_ok=True)
+                    out_p.write_bytes(b"RIFF" + b"\x00" * 150000)
+            return 0
+
+        # Arka plan thread ile onay döngüsünü simüle et
+        def sinyal_gonderici():
+            durum_dosyasi = film_dir / "film_durum.json"
+            retry_yapildi = False
+
+            for _ in range(50):
+                time.sleep(0.15)
+                if not durum_dosyasi.is_file():
+                    continue
+                try:
+                    durum = json.loads(durum_dosyasi.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+
+                if durum.get("durum") == "onay_bekliyor":
+                    sahne_no = durum.get("bekleyen_sahne")
+                    if sahne_no == 1 and not retry_yapildi:
+                        # 1. Sahneyi önce beğenmeyip retry sinyali gönderelim
+                        (film_dir / "guncel_istem.txt").write_text("Revize edilmis istem 1", encoding="utf-8")
+                        (film_dir / "retry.signal").write_text("RETRY", encoding="ascii")
+                        retry_yapildi = True
+                    elif sahne_no == 1 and retry_yapildi:
+                        # Yeniden üretildi, şimdi onayla
+                        (film_dir / "onay.signal").write_text("APPROVE", encoding="ascii")
+                    elif sahne_no == 2:
+                        # 2. Sahnede erken birleştirme sinyali gönder
+                        (film_dir / "birlestir.signal").write_text("STITCH", encoding="ascii")
+                        break
+
+        t = threading.Thread(target=sinyal_gonderici, daemon=True)
+        t.start()
+
+        with patch("subprocess.Popen") as mock_popen, \
+             patch("otomatik_film.klipleri_birlestir", return_value=True), \
+             patch("otomatik_film.son_kare_cikar", return_value=True):
+
+            # subprocess yerine doğrudan sahte video üreticiyi bağlayalım
+            # calistir_senaryo içindeki _surec_kostur'u mocklamak için Popen returncode=0 yapalım
+            class FakeProc:
+                returncode = 0
+                def poll(self):
+                    # Sahne dizinine sahte video yaz
+                    for sahne_folder in film_dir.glob("sahne_*"):
+                        v = sahne_folder / "video.avi"
+                        if not v.is_file():
+                            v.write_bytes(b"RIFF" + b"\x00" * 150000)
+                    return 0
+                def wait(self, timeout=None):
+                    return 0
+
+            mock_popen.return_value = FakeProc()
+
+            fake_mp4 = film_dir / "test_birlesik.mp4"
+            fake_mp4.write_bytes(b"FAKE_MP4_CONTENT")
+
+            ok, final_yol, err = otomatik_film.calistir_senaryo(
+                sen,
+                film_dir=film_dir,
+                cikti_film=fake_mp4,
+                onayli_mod=True
+            )
+
+            self.assertTrue(ok, f"calistir_senaryo başarısız oldu: {err}")
+            t.join(timeout=3)
+
+            # Durum dosyasını oku ve doğrula
+            durum_file = film_dir / "film_durum.json"
+            self.assertTrue(durum_file.is_file())
+            durum_son = json.loads(durum_file.read_text(encoding="utf-8"))
+            self.assertEqual(durum_son["durum"], "tamamlandi")
+            self.assertTrue(durum_son.get("onayli_mod"))
+
 
 if __name__ == "__main__":
     unittest.main()

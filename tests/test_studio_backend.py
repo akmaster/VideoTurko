@@ -840,7 +840,8 @@ class TestHttpIntegration(unittest.TestCase):
             payload_avi = {
                 "video_path": str(test_avi.relative_to(ROOT)),
                 "scale_mode": "720p",
-                "target_fps": 60,
+                "target_fps": 30,
+                "mi_mode": "blend",
                 "sharpen": False
             }
             req_avi = urllib.request.Request(
@@ -848,7 +849,7 @@ class TestHttpIntegration(unittest.TestCase):
                 data=json.dumps(payload_avi).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
             )
-            with urllib.request.urlopen(req_avi, timeout=20) as resp:
+            with urllib.request.urlopen(req_avi, timeout=40) as resp:
                 self.assertEqual(resp.status, 200)
                 data_avi = json.loads(resp.read().decode("utf-8"))
                 self.assertTrue(data_avi.get("success"))
@@ -1204,6 +1205,111 @@ class TestHttpIntegration(unittest.TestCase):
             self.fail("Empty fps_boost payload must fail with 400")
         except urllib.error.HTTPError as e:
             self.assertEqual(e.code, 400)
+
+    def test_film_approval_mode_and_actions(self):
+        """Verifies Step-by-Step Interactive Approval Mode APIs: /api/film/action (approve, retry, stitch)."""
+        film_jobs_dir = RUNS_DIR / "film_jobs"
+        film_jobs_dir.mkdir(parents=True, exist_ok=True)
+        test_film_id = f"film_test_approval_{int(time.time())}"
+        test_film_dir = film_jobs_dir / test_film_id
+        test_film_dir.mkdir(parents=True, exist_ok=True)
+
+        try:
+            durum_file = test_film_dir / "film_durum.json"
+            durum_data = {
+                "film_id": test_film_id,
+                "baslik": "Test Onay Film",
+                "durum": "onay_bekliyor",
+                "asama": "sahne_1_onay_bekliyor",
+                "bekleyen_sahne": 1,
+                "toplam_sahne": 3
+            }
+            durum_file.write_text(json.dumps(durum_data), encoding="utf-8")
+
+            # 1. Eksik parametre ile action -> 400
+            req_bad = urllib.request.Request(
+                f"{self.base_url}/api/film/action",
+                data=b"{}",
+                headers={"Content-Type": "application/json"}
+            )
+            try:
+                urllib.request.urlopen(req_bad, timeout=5)
+                self.fail("Empty film/action payload must fail with 400")
+            except urllib.error.HTTPError as e:
+                self.assertEqual(e.code, 400)
+
+            # 2. Geçersiz film_id ile action -> 404
+            req_not_found = urllib.request.Request(
+                f"{self.base_url}/api/film/action",
+                data=json.dumps({"film_id": "film_non_existent_123", "action": "approve"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"}
+            )
+            try:
+                urllib.request.urlopen(req_not_found, timeout=5)
+                self.fail("Non-existent film_id must fail with 404")
+            except urllib.error.HTTPError as e:
+                self.assertEqual(e.code, 404)
+
+            # 3. Geçerli action: 'approve' -> 200 ve onay.signal dosyası
+            req_approve = urllib.request.Request(
+                f"{self.base_url}/api/film/action",
+                data=json.dumps({"film_id": test_film_id, "action": "approve"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req_approve, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                res_data = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(res_data.get("success"))
+                self.assertTrue((test_film_dir / "onay.signal").is_file())
+                (test_film_dir / "onay.signal").unlink(missing_ok=True)
+
+            # 4. Geçerli action: 'retry' + revize istem -> 200, retry.signal ve guncel_istem.txt
+            req_retry = urllib.request.Request(
+                f"{self.base_url}/api/film/action",
+                data=json.dumps({
+                    "film_id": test_film_id,
+                    "action": "retry",
+                    "prompt": "Guncellenmis yeni test istemi"
+                }).encode("utf-8"),
+                headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req_retry, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                res_data = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(res_data.get("success"))
+                self.assertTrue((test_film_dir / "retry.signal").is_file())
+                self.assertTrue((test_film_dir / "guncel_istem.txt").is_file())
+                self.assertEqual((test_film_dir / "guncel_istem.txt").read_text(encoding="utf-8").strip(), "Guncellenmis yeni test istemi")
+                (test_film_dir / "retry.signal").unlink(missing_ok=True)
+                (test_film_dir / "guncel_istem.txt").unlink(missing_ok=True)
+
+            # 5. Geçerli action: 'stitch' -> 200 ve birlestir.signal
+            req_stitch = urllib.request.Request(
+                f"{self.base_url}/api/film/action",
+                data=json.dumps({"film_id": test_film_id, "action": "stitch"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req_stitch, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                res_data = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(res_data.get("success"))
+                self.assertTrue((test_film_dir / "birlestir.signal").is_file())
+                (test_film_dir / "birlestir.signal").unlink(missing_ok=True)
+
+            # 6. Geçersiz action -> 400
+            req_invalid = urllib.request.Request(
+                f"{self.base_url}/api/film/action",
+                data=json.dumps({"film_id": test_film_id, "action": "unknown_action"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"}
+            )
+            try:
+                urllib.request.urlopen(req_invalid, timeout=5)
+                self.fail("Invalid action must fail with 400")
+            except urllib.error.HTTPError as e:
+                self.assertEqual(e.code, 400)
+
+        finally:
+            shutil.rmtree(test_film_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

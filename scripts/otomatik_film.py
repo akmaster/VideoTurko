@@ -70,6 +70,14 @@ def kare_gecerli(n: int) -> bool:
     return n >= 5 and (n - 5) % 17 == 0
 
 
+def rel_kok(p: Path) -> str:
+    """Yolu KOK'e gore goreli yapar; farkli surucudeyse guvenle mutlak string dondurur."""
+    try:
+        return str(p.relative_to(KOK))
+    except (ValueError, Exception):
+        return str(p)
+
+
 def ornek_senaryo_dict() -> dict:
     return {
         "baslik": "Yildizlarin Yolculugu",
@@ -414,7 +422,7 @@ def sahne_hata_teshis(sahne_dir: Path) -> dict:
     return teshis
 
 
-def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: bool | None = None, kuru: bool = False, film_dir: Path | None = None) -> tuple[bool, Path | None, str | None]:
+def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: bool | None = None, kuru: bool = False, film_dir: Path | None = None, onayli_mod: bool | None = None) -> tuple[bool, Path | None, str | None]:
     """Senaryoyu uctan uca yurutur."""
     hatalar = senaryo_dogrula(senaryo)
     if hatalar:
@@ -428,6 +436,8 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
     fps = int(senaryo.get("fps", 24))
     if tek_asama is None:
         tek_asama = bool(senaryo.get("tek_asama", True))
+    if onayli_mod is None:
+        onayli_mod = bool(senaryo.get("onayli_mod", False))
 
     tohum = int(senaryo.get("tohum", 42))
 
@@ -437,7 +447,10 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
     net_film_karesi = toplam_kare - devir_atilan
     net_film_suresi = net_film_karesi / fps
 
-    log_yaz(f"🎬 Senaryo: '{baslik}' | Toplam {toplam_sahne} Sahne | ~{net_film_suresi:.1f} saniye video ({fps} FPS) | Mod: {'Turbo (Tek Asama)' if tek_asama else 'Standart (Iki Asama)'}")
+    mod_str = "Turbo (Tek Asama)" if tek_asama else "Standart (Iki Asama)"
+    if onayli_mod:
+        mod_str += " • [Onayli Mod: Adim Adim Denetim]"
+    log_yaz(f"🎬 Senaryo: '{baslik}' | Toplam {toplam_sahne} Sahne | ~{net_film_suresi:.1f} saniye video ({fps} FPS) | Mod: {mod_str}")
 
     if kuru:
         log_yaz("[KURU TEST] Senaryo ve komut parametreleri dogrulandi.", "BASARI")
@@ -466,6 +479,7 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
     film_dir.mkdir(parents=True, exist_ok=True)
     durum_dosyasi = film_dir / "film_durum.json"
     senaryo_dosyasi = film_dir / "senaryo.json"
+    senaryo["onayli_mod"] = onayli_mod
     senaryo_dosyasi.write_text(json.dumps(senaryo, ensure_ascii=False, indent=2), encoding="utf-8")
 
     durum = {
@@ -475,6 +489,10 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
         "aktif_sahne": 0,
         "asama": "baslatiliyor",
         "durum": "calisiyor",
+        "onayli_mod": onayli_mod,
+        "bekleyen_sahne": None,
+        "bekleyen_video": None,
+        "bekleyen_video_url": None,
         "tamamlanan_klipler": [],
         "baslama_zamani": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "bitis_zamani": None,
@@ -497,7 +515,11 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
     tamamlanan_klipler = []
     son_kare_yolu = None
 
-    for i, sahne in enumerate(sahneler, start=1):
+    sahne_idx = 0
+    while sahne_idx < toplam_sahne:
+        i = sahne_idx + 1
+        sahne = sahneler[sahne_idx]
+
         # DUR kontrolü
         if (KOK / "DUR").exists() or (film_dir / "DUR").exists():
             log_yaz("Durdurma sinyali algilandi (DUR dosyasi). Islem sonlandiriliyor.", "UYARI")
@@ -521,10 +543,12 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
         cikti_avi = sahne_dir / "video.avi"
 
         # Resume / Kurtarma Destegi: Eger bu sahne daha once basariyla uretilmisse ve dosya gecerliyse atla
-        if cikti_avi.is_file() and cikti_avi.stat().st_size > 100000:
-            log_yaz(f"Sahne {i} zaten basariyla uretilmis ({cikti_avi.stat().st_size / 1024 / 1024:.1f} MB), dogrudan devrediliyor.", "BASARI")
-            tamamlanan_klipler.append(cikti_avi)
-            rel_klip = str(cikti_avi.relative_to(KOK))
+        zaten_hazir = cikti_avi.is_file() and cikti_avi.stat().st_size > 100000
+        if zaten_hazir:
+            log_yaz(f"Sahne {i} zaten basariyla uretilmis ({cikti_avi.stat().st_size / 1024 / 1024:.1f} MB), devrediliyor.", "BASARI")
+            if cikti_avi not in tamamlanan_klipler:
+                tamamlanan_klipler.append(cikti_avi)
+            rel_klip = rel_kok(cikti_avi)
             if rel_klip not in durum["tamamlanan_klipler"]:
                 durum["tamamlanan_klipler"].append(rel_klip)
             durum_guncelle(durum_dosyasi, durum)
@@ -532,118 +556,225 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
                 son_kare_yolu = sahne_dir / f"devir_kare_{i}.png"
                 if not son_kare_yolu.is_file() or son_kare_yolu.stat().st_size == 0:
                     son_kare_cikar(cikti_avi, son_kare_yolu)
-            continue
+        else:
+            log_yaz(f"--- [Sahne {i}/{toplam_sahne} - {baglanti.upper()}] Uretimi Baslatiliyor ({kare} kare, {kare/fps:.1f} sn) ---", "ADIM")
+            log_yaz("ℹ️ [On Hazirlik] Ilk 15-20 saniye Qwen3-VL 32B metin kodlayici modeli istemi cozumler ve tensor grafigini hazirlar; ardindan GPU ornekleme adimlari baslar.", "BILGI")
 
-        log_yaz(f"--- [Sahne {i}/{toplam_sahne} - {baglanti.upper()}] Uretimi Baslatiliyor ({kare} kare, {kare/fps:.1f} sn) ---", "ADIM")
-        log_yaz("ℹ️ [On Hazirlik] Ilk 15-20 saniye Qwen3-VL 32B metin kodlayici modeli istemi cozumler ve tensor grafigini hazirlar; ardindan GPU ornekleme adimlari baslar.", "BILGI")
+            def _komut_olustur(kullan_tek_asama: bool) -> list[str]:
+                uret_ps1 = SCRIPTS_DIR / "uret.ps1"
+                cmd = [
+                    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(uret_ps1),
+                    "-Istem", str(istem_txt),
+                    "-Kare", str(kare),
+                    "-W", str(genislik),
+                    "-H", str(yukseklik),
+                    "-Fps", str(fps),
+                    "-Seed", str(tohum),
+                    "-Cikti", str(cikti_avi),
+                ]
+                # Yalnızca zincirleme bağlantıda önceki sahnenin son karesi referans alınır (-InitImg)
+                if i > 1 and baglanti == "zincir" and son_kare_yolu and son_kare_yolu.is_file():
+                    cmd.extend(["-InitImg", str(son_kare_yolu)])
+                if kullan_tek_asama:
+                    cmd.append("-TekAsama")
+                return cmd
 
-        def _komut_olustur(kullan_tek_asama: bool) -> list[str]:
-            uret_ps1 = SCRIPTS_DIR / "uret.ps1"
-            cmd = [
-                "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(uret_ps1),
-                "-Istem", str(istem_txt),
-                "-Kare", str(kare),
-                "-W", str(genislik),
-                "-H", str(yukseklik),
-                "-Fps", str(fps),
-                "-Seed", str(tohum),
-                "-Cikti", str(cikti_avi),
-            ]
-            # Yalnızca zincirleme bağlantıda önceki sahnenin son karesi referans alınır (-InitImg)
-            if i > 1 and baglanti == "zincir" and son_kare_yolu and son_kare_yolu.is_file():
-                cmd.extend(["-InitImg", str(son_kare_yolu)])
-            if kullan_tek_asama:
-                cmd.append("-TekAsama")
-            return cmd
+            # İlk çalıştırma (istenen modda)
+            mevcut_tek_asama = tek_asama
+            ps_args = _komut_olustur(mevcut_tek_asama)
 
-        # İlk çalıştırma (istenen modda)
-        mevcut_tek_asama = tek_asama
-        ps_args = _komut_olustur(mevcut_tek_asama)
-
-        durum["asama"] = f"sahne_{i}_uretiliyor"
-        durum_guncelle(durum_dosyasi, durum)
-
-        log_dosyasi = sahne_dir / "log.txt"
-
-        def _surec_kostur(args_list: list[str]) -> int:
-            with open(log_dosyasi, "w", encoding="utf-8", errors="replace") as f_log:
-                proc = subprocess.Popen(
-                    ["powershell.exe"] + args_list,
-                    stdout=f_log,
-                    stderr=subprocess.STDOUT,
-                    cwd=str(KOK)
-                )
-                while proc.poll() is None:
-                    time.sleep(1.2)
-                    if (KOK / "DUR").exists() or (film_dir / "DUR").exists():
-                        log_yaz(f"Sahne {i} sirasinda DUR algilandi; surec sonlandiriliyor.", "UYARI")
-                        proc.terminate()
-                        try:
-                            proc.wait(timeout=5)
-                        except subprocess.TimeoutExpired:
-                            proc.kill()
-                        return -999
-
-                    # Canlı durum ve adımları güncelle
-                    live_info = sahne_canli_durum_oku(sahne_dir)
-                    durum["adim"] = live_info["adim"]
-                    durum["segment"] = live_info["segment"]
-                    durum["blok_adi"] = live_info["blok_adi"]
-                    durum["hiz"] = live_info["hiz"]
-                    durum["eta"] = live_info["eta"]
-                    durum["log_tail"] = live_info["log_tail"]
-                    durum_guncelle(durum_dosyasi, durum)
-
-                return proc.returncode
-
-        ret = _surec_kostur(ps_args)
-        if ret == -999:
-            durum["durum"] = "durduruldu"
-            durum["asama"] = f"sahne_{i}_durduruldu"
-            durum_guncelle(durum_dosyasi, durum)
-            return False, None, "DUR dosyasiyla iptal edildi."
-
-        # VRAM YETMEME DURUMUNDA AKILLI KURTARMA (Turbo -> Güvenli İki Aşama)
-        teshis = sahne_hata_teshis(sahne_dir) if (ret != 0 or not cikti_avi.is_file()) else None
-        if teshis and teshis["tur"] == "VRAM_YETSIZLIGI" and mevcut_tek_asama:
-            log_yaz(f"⚠️ Sahne {i} Turbo modunda VRAM sınırına takıldı. Güvenli Standart (İki Aşamalı) moda geçilerek otomatik kurtarılıyor...", "UYARI")
-            durum["asama"] = f"sahne_{i}_guvenli_kurtarma_devrede"
+            durum["asama"] = f"sahne_{i}_uretiliyor"
             durum_guncelle(durum_dosyasi, durum)
 
-            # Temizlik ve standart modla tekrar dene
-            time.sleep(2)
-            ps_args_guvenli = _komut_olustur(kullan_tek_asama=False)
-            ret = _surec_kostur(ps_args_guvenli)
+            log_dosyasi = sahne_dir / "log.txt"
+
+            def _surec_kostur(args_list: list[str]) -> int:
+                with open(log_dosyasi, "w", encoding="utf-8", errors="replace") as f_log:
+                    proc = subprocess.Popen(
+                        ["powershell.exe"] + args_list,
+                        stdout=f_log,
+                        stderr=subprocess.STDOUT,
+                        cwd=str(KOK)
+                    )
+                    while proc.poll() is None:
+                        time.sleep(1.2)
+                        if (KOK / "DUR").exists() or (film_dir / "DUR").exists():
+                            log_yaz(f"Sahne {i} sirasinda DUR algilandi; surec sonlandiriliyor.", "UYARI")
+                            proc.terminate()
+                            try:
+                                proc.wait(timeout=5)
+                            except subprocess.TimeoutExpired:
+                                proc.kill()
+                            return -999
+
+                        # Canlı durum ve adımları güncelle
+                        live_info = sahne_canli_durum_oku(sahne_dir)
+                        durum["adim"] = live_info["adim"]
+                        durum["segment"] = live_info["segment"]
+                        durum["blok_adi"] = live_info["blok_adi"]
+                        durum["hiz"] = live_info["hiz"]
+                        durum["eta"] = live_info["eta"]
+                        durum["log_tail"] = live_info["log_tail"]
+                        durum_guncelle(durum_dosyasi, durum)
+
+                    return proc.returncode
+
+            ret = _surec_kostur(ps_args)
             if ret == -999:
                 durum["durum"] = "durduruldu"
+                durum["asama"] = f"sahne_{i}_durduruldu"
                 durum_guncelle(durum_dosyasi, durum)
                 return False, None, "DUR dosyasiyla iptal edildi."
 
-        if ret != 0 or not cikti_avi.is_file() or cikti_avi.stat().st_size == 0:
-            son_teshis = sahne_hata_teshis(sahne_dir)
-            hata_ozeti = f"Sahne {i} basarisiz oldu: {son_teshis['aciklama']}"
-            log_yaz(hata_ozeti, "HATA")
-            durum["durum"] = "hata"
-            durum["hata"] = hata_ozeti
-            durum["hata_turu"] = son_teshis["tur"]
-            durum["hata_aciklama"] = son_teshis["aciklama"]
-            durum["hata_cozum"] = son_teshis["cozum"]
-            durum_guncelle(durum_dosyasi, durum)
-            return False, None, hata_ozeti
+            # VRAM YETMEME DURUMUNDA AKILLI KURTARMA (Turbo -> Güvenli İki Aşama)
+            teshis = sahne_hata_teshis(sahne_dir) if (ret != 0 or not cikti_avi.is_file()) else None
+            if teshis and teshis["tur"] == "VRAM_YETSIZLIGI" and mevcut_tek_asama:
+                log_yaz(f"⚠️ Sahne {i} Turbo modunda VRAM sınırına takıldı. Güvenli Standart (İki Aşamalı) moda geçilerek otomatik kurtarılıyor...", "UYARI")
+                durum["asama"] = f"sahne_{i}_guvenli_kurtarma_devrede"
+                durum_guncelle(durum_dosyasi, durum)
 
-        log_yaz(f"Sahne {i} basariyla uretildi: {cikti_avi.name} ({cikti_avi.stat().st_size / 1024 / 1024:.1f} MB)", "BASARI")
-        tamamlanan_klipler.append(cikti_avi)
-        durum["tamamlanan_klipler"].append(str(cikti_avi.relative_to(KOK)))
+                # Temizlik ve standart modla tekrar dene
+                time.sleep(2)
+                ps_args_guvenli = _komut_olustur(kullan_tek_asama=False)
+                ret = _surec_kostur(ps_args_guvenli)
+                if ret == -999:
+                    durum["durum"] = "durduruldu"
+                    durum_guncelle(durum_dosyasi, durum)
+                    return False, None, "DUR dosyasiyla iptal edildi."
 
-        # Sonraki sahne için devir karesini ayıkla
-        if i < toplam_sahne:
-            durum["asama"] = f"sahne_{i}_son_kare_cikarma"
+            if ret != 0 or not cikti_avi.is_file() or cikti_avi.stat().st_size == 0:
+                son_teshis = sahne_hata_teshis(sahne_dir)
+                hata_ozeti = f"Sahne {i} basarisiz oldu: {son_teshis['aciklama']}"
+                log_yaz(hata_ozeti, "HATA")
+                durum["durum"] = "hata"
+                durum["hata"] = hata_ozeti
+                durum["hata_turu"] = son_teshis["tur"]
+                durum["hata_aciklama"] = son_teshis["aciklama"]
+                durum["hata_cozum"] = son_teshis["cozum"]
+                durum_guncelle(durum_dosyasi, durum)
+                return False, None, hata_ozeti
+
+            log_yaz(f"Sahne {i} basariyla uretildi: {cikti_avi.name} ({cikti_avi.stat().st_size / 1024 / 1024:.1f} MB)", "BASARI")
+            tamamlanan_klipler.append(cikti_avi)
+            durum["tamamlanan_klipler"].append(rel_kok(cikti_avi))
+
+            # Sonraki sahne için devir karesini ayıkla
+            if i < toplam_sahne:
+                durum["asama"] = f"sahne_{i}_son_kare_cikarma"
+                durum_guncelle(durum_dosyasi, durum)
+                son_kare_yolu = sahne_dir / f"devir_kare_{i}.png"
+                log_yaz(f"Sahne {i}'nin son karesi cikariliyor...", "BILGI")
+                ok_kare = son_kare_cikar(cikti_avi, son_kare_yolu)
+                if not ok_kare:
+                    log_yaz(f"Sahne {i} son karesi cikarilamadi; sonraki sahneye devredilemiyor.", "UYARI")
+
+        # --- ONAYLI MOD DÖNGÜSÜ (INTERACTIVE APPROVAL MODE) ---
+        if onayli_mod:
+            rel_avi = rel_kok(cikti_avi)
+            durum["durum"] = "onay_bekliyor"
+            durum["asama"] = f"sahne_{i}_onay_bekliyor"
+            durum["bekleyen_sahne"] = i
+            durum["bekleyen_video"] = rel_avi
+            durum["bekleyen_video_url"] = f"/media/{rel_avi.replace(os.sep, '/')}"
             durum_guncelle(durum_dosyasi, durum)
-            son_kare_yolu = sahne_dir / f"devir_kare_{i}.png"
-            log_yaz(f"Sahne {i}'nin son karesi cikariliyor...", "BILGI")
-            ok_kare = son_kare_cikar(cikti_avi, son_kare_yolu)
-            if not ok_kare:
-                log_yaz(f"Sahne {i} son karesi cikarilamadi; sonraki sahneye devredilemiyor.", "UYARI")
+
+            log_yaz(f"✋ Sahne {i}/{toplam_sahne} hazir! Kullanici onayi bekleniyor... (Onayla: 'onay.signal' / Yeniden Cek: 'retry.signal')", "BILGI")
+
+            onay_dosyasi = film_dir / "onay.signal"
+            retry_dosyasi = film_dir / "retry.signal"
+            birlestir_dosyasi = film_dir / "birlestir.signal"
+            guncel_istem_dosyasi = film_dir / "guncel_istem.txt"
+
+            sahne_onaylandi = False
+            while True:
+                time.sleep(0.8)
+
+                # DUR kontrolü
+                if (KOK / "DUR").exists() or (film_dir / "DUR").exists():
+                    log_yaz("Durdurma sinyali algilandi (DUR dosyasi). Islem sonlandiriliyor.", "UYARI")
+                    durum["durum"] = "durduruldu"
+                    durum["asama"] = f"sahne_{i}_onayinda_durduruldu"
+                    durum_guncelle(durum_dosyasi, durum)
+                    return False, None, "Durdurma dosyasi (DUR) ile iptal edildi."
+
+                # 1. Birlestir Sinyali (Kullanıcı kalan sahneleri beklemeden mevcut klipleri birleştirmek isterse)
+                if birlestir_dosyasi.exists():
+                    try:
+                        birlestir_dosyasi.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                    log_yaz(f"✂️ Kullanici mevcut {len(tamamlanan_klipler)} sahne ile filmi bitirmeyi secti.", "BASARI")
+                    sahne_onaylandi = True
+                    sahne_idx = toplam_sahne  # Döngüyü sonlandır, montaja geç
+                    break
+
+                # 2. Yeniden Uret (Retry) Sinyali
+                if retry_dosyasi.exists():
+                    try:
+                        retry_dosyasi.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                    log_yaz(f"🔄 Sahne {i} kullanici tarafindan reddedildi. Onceki video silinip tekrar uretiliyor...", "UYARI")
+
+                    # Onceki video ve loglari temizle
+                    if cikti_avi.is_file():
+                        try:
+                            cikti_avi.unlink(missing_ok=True)
+                        except Exception:
+                            pass
+                    for f in sahne_dir.glob("*.*"):
+                        try:
+                            f.unlink(missing_ok=True)
+                        except Exception:
+                            pass
+
+                    # Listelerden cikar
+                    if tamamlanan_klipler and tamamlanan_klipler[-1] == cikti_avi:
+                        tamamlanan_klipler.pop()
+                    if rel_avi in durum["tamamlanan_klipler"]:
+                        durum["tamamlanan_klipler"].remove(rel_avi)
+
+                    # Kullanıcı yeni revize istem iletmişse yükle
+                    if guncel_istem_dosyasi.is_file():
+                        try:
+                            yeni_istem = guncel_istem_dosyasi.read_text(encoding="utf-8").strip()
+                            if yeni_istem:
+                                sahne["istem"] = yeni_istem
+                                log_yaz(f"Sahne {i} revize edilmis yeni istemle uretilecek.", "BILGI")
+                            guncel_istem_dosyasi.unlink(missing_ok=True)
+                        except Exception:
+                            pass
+
+                    durum["durum"] = "calisiyor"
+                    durum["asama"] = f"sahne_{i}_tekrar_hazirlaniyor"
+                    durum["bekleyen_sahne"] = None
+                    durum["bekleyen_video"] = None
+                    durum["bekleyen_video_url"] = None
+                    durum_guncelle(durum_dosyasi, durum)
+
+                    # sahne_idx artırılmaz, aynı sahne tekrar üretilir!
+                    break
+
+                # 3. Onay Sinyali
+                if onay_dosyasi.exists():
+                    try:
+                        onay_dosyasi.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                    log_yaz(f"✅ Sahne {i} kullanici tarafindan onaylandi.", "BASARI")
+                    durum["durum"] = "calisiyor"
+                    durum["bekleyen_sahne"] = None
+                    durum["bekleyen_video"] = None
+                    durum["bekleyen_video_url"] = None
+                    durum_guncelle(durum_dosyasi, durum)
+                    sahne_onaylandi = True
+                    sahne_idx += 1
+                    break
+
+            if not sahne_onaylandi:
+                continue  # Ayni sahne indeksiyle tekrar uretim baslar
+        else:
+            sahne_idx += 1
 
     # Tüm sahneler tamamlandı, şimdi dikişsiz birleştirme yap
     log_yaz(f"🎬 Tum {toplam_sahne} sahne tamamlandi! Dikişsiz film birlestirme baslatiliyor...", "ADIM")
@@ -668,7 +799,7 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
 
     durum["durum"] = "tamamlandi"
     durum["asama"] = "tamamlandi"
-    durum["birlesik_film"] = str(cikti_film.relative_to(KOK))
+    durum["birlesik_film"] = rel_kok(cikti_film)
     durum["bitis_zamani"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     durum_guncelle(durum_dosyasi, durum)
 
@@ -682,6 +813,7 @@ def main():
     p.add_argument("--senaryo", "-s", type=str, help="Senaryo dosyasi yolu (.json veya .txt)")
     p.add_argument("--cikti", "-o", type=str, default=None, help="Birlestirilmis cikti video dosyasi (.mp4)")
     p.add_argument("--tek-asama", action="store_true", help="Stok Turbo modu: 8GB+ kartlarda tek geciste uretim (RTX 3070 Ti / 3080 / 4070)")
+    p.add_argument("--onayli", action="store_true", help="Adim adim onayli mod: Her sahneden sonra kullanici onayini bekler")
     p.add_argument("--kuru", action="store_true", help="Kuru calistirma: GPU yuklemeden senaryoyu ve komutlari dogrular")
     p.add_argument("--ornek", action="store_true", help="Ornek senaryo JSON'i yazdirir")
     args = p.parse_args()
@@ -703,7 +835,13 @@ def main():
         return 1
 
     cikti = Path(args.cikti) if args.cikti else None
-    basarili, final_yol, hata = calistir_senaryo(senaryo, cikti_film=cikti, tek_asama=args.tek_asama if args.tek_asama else None, kuru=args.kuru)
+    basarili, final_yol, hata = calistir_senaryo(
+        senaryo,
+        cikti_film=cikti,
+        tek_asama=args.tek_asama if args.tek_asama else None,
+        kuru=args.kuru,
+        onayli_mod=args.onayli if args.onayli else None
+    )
 
     return 0 if basarili else 2
 

@@ -1737,6 +1737,10 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self.handle_post_film_start()
             return
 
+        if path == "/api/film/action":
+            self.handle_post_film_action()
+            return
+
         if path == "/api/film/cancel":
             self.handle_post_film_cancel()
             return
@@ -3402,7 +3406,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 durum["video_url"] = f"/media/{birlesik_film.replace(os.sep, '/')}"
 
         is_active = bool(_active_film_id == target_id and _active_film_thread is not None and _active_film_thread.is_alive())
-        if not is_active and durum.get("durum") in ("calisiyor", "birlestiriliyor"):
+        if not is_active and durum.get("durum") in ("calisiyor", "birlestiriliyor", "onay_bekliyor"):
             durum["durum"] = "durduruldu"
             durum["hata"] = "Sunucu yeniden başlatıldığı için işlem kesildi."
             durum["hata_turu"] = "SUNUCU_RESTART"
@@ -3465,6 +3469,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         title = str(body.get("title") or "Otomatik Film").strip()
         single_process = bool(body.get("single_process", True))
+        approval_mode = bool(body.get("approval_mode", False))
         width = int(body.get("width", 640))
         height = int(body.get("height", 384))
         seed = int(body.get("seed", 42))
@@ -3490,6 +3495,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         senaryo = {
             "baslik": title,
             "tek_asama": single_process,
+            "onayli_mod": approval_mode,
             "genislik": width,
             "yukseklik": height,
             "tohum": seed,
@@ -3516,7 +3522,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     otomatik_film.calistir_senaryo(
                         senaryo,
                         tek_asama=single_process,
-                        film_dir=film_dir
+                        film_dir=film_dir,
+                        onayli_mod=approval_mode
                     )
             finally:
                 _active_film_id = None
@@ -3529,8 +3536,79 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             "success": True,
             "film_id": film_id,
             "message": f"'{title}' otomatik film üretimi başlatıldı",
-            "total_scenes": len(scenes_formatted)
+            "total_scenes": len(scenes_formatted),
+            "approval_mode": approval_mode
         })
+
+    def handle_post_film_action(self):
+        global _active_film_id
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > 500000:
+            self.send_error_json("Geçersiz istek boyutu", 400)
+            return
+
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception as e:
+            self.send_error_json(f"JSON çözümlenemedi: {e}", 400)
+            return
+
+        film_id = str(body.get("film_id") or "").strip()
+        action = str(body.get("action") or "").strip().lower()
+        prompt = str(body.get("prompt") or "").strip()
+
+        if not film_id:
+            film_id = _active_film_id or ""
+
+        if not film_id:
+            self.send_error_json("film_id parametresi zorunludur", 400)
+            return
+
+        film_dir = FILM_JOBS_DIR / film_id
+        if not is_safe_subpath(film_dir, [FILM_JOBS_DIR]) or not film_dir.is_dir():
+            self.send_error_json("Geçersiz veya bulunamayan film dizini", 404)
+            return
+
+        durum_file = film_dir / "film_durum.json"
+        if not durum_file.is_file():
+            self.send_error_json("Film durum dosyası bulunamadı", 404)
+            return
+
+        if action == "approve":
+            sig_file = film_dir / "onay.signal"
+            sig_file.write_text("APPROVE", encoding="ascii")
+            self.send_json({
+                "success": True,
+                "message": "Sahne onaylandı; sonraki aşamaya geçiliyor"
+            })
+            return
+
+        elif action == "retry":
+            if prompt:
+                try:
+                    (film_dir / "guncel_istem.txt").write_text(prompt, encoding="utf-8")
+                except Exception:
+                    pass
+            sig_file = film_dir / "retry.signal"
+            sig_file.write_text("RETRY", encoding="ascii")
+            self.send_json({
+                "success": True,
+                "message": "Sahne yeniden üretime alındı; önceki video siliniyor"
+            })
+            return
+
+        elif action == "stitch":
+            sig_file = film_dir / "birlestir.signal"
+            sig_file.write_text("STITCH", encoding="ascii")
+            self.send_json({
+                "success": True,
+                "message": "Mevcut onaylanmış sahnelerle montaj başlatılıyor"
+            })
+            return
+
+        else:
+            self.send_error_json(f"Geçersiz aksiyon '{action}'. 'approve', 'retry' veya 'stitch' olmalıdır", 400)
+            return
 
     def handle_post_film_cancel(self):
         global _active_film_id

@@ -6138,6 +6138,233 @@ body {
   }
 }
 
+/* ==========================================================================
+   2026 Otomatik Film Sahne Onay Kokpiti (Approval Cockpit) Stilleri
+   ========================================================================== */
+.film-approval-toggle-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(245, 158, 11, 0.08);
+  padding: 6px 12px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.auto-film-approval-cockpit {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(10, 13, 20, 0.95) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 22px;
+  box-shadow: 0 10px 36px rgba(245, 158, 11, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  animation: approvalGlowPulse 2.8s infinite alternate ease-in-out;
+}
+
+@keyframes approvalGlowPulse {
+  0% {
+    box-shadow: 0 10px 30px rgba(245, 158, 11, 0.12), 0 0 10px rgba(245, 158, 11, 0.1);
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+  100% {
+    box-shadow: 0 12px 42px rgba(245, 158, 11, 0.22), 0 0 20px rgba(245, 158, 11, 0.25);
+    border-color: rgba(245, 158, 11, 0.65);
+  }
+}
+
+.approval-cockpit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.approval-badge-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.approval-badge {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #0b0f19;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.4);
+}
+
+.approval-scene-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.3px;
+}
+
+.approval-meta-info {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.12);
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.approval-content-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.approval-video-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.approval-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #05070c;
+}
+
+.approval-actions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.approval-desc {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.approval-prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.approval-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: 0.2px;
+}
+
+.approval-textarea {
+  font-size: 12px;
+  line-height: 1.45;
+  border-color: rgba(245, 158, 11, 0.25);
+  background: rgba(15, 23, 42, 0.7);
+  transition: all 0.2s ease;
+}
+
+.approval-textarea:focus {
+  border-color: #f59e0b;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+}
+
+.approval-btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-approve-scene {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: #fff !important;
+  padding: 12px 20px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  border-radius: 10px !important;
+  border: none !important;
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-approve-scene:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px rgba(16, 185, 129, 0.5) !important;
+}
+
+.btn-retry-scene {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border: 1px solid rgba(239, 68, 68, 0.45) !important;
+  color: #fca5a5 !important;
+  padding: 10px 18px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-retry-scene:hover {
+  background: rgba(239, 68, 68, 0.25) !important;
+  border-color: #ef4444 !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+}
+
+.btn-tool-stitch-early {
+  background: rgba(0, 242, 254, 0.05) !important;
+  border: 1px dashed rgba(0, 242, 254, 0.4) !important;
+  color: var(--accent-cyan, #00f2fe) !important;
+  padding: 8px 14px !important;
+  font-size: 11px !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-tool-stitch-early:hover {
+  background: rgba(0, 242, 254, 0.15) !important;
+  border-style: solid !important;
+}
+
+@media (max-width: 992px) {
+  .approval-content-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 
 

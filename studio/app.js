@@ -416,6 +416,16 @@ document.addEventListener('DOMContentLoaded', () => {
     manualStitchContainer: document.getElementById('manualStitchContainer'),
     autoFilmTitle: document.getElementById('autoFilmTitle'),
     autoFilmSingleProcess: document.getElementById('autoFilmSingleProcess'),
+    autoFilmApprovalMode: document.getElementById('autoFilmApprovalMode'),
+    autoFilmApprovalCockpit: document.getElementById('autoFilmApprovalCockpit'),
+    approvalSceneTitle: document.getElementById('approvalSceneTitle'),
+    approvalMetaInfo: document.getElementById('approvalMetaInfo'),
+    approvalVideoPlayer: document.getElementById('approvalVideoPlayer'),
+    approvalPromptInput: document.getElementById('approvalPromptInput'),
+    btnApproveScene: document.getElementById('btnApproveScene'),
+    btnApproveSceneText: document.getElementById('btnApproveSceneText'),
+    btnRetryScene: document.getElementById('btnRetryScene'),
+    btnStitchEarly: document.getElementById('btnStitchEarly'),
     autoFilmEstBadge: document.getElementById('autoFilmEstBadge'),
     btnAutoFilmAddScene: document.getElementById('btnAutoFilmAddScene'),
     btnAutoFilmImport: document.getElementById('btnAutoFilmImport'),
@@ -5329,9 +5339,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (s < aktifSahne || durum === 'tamamlandi') {
               cls = 'done';
               icon = '✅';
-            } else if (s === aktifSahne && durum === 'calisiyor') {
-              cls = 'active';
-              icon = '⚡';
+            } else if (s === aktifSahne) {
+              if (durum === 'onay_bekliyor') {
+                cls = 'active';
+                icon = '✋';
+              } else if (durum === 'calisiyor') {
+                cls = 'active';
+                icon = '⚡';
+              }
             }
             trackerHtml += `<span class="pipeline-step-item ${cls}">${icon} Sahne ${s}</span>`;
             if (s < toplamSahne) {
@@ -5343,6 +5358,53 @@ document.addEventListener('DOMContentLoaded', () => {
           const stitchIcon = (durum === 'tamamlandi') ? '🎉' : (asama === 'birlestiriliyor' ? '🔄' : '⏳');
           trackerHtml += `<span class="pipeline-step-item ${stitchCls}">${stitchIcon} Birleştirme</span>`;
           el.filmPipelineTracker.innerHTML = trackerHtml;
+        }
+
+        // 2026 Adım Adım Denetim: Onay Bekleme Durumu (Approval Mode Handling)
+        if (durum === 'onay_bekliyor') {
+          state.isFilmGenerating = true;
+          if (el.filmLivePill) {
+            el.filmLivePill.textContent = '✋ Onay Bekliyor';
+            el.filmLivePill.style.background = '#f59e0b';
+          }
+          if (el.autoFilmApprovalCockpit) {
+            el.autoFilmApprovalCockpit.style.display = 'block';
+          }
+          const bekleyenSahne = film.bekleyen_sahne || aktifSahne;
+          if (el.approvalSceneTitle) {
+            el.approvalSceneTitle.textContent = `Sahne ${bekleyenSahne} / ${toplamSahne} Üretildi`;
+          }
+          if (el.approvalMetaInfo) {
+            el.approvalMetaInfo.textContent = `${film.adim || 6}/6 Adım • Video Önizleme Hazır`;
+          }
+          if (film.bekleyen_video_url && el.approvalVideoPlayer) {
+            const currentSrc = el.approvalVideoPlayer.getAttribute('data-loaded-src') || '';
+            if (currentSrc !== film.bekleyen_video_url) {
+              el.approvalVideoPlayer.src = film.bekleyen_video_url;
+              el.approvalVideoPlayer.setAttribute('data-loaded-src', film.bekleyen_video_url);
+              el.approvalVideoPlayer.load();
+              el.approvalVideoPlayer.play().catch(() => {});
+            }
+          }
+          if (el.approvalPromptInput && !el.approvalPromptInput.getAttribute('data-scene-' + bekleyenSahne)) {
+            const scData = state.autoFilmScenes && state.autoFilmScenes[bekleyenSahne - 1];
+            el.approvalPromptInput.value = (scData && scData.prompt) ? scData.prompt : '';
+            el.approvalPromptInput.setAttribute('data-scene-' + bekleyenSahne, 'true');
+          }
+          if (el.btnApproveSceneText) {
+            if (bekleyenSahne >= toplamSahne) {
+              el.btnApproveSceneText.textContent = '🎉 Onayla ve Filmi Birleştir';
+            } else {
+              el.btnApproveSceneText.textContent = `✅ Onayla ve Sahne ${bekleyenSahne + 1}'e Geç`;
+            }
+          }
+          if (el.filmOverallInfo) {
+            el.filmOverallInfo.textContent = `Sahne ${bekleyenSahne} hazır • Kullanıcı onayı bekleniyor`;
+          }
+        } else {
+          if (el.autoFilmApprovalCockpit && durum !== 'onay_bekliyor') {
+            el.autoFilmApprovalCockpit.style.display = 'none';
+          }
         }
 
         if (durum === 'tamamlandi') {
@@ -5444,6 +5506,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const title = (el.autoFilmTitle && el.autoFilmTitle.value.trim()) || 'Yıldızların Yolculuğu';
         const singleProcess = el.autoFilmSingleProcess ? el.autoFilmSingleProcess.checked : true;
+        const approvalMode = el.autoFilmApprovalMode ? el.autoFilmApprovalMode.checked : false;
         const filmWidth = state.autoFilmWidth || parseInt(el.inputW?.value || '640', 10);
         const filmHeight = state.autoFilmHeight || parseInt(el.inputH?.value || '384', 10);
         const filmFps = state.autoFilmFps || parseInt(el.fpsSelect?.value || '24', 10);
@@ -5493,6 +5556,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const payload = {
             title: title,
             single_process: singleProcess,
+            approval_mode: approvalMode,
             width: filmWidth,
             height: filmHeight,
             fps: filmFps,
@@ -5550,6 +5614,102 @@ document.addEventListener('DOMContentLoaded', () => {
           appendLog('[Otomatik Film] Durdurma sinyali iletildi.', 'warning');
         } catch (e) {
           alert(`Durdurma hatası: ${e.message}`);
+        }
+      });
+    }
+
+    // 2026 Adım Adım Denetim: Sahne Onay, Yeniden Çekim ve Erken Birleştirme Aksiyonları
+    if (el.btnApproveScene) {
+      el.btnApproveScene.addEventListener('click', async () => {
+        if (!state.activeFilmId) return;
+        try {
+          el.btnApproveScene.disabled = true;
+          const res = await fetch('/api/film/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              film_id: state.activeFilmId,
+              action: 'approve'
+            })
+          });
+          const data = await res.json();
+          if (!data.success) {
+            throw new Error(data.error || 'Onay iletilemedi');
+          }
+          if (el.autoFilmApprovalCockpit) el.autoFilmApprovalCockpit.style.display = 'none';
+          showFloatingToast('✅ Sahne Onaylandı', 'Sonraki sahnenin üretimine geçiliyor.', 'success');
+          appendLog('[Onay] Sahne onaylandı; bir sonraki sahneye geçiliyor.', 'info');
+        } catch (err) {
+          alert('Onay hatası: ' + err.message);
+        } finally {
+          el.btnApproveScene.disabled = false;
+        }
+      });
+    }
+
+    if (el.btnRetryScene) {
+      el.btnRetryScene.addEventListener('click', async () => {
+        if (!state.activeFilmId) return;
+        if (!confirm('Bu sahnenin eski videosu silinecek ve aynı sahne sıfırdan yeniden üretilecek. Onaylıyor musunuz?')) return;
+
+        try {
+          el.btnRetryScene.disabled = true;
+          const promptRevize = el.approvalPromptInput ? el.approvalPromptInput.value.trim() : '';
+
+          const res = await fetch('/api/film/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              film_id: state.activeFilmId,
+              action: 'retry',
+              prompt: promptRevize
+            })
+          });
+          const data = await res.json();
+          if (!data.success) {
+            throw new Error(data.error || 'Yeniden üretim isteği iletilemedi');
+          }
+
+          if (el.autoFilmApprovalCockpit) el.autoFilmApprovalCockpit.style.display = 'none';
+          if (el.filmLivePill) {
+            el.filmLivePill.textContent = '🔄 Yeniden Çekiliyor';
+            el.filmLivePill.style.background = '#00f2fe';
+          }
+          showFloatingToast('🔄 Yeniden Çekiliyor', 'Önceki video silindi, sahne sıfırdan baştan üretiliyor.', 'warning');
+          appendLog('[Yeniden Çekim] Sahne reddedildi, eski video silinip tekrar üretiliyor...', 'warning');
+        } catch (err) {
+          alert('Hata: ' + err.message);
+        } finally {
+          el.btnRetryScene.disabled = false;
+        }
+      });
+    }
+
+    if (el.btnStitchEarly) {
+      el.btnStitchEarly.addEventListener('click', async () => {
+        if (!state.activeFilmId) return;
+        if (!confirm('Kalan sahneleri üretmeden, şu ana kadar onaylanan sahneleri birleştirip filmi bitirmek istiyor musunuz?')) return;
+
+        try {
+          el.btnStitchEarly.disabled = true;
+          const res = await fetch('/api/film/action', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              film_id: state.activeFilmId,
+              action: 'stitch'
+            })
+          });
+          const data = await res.json();
+          if (!data.success) {
+            throw new Error(data.error || 'Birleştirme isteği iletilemedi');
+          }
+          if (el.autoFilmApprovalCockpit) el.autoFilmApprovalCockpit.style.display = 'none';
+          showFloatingToast('✂️ Montaj Başlatıldı', 'Mevcut onaylı sahneler birleştiriliyor...', 'info');
+        } catch (err) {
+          alert('Hata: ' + err.message);
+        } finally {
+          el.btnStitchEarly.disabled = false;
         }
       });
     }

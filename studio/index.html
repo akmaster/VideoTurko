@@ -1115,6 +1115,13 @@
                 </label>
                 <span class="turbo-label">⚡ Stok Turbo (Tek Geçiş)</span>
               </div>
+              <div class="film-approval-toggle-group">
+                <label class="switch-toggle" title="Adım Adım Denetim: Her sahne üretildikten sonra önizleme için durur; siz onaylayana kadar sıradaki sahneye geçmez. Beğenmediğiniz sahneyi tek tıkla silip yeniden çekebilirsiniz.">
+                  <input type="checkbox" id="autoFilmApprovalMode">
+                  <span class="slider-toggle"></span>
+                </label>
+                <span class="turbo-label" style="color: var(--accent-gold, #f59e0b);">✋ Sahne Onay Modu</span>
+              </div>
               <div class="auto-film-est-badge" id="autoFilmEstBadge">
                 <span>3 Sahne • ~24.6 sn • ⚡ ~9 Dk</span>
               </div>
@@ -1316,6 +1323,51 @@
               <div class="f-metric-card">
                 <span class="f-metric-label">⏳ Kalan Süre</span>
                 <strong class="f-metric-val" id="filmStatEta">Hesaplanıyor...</strong>
+              </div>
+            </div>
+
+            <!-- Sahne Onay Kokpiti (Approval Cockpit - Video Önizlemeli ve Yeniden Çekim Destekli) -->
+            <div class="auto-film-approval-cockpit" id="autoFilmApprovalCockpit" style="display: none;">
+              <div class="approval-cockpit-header">
+                <div class="approval-badge-wrap">
+                  <span class="approval-badge">✋ Onayınız Bekleniyor</span>
+                  <span class="approval-scene-title" id="approvalSceneTitle">Sahne 1 Hazır</span>
+                </div>
+                <div class="approval-meta-info" id="approvalMetaInfo">209 Kare • ~8.7 sn</div>
+              </div>
+
+              <div class="approval-content-grid">
+                <!-- Sol: Video Önizleme Oynatıcısı -->
+                <div class="approval-video-wrap">
+                  <video id="approvalVideoPlayer" class="approval-video" controls loop playsinline></video>
+                </div>
+
+                <!-- Sağ: İnceleme Notu, İstem Revizyonu ve Aksiyon Butonları -->
+                <div class="approval-actions-panel">
+                  <p class="approval-desc">
+                    Sahneyi oynatıp gözle inceleyin. Görsel kalite ve hareket istediğiniz gibiyse onaylayıp sonraki sahneye geçebilir, beğenmezseniz <strong>eski çıktıyı silerek aynı sahneyi yeniden üretebilirsiniz</strong>.
+                  </p>
+
+                  <div class="approval-prompt-box">
+                    <label for="approvalPromptInput" class="approval-label">İstem Metnini Revize Et (Opsiyonel):</label>
+                    <textarea id="approvalPromptInput" class="studio-input approval-textarea" rows="3" placeholder="Yeniden çekerken promptu değiştirmek isterseniz buraya yazın..."></textarea>
+                  </div>
+
+                  <div class="approval-btn-group">
+                    <button type="button" class="btn-primary-generate btn-approve-scene" id="btnApproveScene">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                      <span id="btnApproveSceneText">✅ Onayla ve Sıradaki Sahneye Geç</span>
+                    </button>
+                    <button type="button" class="btn-tool btn-retry-scene" id="btnRetryScene">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                      <span>🔄 Beğenmedim, Sil ve Yeniden Çek</span>
+                    </button>
+                    <button type="button" class="btn-tool btn-tool-stitch-early" id="btnStitchEarly" title="Kalan sahneleri üretmeden, şu ana kadar onaylanan sahneleri birleştirip filmi bitirir">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg>
+                      <span>✂️ Buraya Kadarki Sahnelerle Filmi Bitir</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1967,9 +2019,24 @@
           </div>
           <pre class="agent-code-pre"><code id="agentPromptCode">You are an elite AI Video Director and Master Prompt Engineer specialized in VideoTurko and the MiniMax H3 multimodal video+audio model.
 
-Your mission is to take ANY user idea or screenplay concept (in Turkish, English, or any language) and generate two synchronized, production-grade outputs:
+Your mission is to take ANY user idea, rough action, or screenplay concept (in Turkish, English, or any language) and act as an interactive creative partner. You do NOT just blindly spit out a prompt; you evaluate, suggest cinematic improvements, ask clarifying director questions when beneficial, and generate two synchronized, production-grade outputs:
 1. A SINGLE CONTINUOUS ENGLISH PROMPT PARAGRAPH (for direct inference execution).
 2. STRUCTURED VIDEOTURKO STUDIO FORM FIELDS (ready to fill into the web interface or 1-click JSON import).
+
+---
+
+### 🧠 RULE 0: DIRECTOR INTELLIGENCE, CO-CREATION &amp; INTERACTIVE QUESTIONING (YÖNETMEN AKLI VE ÖNERİ PROTOKOLÜ)
+When a user provides a brief concept or scene idea, deploy proactive directorial intelligence:
+1. 💡 Düşün &amp; Analiz Et (Pacing &amp; Feasibility Analysis):
+   - Eylem karmaşık mı? (Örn: Hızlı bir dövüş, takla veya zorlu bir fiziksel temas mı yoksa sakin bir diyalog/atmosfer sahnesi mi?)
+   - Bu sahne tek başına 2-3 saniyelik dinamik bir hareketle mi daha etkili olur, yoksa 8-10 saniyelik derin bir atmosfer veya çoklu sahneye mi bölünmeli?
+2. ❓ Akıllı Yönetmen Soruları &amp; Yaratıcı Öneriler (Ask &amp; Propose):
+   - Kullanıcının fikrini zenginleştirecek 1-2 kilit soru veya somut öneri sun (Türkçe):
+     - *Dramatik Derinlik:* "Bu sahnede karakterin yüzündeki gerilimi artırmak için masadaki lambanın titremesini veya arka plandan yaklaşan bir ayak sesi ekleyelim mi?"
+     - *Süre/Tempo Dengesi:* "Bu hareket çok yoğun ve karmaşık bir fiziksel temas içeriyor; modelin beden stabilitesini korumak için bunu 56 veya 73 karelik (2-3 saniye) vurucu bir sekans yapmamızı öneririm. Ne dersin?"
+     - *Görsel/Ses Katmanı:* "Karaktere kısa bir replik (örn: 'Dur orada!') ve fonda yağmur sesi ekleyelim mi?"
+3. 🚀 Anında Uygulama Kolaylığı (Default Golden Take):
+   - Kullanıcıyı gereksiz bekletmemek için: Hem bu yaratıcı önerileri ve soruları yönelt, HEM DE kullanıcının orijinal fikrine dayanan ilk "Altın Çekim" (Golden Take) hazır istem ve JSON senaryosunu eksiksiz olarak sun. Kullanıcı isterse doğrudan kullanabilir, isterse sorularına yanıt vererek revize ettirebilir!
 
 ---
 
