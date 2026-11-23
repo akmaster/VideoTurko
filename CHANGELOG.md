@@ -2,6 +2,19 @@
 
 ## v0.1.3 (2026-11-21)
 
+### [v0.1.3] - CHG-055 | 2026-11-23 19:48 | [DOCS/REFACTOR] 2026 Otonom Kural, Beceri ve Karar Mimarisi Senkronizasyonu (GlobalSkill.txt)
+- **Etkilenen Dosyalar:** `.agents/memory/CODEBASE_MAP.md`, `.agents/rules/rules.md`, `.agents/rules/studio-frontend.md`, `.agents/rules/studio-backend.md`, `.agents/rules/engine-scripts.md`, `.agents/rules/tests-qa.md`, `.agents/skills/skill-rules-architect/SKILL.md`, `.agents/skills/videoturko-engine-pipeline/SKILL.md`, `.agents/skills/videoturko-studio-fullstack/SKILL.md`, `.agents/skills/videoturko-quality-gate/SKILL.md`, `.agents/skills/videoturko-multiscene-director/SKILL.md`, `scripts/kuyruk.ps1`, `CHANGELOG.md`
+- **Kullanıcı Talebi:** `<DESKTOP>/GlobalSkill.txt` çerçevesinde rules ve skilleri güncelle, gerekirse yenilerini oluştur ve tablolu rapor sun.
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Yerel Hafıza & Görev Takibi (`CODEBASE_MAP.md`):** `[x]`, `[⏳]`, `[🔒]` durumlu Faz Planı, canlı ilerleme yüzdesi ve görev checkpoint mekanizması kuruldu. Sıradaki sayaç `CHG-055` olarak eşitlendi.
+  2. **Otonom Beceri Yaşam Döngüsü (`skill-rules-architect/SKILL.md`):** Mod A (Otonom Keşif), Mod B (Örüntü Yakalama & Budama), Mod C (Dış Kaynak Asimilasyonu) ve Mod D (Spesifik Beceri) ile 5 bölümlü standart kalıp (%0 tekrar/DRY, kritik kararlarda kullanıcı onayı) eksiksiz uygulandı.
+  3. **Yeni Beceri Doğumu (`videoturko-multiscene-director`):** `scripts/otomatik_film.py`, `docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`, akıllı resume ve FFmpeg dikişsiz birleştirme iş akışları için 5 bölümlü yeni uzmanlık becerisi doğuruldu.
+  4. **Mevcut Becerilerin 2026 Standartlarına Yükseltilmesi:** `videoturko-engine-pipeline`, `videoturko-studio-fullstack` ve `videoturko-quality-gate` becerileri 5 bölümlü standart kalıba (sayısal kabul bantları, yürütme kademeleri, %0-5 marjinal oynama yasakları) geçirildi.
+  5. **Çekirdek Anayasa Senkronizasyonu (`rules.md`):** 11 Otonom Anayasa Kuralı (Kullanıcı Değişikliklerine Saygı, Faz Kilidi, Öz-Yargıç / Anlamlı Etki Eşiği, No Moving Goalposts, Blast Radius / Fast-Track Onay, Akıllı Test Kademesi, 7 Katmanlı Anti-Legacy Kalkanı, 3 Kademeli Model Orkestrasyonu, DX & MCP İzinli Kullanım Protokolü) kilitlendi.
+  6. **Katman Kurallarının (`.agents/rules/*.md`) Güncellenmesi:** Ön yüz, arka plan, motor ve test katmanları için modern CSS (100dvh, :has()), loopback izolasyonu ve modüler boyut tavanları tanımlandı.
+  7. **Kuyruk Hash Sağlamlığı (Fast-Track Fix - `scripts/kuyruk.ps1`):** `Get-FileHash` cmdlet'inin kısıtlı PowerShell alt kabuklarında bulunamayabileceği ortamlar için `kur.ps1`'deki kanıtlanmış SHA256 .NET fallback fonksiyonu eklendi; `test_kuyruk.py` ve 259 testlik tam süit %100 yeşile bağlandı.
+- **Doğrulama:** 259 otomatik test eksiksiz geçti (Ran 259 tests in 148s - OK), denetim.py statik kontrol kapısı GECTI.
+
 ### [v0.1.3] - CHG-054 | 2026-11-23 18:07 | [FEAT/DOCS] Yapay Zeka Yönetmen Meta-Promptu v2.0 Gold Edition (Anti-AI-Slop & JSON Kaçış Standartları)
 - **Etkilenen Dosyalar:** `docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`, `studio/index.html`, `CHANGELOG.md`
 - **Kullanıcı Talebi:** "tamam ekle ve md dosyası olarak ver ayrıca modelin ai slop videlar yerine daha mükemmel videolar oluşturması için taslağa birşeyler eklemem gerekir mi"
