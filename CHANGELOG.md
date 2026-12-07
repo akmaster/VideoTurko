@@ -1,6 +1,351 @@
 # Changelog
 
+## v0.1.4 (2026-11-29)
+
+### [v0.1.4] - CHG-101 | 2026-12-03 08:46 | [FEAT/COLAB] Colab Not Defterine Birleşik Studio + LTX-2.5 Offload Düzeltmesi
+- **`colab/VideoTurko_Colab.ipynb` (15. ve 16. hücreler):**
+  - 15. hücre (`vt_birlesik_studio.py` + `ltx_worker.py`) VideoTurko + LTX-2.5 Birleşik Web Studio ile güncellendi; `ltx_worker.py` içinde `text_encoder`, `connectors`, `vae`, `audio_vae`, `vocoder` için `accelerate.cpu_offload` ve `transformer` için `block_level` (`num_blocks_per_group=1, use_stream=True`) hibrit bellek yönetimi uygulandı.
+  - 16. hücreye (`Opsiyonel: LTX-2.5 Ortamını Kur`) yalnızca `22+ GB VRAM` ve kullanıcının kendi `HF_TOKEN` girdisiyle çalışan isteğe bağlı LTX-2.5 `.venv` + model kurulumu eklendi.
+- **Doğrulama:** `ast.parse` (`CELL_AST_OK`) ve `python scripts/denetim.py --hizli` (`SONUC: GECTI`); LTX-2.5 `49` kare (`768x512`, `8` adım) L4 GPU'da `5.97 / 22.0 GB` VRAM rezerviyle doğrulanıp [ltx_test_49k.mp4](file:///d:/GithubProjelerim/VideoTurko/runs/colab/ltx_test_49k.mp4) üretildi.
+
+### [v0.1.4] - CHG-097 | 2026-12-03 05:09 | [FEAT/COLAB] VideoTurko Colab Not Defterine Minimalist Web Studio Hücresi
+- **`colab/VideoTurko_Colab.ipynb` (15. hücre):** Kurulum sonrasında doğrudan Colab tarayıcı bağlantısıyla açılan koyu temalı minimalist Web Studio (`vt_colab_studio.py`) eklendi.
+  - Arka uçta doğrudan `uret.sh` çalıştırır (sabit kalite ayarları ve kalite kapısı korunur).
+  - İstem, `17k+5` kare seçimi, dosya/pano (`Ctrl+V`) ile `--init-img` / `--end-img`, `🔗 Son Videonun Son Karesi`, canlı log, `DUR` ile durdurma ve 1:1 MP4 oynatıcı + AVI/MP4 indirme içerir.
+- **Doğrulama:** `ast.parse` (15 hücre) ve `python scripts/denetim.py --hizli` GECTI. Colab'da çalıştırılmadı [not tried].
+
+### [v0.1.4] - CHG-100 | 2026-12-02 14:11 | [FIX/UI] Toplu Fotoğraf (Batch 2×-4×) Varyasyon Izgarası Görünürlük Düzeltmesi (`FB-0094`)
+- **Kök Neden & Düzeltme (`studio/index.html`, `studio/style.css`, `studio/app.js`):**
+  - `#photoBatchStrip` kapsayıcısı `.photo-preview-wrap` (`display: flex; overflow: hidden`) dışına çıkarılarak `#photoBatchWrap` bloğuna taşındı ve `.photo-preview-wrap > img` seçicisi yalnızca ana vitrin görseline sınırlandı.
+  - Birden fazla fotoğraf üretildiğinde (`photo_urls.length > 1`) tüm varyasyonlar (`#1..#4`) responsive ızgarada (`photo-batch-strip`) etiketli küçük kartlar olarak sergilenir; tıklanan kare ana vitrine ve indirme bağlantısına aktarılır.
+- **Doğrulama:** `node -c studio/app.js`, `python scripts/denetim.py --hizli` ve `tests/test_studio_backend.py` (45 test) geçti; `FB-0094` yerel DB'de `tamamlandi` işaretlendi.
+
+### [v0.1.4] - CHG-099 | 2026-12-02 13:28 | [FIX/I2I] Z-Image-Turbo Görselden Görsele (I2I) 0-Adım Strength Koruması ve Betimlemeli İstem Rehberi
+- **Kök Neden & Düzeltme (`studio/server.py`, `studio/index.html`, `studio/app.js`):**
+  - 8 adımlı Z-Image-Turbo modelinde `--strength 0.10` iken `floor(8 × 0.10) = 0` adım hesaplandığı için difüzyon hiç çalışmadan referans görselin aynen dönmesi engellendi; `strength` alt sınırı **`0.25`** (`2/8 adım`), varsayılanı **`0.60`** (`4/8 adım`) yapıldı ve aktif adım sayısı rozette (`0.60 • 4/8 adım`) canlı gösterildi.
+  - `#photoPromptGuide` betimlemeli İngilizce hedef istem kullanımını (`✨ TR ➔ EN`) açıklayacak şekilde güncellendi.
+- **Doğrulama:** `node -c studio/app.js`, `python scripts/denetim.py --hizli` ve `tests/test_studio_backend.py` ile doğrulandı; `127.0.0.1:7860` sunucusu yeniden başlatıldı.
+
+### [v0.1.4] - CHG-098 | 2026-12-02 13:21 | [FEAT/UI] Fotoğraf Modunda (`FB-0093`) Odaklı Z-Image-Turbo Arayüzü ve Tüm Model Özellikleri
+- **Odaklı Fotoğraf Modu (`studio/index.html`, `studio/app.js`, `studio/style.css`):**
+  - `#btnModePhoto` seçildiğinde videoya özgü tüm kontroller (`#cardFrameDuration`, `#cardAudioHub`, `#slicesContainer`, `#endDropzone`, video istem araçları ve video çözünürlükleri) gizlenir; yalnızca fotoğraf üretimine yönelik alanlar görünür kalır.
+  - **Z-Image-Turbo Model Özellikleri Kartı (`#cardZImageSettings`):** Varyasyon / Toplu Üretim (`-b 1..4`) + vitrin altında `#photoBatchStrip` önizleme şeridi, VRAM & Bellek Modu (`offload` / `full`), `--vae-tiling` anahtarı, genişletilmiş I2I dönüşüm gücü (`0.10..0.95`) ve Z-Image-Turbo doğal çözünürlük presetleri (`768×1344`, `1344×768`, `1024×1024`, `512×512`) eklendi.
+- **Backend (`studio/server.py`, `tests/test_studio_backend.py`):**
+  - `start_generation_job`, `/api/generate`, `/api/queue/add` ve kuyruk işçisi `batch_count`, `vae_tiling`, `vram_mode` parametrelerini ve kullanıcı seçimi çözünürlükleri (`256..2048`, 32 katı) işleyecek şekilde güncellendi; `photo_*.png` toplu çıktıları `/api/status` içinde `photo_urls` olarak döndürülür.
+
+### [v0.1.4] - CHG-097 | 2026-12-02 12:43 | [REFACTOR/IMAGE] FLUX.1 Schnell ve SDXL Lightning Kaldırıldı, Tek Resim Motoru Z-Image-Turbo (Q8_0) Entegre Edildi
+- **Disk ve İndirici (`model/z_image_turbo/`, `scripts/indir_z_image.py`):**
+  - Eski `model/flux/` (`flux1-schnell-Q4_K_S.gguf`, `clip_l.safetensors`, `t5-v1_1-xxl-encoder-Q4_K_M.gguf`) ve `model/RealVisXL_V5.0_Lightning_fp16.safetensors` ağırlıkları diskten tamamen silindi; `ae.safetensors` SHA-256 doğrulanarak `model/z_image_turbo/` içine taşındı.
+  - `scripts/indir_flux.py` ve `scripts/indir_sdxl.py` silindi; yerine `alexturkey/z-image-turbo-pascal-4gb` `models.lock.json` revizyonlarını SHA-256 ve devam ettirilebilir `.part` desteğiyle indiren `scripts/indir_z_image.py` eklendi.
+- **Backend (`studio/server.py`, `studio/series_routes.py`, `studio/series_manager.py`, `studio/series_ai.py`, `studio/llm_bridge.py`):**
+  - Çift motor yönlendirmesi ve FLUX/SDXL tanımları tamamen kaldırıldı; tek resim motoru `z_image_turbo` (`z_image_turbo-Q8_0.gguf`, `Qwen3-4B-Instruct-2507-Q8_0.gguf`, `ae.safetensors`) ve resmi çıkarım bayrakları (`--cfg-scale 1.0 --steps 8 --sampling-method euler --scheduler simple --offload-to-cpu --mmap --eager-load --flash-attn on`) bağlandı.
+  - `/api/status` yanıtı `z_image_ready` ve `z_image_model` alanlarını dönecek şekilde güncellendi; Mini Dizi (`ALLOWED_SB_ENGINES = {"z_image_turbo"}`) tam uyumlu hale getirildi.
+- **Arayüz & Testler (`studio/index.html`, `studio/app.js`, `studio/style.css`, `studio/series.js`, `studio/series_auto.js`, `tests/*`):**
+  - Fotoğraf Modu altındaki FLUX/SDXL seçici kaldırıldı; kolaj çözünürlükleri `1344×768` / `768×1344` olarak güncellendi; `test_studio_backend.py`, `test_series_manager.py`, `test_series_backend.py` ve `test_series_live.py` güncellendi.
+- **Doğrulama:** Sıfır iz taraması (0 eşleşme), `node -c` (`app.js`, `series.js`, `series_auto.js`), `python scripts/denetim.py --hizli` (`GECTI`), 58 birim/entegrasyon testi (`OK`) ve RTX 3070 Ti üzerinde canlı `sd-cli.exe` `512x512` GPU duman testi (`8.86s`, `exit=0`, `428,727 B`, piksel ortalaması `141.0`) geçti.
+
+### [v0.1.4] - CHG-096 | 2026-12-02 10:35 | [FEAT/COLAB] Colab Not Defterine Dosya Seçme ve Panodan Resim Yapıştırma (Ctrl+V)
+- **`colab/VideoTurko_Colab.ipynb` (8a ve 8b hücreleri):**
+  - **8a hücresi (yeni):** `google.colab.output.register_callback` + HTML/JS seçici ile Başlangıç Karesi (`/content/init_img.png`) ve Bitiş Karesi (`/content/end_img.png`) için bilgisayardan dosya seçme ve panodan yapıştırma (`📋 Panodan Yapıştır` / kutuya tıklayıp `Ctrl+V`) desteği eklendi; OpenCV ile PNG'ye dönüştürülüp önizlenir.
+  - **8b hücresi:** `BASLANGIC_KARESI` (`yok`, `yuklenen_resim`, `son_videonun_son_karesi`, `ozel_yol`) ve `BITIS_KARESI` (`yok`, `yuklenen_resim`, `ozel_yol`) seçicileri eklendi.
+- **Doğrulama:** `ast.parse` sözdizimi (14 hücre) ve `python scripts/denetim.py --hizli` GECTI. Colab'da çalıştırılmadı [not tried].
+
+### [v0.1.4] - CHG-095 | 2026-12-02 10:30 | [FEAT/COLAB] Colab Not Defterine Son Kareden Devam (--init-img / --end-img) Özelliği
+- **`colab/VideoTurko_Colab.ipynb` (8. ve 9. hücreler):**
+  - `SON_KAREDEN_DEVAM` seçeneği eklendi: `runs/run_*/video.avi` içindeki son videodan `.venv` OpenCV ile **gerçek son kare** (`kare_sayisi - 1`) çıkarılıp önizlenir ve `--init-img` olarak bağlanır.
+  - İsteğe bağlı `INIT_IMG_YOLU` ve `END_IMG_YOLU` alanları eklendi; görsel verildiğinde kare sayısı `209` seçiliyse `uret.sh` tavanına göre otomatik `192` kareye (8,0 s) indirilir.
+- **Doğrulama:** `ast.parse` sözdizimi ve `python scripts/denetim.py --hizli` GECTI. Colab'da çalıştırılmadı [not tried].
+
+### [v0.1.4] - CHG-094 | 2026-12-02 08:40 | [FEAT/COLAB] Google Colab Not Defteri (Deneysel, Linux Yolu)
+- **`colab/VideoTurko_Colab.ipynb` (yeni):** Linux yolunu (`kur.sh`, `uret.sh`) Colab'da adım adım çalıştıran 13 hücrelik not defteri: GPU/RAM/disk kontrolü, ayar formu, depo klonu, `python3-venv` ön koşulu, `kur.sh --kuru` kuru çalıştırma, lisans metni + kullanıcının kendi işaretlediği kabul kutusu (işaretlenmezse hiçbir şey indirilmez), kurulum, istem/kare seçimi (17k+5, varsayılan 56), üretim, çıkış kodu açıklaması, MP4 önizleme (1:1 süre/tempo) ve AVI indirme, `DUR` ile durdurma.
+  - *İsteğe bağlı Drive önbelleği:* Derlenen `sd-cli` GPU sınıfına göre (`motor_sm<cc>`) saklanır; modeller için `VT_MODEL_DIR` Drive'a yönlendirilebilir (32 GiB+ boş alan gerekir).
+  - *Kalite ayarları değişmedi:* 6 adım, cfg 1, 24 fps, seed 42, 640x384, karosuz VAE. Colab/T4 (sm_75) **denenmemiş** olarak etiketlendi.
+- **Doğrulama:** Hücre Python sözdizimi `ast.parse` ile GECTI; `python scripts/denetim.py --hizli` GECTI. Colab'da gerçek GPU koşusu yapılmadı [not tried].
+
+### [v0.1.4] - CHG-093 | 2026-11-30 01:50 | [FEAT/PROMPT] Görselsiz Devam Sahnelerinde Zorunlu Son Kare Soru Protokolü (Rule 0 & Rule 7)
+- **Görselsiz Devam Sahnesi Yönlendirme Protokolü (`docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`, `videoturko-prompt-architect/SKILL.md`):**
+  - *Rule 0 & Rule 7 (Seamless Frame Passing & Mandatory Inquiry):* Kullanıcı 2. sahneyi (veya sonraki bir sahneyi) istediğinde, yeni bir görsel vermediyse ancak sahne önceki sahnenin bittiği andan ve aynı açıdan akıyorsa yapay zekâ yönetmenin kullanıcıya mutlaka soru sorması kurala bağlandı:
+    - *"Bu sahne 1. sahnenin bittiği andan ve aynı açıdan devam ediyor. VideoTurko Stüdyo oynatıcısındaki **'🔗 Son Kareyi Aktar'** butonunu kullanarak 1. sahnenin son karesini referans (`-InitImg`) olarak verecek misiniz (Maks 192k / 8.0s), yoksa yeni bir açı kesmesi olarak Karakter Kütüğünden bağımsız metinle mi (Text-to-Video, Maks 209k) üretelim?"*
+  - *Sessiz Karar Verme Yasağı:* Modelin kullanıcıdan habersiz kafasına göre varsayımda bulunması veya kullanıcıyı yanıtsız bırakması engellendi; Altın Çekim hazır sunulurken bu yönetmen devamlılık uyarısının en başta bildirilmesi zorunlu kılındı.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (Tüm kapılar GECTI).
+
+### [v0.1.4] - CHG-092 | 2026-11-30 00:38 | [FEAT/PROMPT] 8 Onaylı Sinematik Kamera Açısı ve Mekanik Rig Akış Protokolü (Rule 5.5)
+- **8 Sinematik Kamera Açısı ve Rig Akış Standardı (`docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`, `videoturko-prompt-architect/SKILL.md`):**
+  - *Rule 5.5 (Cinematographic Camera Angle & Rig Protocol):* Monoton göz hizası çekimlerini kırmak ve 3D alan derinliğini (parallaks) güçlendirmek için 8 onaylı açı kütüphanesi eklendi:
+    1. Göz Hizası (`Eye-Level Neutral`),
+    2. Düşük Açı / Güç (`Low-Angle Hero`),
+    3. Yüksek Açı / Kırılganlık (`High-Angle Vulnerability`),
+    4. Omuz Üstü (`Over-the-Shoulder - OTS`),
+    5. Çember Kaydırma (`Orbiting Arc`),
+    6. Dolly İtme / Yakınlaşma (`Dolly Push-in`),
+    7. Hollanda Açısı / Gerilim (`Dutch Tilt`),
+    8. Birinci Şahıs Bakış (`First-Person POV`).
+  - *Tek Planda Ani Açı Atlama Yasağı (Rig Movement vs Instant Cut):* Tek çekim içinde ani açı atlaması (`cuts to...`) kesinlikle yasaklandı; açı değişimlerinin fiziksel vinç, gimbal veya dolly ile akması (`camera begins at eye level then smoothly descends into a grounded low-angle pedestal hold`) kurala bağlandı.
+  - *Hollywood Kurgu Zinciri (Multi-Scene Coverage Grammar):* Çok sahneli filmlerde aynı açının tekrarlanmasını önleyen kurgu akışı (`Geniş Kurulum ➔ Omuz Üstü ➔ Yakın Plan ➔ Ters Açı`) şablona entegre edildi.
+- **Sıfır Arayüz Değişikliği Garantisi:** Kullanıcı tercihi doğrultusunda web arayüzü ve backend koduna dokunulmadı; tüm kural seti doğrudan şablon ve istem mimarlığı dokümanlarına işlendi.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (Tüm kapılar GECTI).
+
+### [v0.1.4] - CHG-091 | 2026-11-29 23:22 | [FEAT/PROMPT] Katmanlı Yaşayan Sahne ve İkincil Karakter Dinamizmi (Rule 2.8)
+- **Yaşayan Çevre ve Canlı Karakter Protokolü (`docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`, `videoturko-prompt-architect/SKILL.md`):**
+  - *Rule 2.8 (Living Environment & Dual-Subject Kinetics):* Sahnede ana eylemi yapmayan ikincil karakterlerin vitrin mankeni gibi donmasını önlemek için her zaman diliminde reaktif beden çapası (`subtle breathing chest rise and fall, shifting weight from one foot to the other, natural blink cadence, micro-nod`) zorunlu kılındı.
+  - *Kumaş ve Saç Atalet Fiziği (Passive Kinetics):* Beden hareket ettikçe üzerindeki malzemelere fiziksel momentum kazandırılması (`loose hair strands fluttering, jacket shifting with inertia, fabric bunching naturally`) şartı getirildi.
+  - *Çevresel Mikro-Dinamikler:* Mekânın organik nefes alması için arka planda en az bir çevresel hareket çapası (`curling coffee steam, sheer curtain swaying from draft, drifting dust motes, rippling puddle water`) kurala bağlandı.
+  - *Heykel Fiil Yasağı:* `stands still`, `listens quietly`, `looks at him` gibi modelleri donduran ucu açık statik fiiller yasaklandı; aktif mikro-eylemlerle ikame edildi.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (Tüm kapılar GECTI).
+
+### [v0.1.4] - CHG-090 | 2026-11-29 22:42 | [FEAT/PROMPT] Mekân ve Konum Kilidi (Rule 2.5), Nesne Devamlılığı (Rule 2.6) ve Bakış Çapası (Rule 2.7)
+- **Mekân ve Konum Kilidi (`docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`, `videoturko-prompt-architect/SKILL.md`):**
+  - *Rule 2.5 (Spatial Continuity & Position Lock):* Kamera ve karakterin fiziksel konumu (`static fixed camera positioned entirely in hallway`, `character remains fully in corridor, never steps across threshold`) netleştirildi; her 4 zaman diliminde konum tekrarı (`[0 to X s] Still completely in the hallway...`) ve zemin-ayak teması çapası (`feet remain visible on hallway floor throughout`) zorunlu kılındı; ucu açık "walks past" fiilleri yasaklandı.
+  - *Rule 2.6 (Prop & Object Persistence):* Karakterin elindeki nesnelerin hangi elle tutulduğu kilitlendi (`gripping the key in his right hand`); nesnelerin dilimler arasında buharlaşması (phantom prop) engellendi.
+  - *Rule 2.7 (Eye-Axis & Gaze Anchoring):* Modelin göz kayması ve şaşılık yapmasını önlemek için bakış yönü çapası (`eyes locked on the closed door`, `looking down at bleeding knuckles`) kuralı eklendi.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (Tüm kapılar GECTI).
+
+### [v0.1.4] - CHG-089 | 2026-11-29 22:21 | [FEAT/RULES] Tekil Şablon ve Harici Ajan Kılavuzu Bağlayıcılığı
+- **Tekil Şablon Bağlayıcılığı (`rules.md`, `videoturko-prompt-architect/SKILL.md`, `videoturko-multiscene-director/SKILL.md`):**
+  - Çekirdek Anayasa Bölüm 5'e *"Tekil Otoriter Şablon ve Ajan Kılavuzu (Single Source of Prompt Truth)"* kuralı eklendi: Kullanıcı "şablon", "prompt şablonu", "yönetmen promptu" veya "başka ajana verilecek dosya" talep ettiğinde; tek ve yetkili kaynak doğrudan `docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md` (v2.2) dosyası olarak kilitlendi.
+  - Ajanın kendi kafasından eksik veya farklı bir taslak uydurması yasaklandı; her zaman bu dosyanın doğrudan sunulması veya tam içeriğinin aktarılması kuralı kanunlaştırıldı.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (Tüm kapılar GECTI).
+
+### [v0.1.4] - CHG-088 | 2026-11-29 22:18 | [DOCS] Yapay Zeka Yönetmen Meta-Promptu v2.2 Universal Master Senkronizasyonu
+- **Tek Dosyalık Harici Ajan Kılavuzu (`docs/YAPAY_ZEKA_YONETMEN_PROMPTU.md`):** ChatGPT, Claude, Gemini Web veya harici LLM'lere tek tıkla verilmek üzere meta-prompt v2.2 sürümüne güncellendi:
+  - *Sıfır Özel Ad (Rule 1):* Ünlü ve senaryo ismi yasağı, 4 eksenli (yaş, kemik yapısı, ten pürüzü, kumaş dokusu) zorunlu karakter anatomisi entegre edildi.
+  - *Karakter Kütüğü & Fiziksel Süreklilik (Rule 2):* Sahneler arası kümülatif durum takibi (kanayan el, yırtık kıyafet, ıslak saç vb.) eklendi.
+  - *Dudak Senkronu & Emniyet Kilidi (Rule 6):* `spoken dialogue in Turkish: '...' with natural mouth movement and matching lip articulation` kuralı ve zorunlu negatif kuyruk (`; no subtitles, no text overlays, no watermarks, no split screens, no morphing extra limbs`) yerleştirildi.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (Tüm kapılar GECTI).
+
+### [v0.1.4] - CHG-087 | 2026-11-29 19:45 | [FIX/RULES] Antigravity Kural Dosyaları YAML Frontmatter Ayrıştırma Düzeltmesi
+- **YAML Frontmatter Uyumluluğu (`.agents/rules/*.md`):** Antigravity Agentic IDE'nin Go tabanlı kural ayrıştırıcısında (`yaml: cannot unmarshal !!seq into string`) hata veren `globs: ["..."]` dizi formatı, resmi şartnameye (`migrate-agent-settings`) uygun olarak tekil virgülle ayrılmış dize formatına (`globs: "**/yol/**/*.uzanti, ..."`) dönüştürüldü:
+  - `engine-scripts.md`: `globs: "**/scripts/**/*.ps1, **/scripts/**/*.py, **/*.cmd"`
+  - `studio-backend.md`: `globs: "**/studio/server.py, **/mcp/**/*.py"`
+  - `studio-frontend.md`: `globs: "**/studio/**/*.html, **/studio/**/*.css, **/studio/**/*.js"`
+  - `tests-qa.md`: `globs: "**/tests/**/*.py, **/scripts/denetim.py, **/scripts/uretim_kapi.ps1"`
+- **Kural & Beceri Mimarisi Senkronizasyonu (`.agents/skills/skill-rules-architect/SKILL.md`):** Yeni kural ve beceri doğururken `globs` alanının string olarak oluşturulması standardı kilitlendi.
+- **Doğrulama:** `python scripts/denetim.py --hizli` (Tüm kapılar GECTI).
+
+## v0.1.4 (2026-11-28)
+
+### [v0.1.4] - CHG-086 | 2026-11-28 05:50 | [FIX/UI] Ses & Dublaj Merkezi Kapalıyken AI Sesi Üretilmesini Engelleyen Emniyet Kilidi (FB-0083)
+- **Kapalıyken AI Ses Engeli (`studio/app.js`):** "Ses, Dublaj & Efekt Merkezi" anahtarı (`audioToggle`) kapatıldığında (`Sessiz / Mute` modu):
+  - Video çıkarımı tamamlandığında (`status === 'done'`) tetiklenen otomatik dublaj mekanizması (`chkAutoVoiceAfterGen`) `state.audioEnabled` durumunu denetleyecek şekilde kilitlendi; ses merkezi kapalıysa arka planda asla Chatterbox TTS veya AudioLDM SFX çalıştırılmaz.
+  - Manuel seslendirme fonksiyonuna (`runQuickVoiceOnVideo`) ses anahtarı kapalıyken çağrılma koruması ve bilgilendirme tostu eklendi.
+  - Video üretimi başlatılırken (`startGeneration`), ses merkezi kapalıysa istem (prompt) içindeki olası ses katmanları otomatik olarak `; audio: no narration, no speech, no music;` emniyet standardına çekilir ve kullanıcı log panelinde bilgilendirilir.
+  - `restorePersistedInputs` içinde sayfa yenilendiğinde `audioModeLabel` metninin (`Sesli Üretim` vs `Sessiz / Mute`) `localStorage` durumuyla tam senkron olması sağlandı.
+- **Geri Bildirim DB Senkronizasyonu:** `FB-0083` başarıyla çözüldü ve `feedback-db.json` içinde `tamamlandi` olarak işaretlendi.
+- **Doğrulama:** `node -c studio/app.js`, `python scripts/denetim.py --hizli` ve `mark-done.js` yerel DB kontrolü doğrulandı.
+
+
+### [v0.1.4] - CHG-085 | 2026-11-28 05:15 | [FEAT/AI] Çoklu Konuşmacı Karşılıklı Diyalog Sentezi ([Erkek] / [Kadın] Etiketleri)
+- **Akıllı Diyalog Ayrıştırıcı (`studio/audio_ai.py`):** `parse_dialogue_lines` regex fonksiyonu eklendi; metin içindeki `[Erkek]`, `[Kadın]`, `[Doğal]` (veya `Erkek:`, `Kadın:`) etiketleri otomatik tespit edilir, her konuşmacının repliği ilgili perde (`male`/`female`) ile sentezlenir ve FFmpeg concat filtresiyle peş peşe birleştirilerek tek master ses akışı üretilir. Etiketsiz tekil metinler geriye dönük tam uyumlu çalışır.
+- **Arayüz & Hızlı Etiket Butonları (`studio/index.html`, `studio/style.css`, `studio/app.js`):** Replik alanı dinamik `textarea` yapısına geçirildi; `+ Erkek`, `+ Kadın` ve `💬 Örnek Diyalog` butonları bağlandı. `btnApplyAudio` tıklandığında çoklu diyalog etiketleri MiniMax H3 `audio:` promptuna (`male voice: ... female voice: ...`) dönüştürülür.
+- **Doğrulama:** `python -m unittest tests.test_studio_backend.TestHttpIntegration.test_28_dialogue_parser_multi_speaker`, `node -c studio/app.js` ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-084 | 2026-11-28 04:56 | [FEAT/UI] Ses & Dublaj Merkezi Post-Process Entegrasyonu ve Otomatik AI Birleştirme (FB-0082)
+- **Ses, Dublaj & Efekt Merkezi Arayüzü (`studio/index.html`, `studio/style.css`):** Kontrol panelindeki ses kartı iki aşamalı hibrit mimariye kavuşturuldu: MiniMax H3 dahili ses katmanı ekleme (`btnApplyAudio`) ve video sonrası Chatterbox AI Türkçe/İngilizce seslendirme & AudioLDM ses efekti üretme (`btnQuickVoiceVideo`); **Ses Tonu** (Doğal, Erkek Tok, Kadın İnce), **Duygu Şiddeti** (Sakin, Doğal, Güçlü), **Birleştirme Modu** (Mix / Replace) ve canlı ilerleme çubuğu eklendi.
+- **Otomatik Dublaj & Birleştirme Tetikleyicisi (`studio/app.js`):** `chkAutoVoiceAfterGen` ("Video bitince otomatik AI Dublaj & Efekt üret ve birleştir") onay kutusu eklendi; video çıkarımı tamamlandığında (`status === 'done'`) metin alanları doluysa arka planda `POST /api/audio/generate` tetiklenerek üretilen video anında seslendirilip oynatıcıya yüklenir. Ayarlar `localStorage`'a kaydedilir.
+- **Geri Bildirim DB Senkronizasyonu:** `FB-0082` başarıyla çözüldü ve `feedback-db.json` içinde `tamamlandi` olarak işaretlendi.
+- **Doğrulama:** `node -c studio/app.js`, `python scripts/denetim.py --hizli` ve `python -m unittest tests/test_studio_backend.py` (44/44 test OK) doğrulandı.
+
+### [v0.1.4] - CHG-083 | 2026-11-28 03:36 | [FEAT/SKILL] VideoTurko & MiniMax H3 İstem Mühendisliği Becerisi (Prompt Architect)
+- **Yeni Beceri (`.agents/skills/videoturko-prompt-architect/SKILL.md`):** VideoTurko ve MiniMax H3 (DiT Flash 14B + Audio VAE) modeli için 2026 endüstri standardı video istem mimarlığı becerisi oluşturuldu.
+- **Standart Kurallar & Karakter Mimarisi:**
+  - *Kör Çeviri Yasağı & Yönetmen Kapısı (Kural 0):* Kısa kullanıcı girdilerini körü körüne çevirmeme; sahneye yönetmen aklı katarak "Birebir Sadık Çekim (Mod A)" ve "Yönetmen Vizyonu (Mod B)" seçeneklerini sunma.
+  - *Özel Ad Yasağı (No Proper Names):* Ünlü ve telifli isimlerin yasaklanması; yerine detaylı yaş, yüz kemik yapısı, saç, ten pürüzü ve kıyafet dokusu anatomisi zorunluluğu.
+  - *Tek Kesintisiz Çekim:* `One continuous shot with no cuts...` ile sıfır kamera atlaması/montaj garantisi.
+  - *4 Eşit Dilimli 24 FPS Zaman Tablosu:* 17k+5 kare ızgarasına göre milisaniyesi hesaplanmış dilimler ve dilim başına tek eylem kuralı (sıfır morphing).
+  - *Son Kareden Devam Etme (Chaining) Hibrit Karar Protokolü (Kural D):* Yapay zekânın sessizce zincir kararı vermesini engelleme; fiziksel devamlılıkta 192k tavan uyarısıyla `-InitImg` önerme, açı/mekân değişiminde ise bağımsız temiz çekim (209k) tavsiyesiyle kullanıcı onayına sunma.
+  - *Karakter Kütüğü ve Fiziksel Süreklilik Hafızası (Kural E):* İsimsiz karakter eşleme dosyası (Character Bible) tutma; yaralanma (kanayan el, morluk), kıyafet yırtılması, ıslanma gibi dinamik fiziksel durumları sonraki sahnelerde (araya başka sahneler girse bile) kesintisiz hatırlama ve kümülatif aktarma.
+  - *Çoklu Karakter, Dudak Hareketi & Emniyet Kilidi (Kural F):* `screen-left` / `screen-right` mekânsal ayrımı (anti-bleed), 1-4 kelimelik kısa replik ve dudak senkron standardı (`natural mouth articulation`), 9:16 dikey kadraj uyumu ve metin içi emniyet kilidi (`no subtitles, no watermarks, no extra limbs`).
+  - *Katmanlı Ses Tasarımı:* `audio: foreground ..., mid ..., background ...` ile senkron ses VAE kılavuzu.
+  - *Anti-AI-Slop:* Anlamsız şişirme sıfatların yerine gerçek 35mm lens, ışık ve fiziksel malzeme terminolojisi.
+- **Kural & Hafıza Entegrasyonu (`rules.md`, `CODEBASE_MAP.md`):** Beceri tetikleyici köprüsü eklendi, aktif beceriler arasına kaydedildi.
+
+## v0.1.4 (2026-11-27)
+
+### [v0.1.4] - CHG-082 | 2026-11-27 21:41 | [FEAT/AI] Chatterbox Multilingual TTS (Duygu Şiddeti, Kadın/Erkek Tonu & Ses Klonlama)
+- **Chatterbox Multilingual Kurulumu (`<VT_ROOT>\.venv`, `scripts/ses_uret.py`):** `chatterbox-tts==0.1.7` ve uyumlu `torch==2.6.0+cu124` / `torchvision==0.21.0+cu124` CUDA ortamı kuruldu; `ChatterboxMultilingualTTS` ile Türkçe/İngilizce duygulu konuşma üretimi ve `MMS-TTS` yedek geçişi eklendi.
+- **Duygu, Ses Tonu & Klonlama Kontrolleri (`studio/audio_ai.py`, `studio/index.html`, `studio/media_editor.js`):** Seslendirme motoru (`Chatterbox AI` / `MMS-TTS`), **Duygu & Vurgu Şiddeti** (`0.3` Sakin / `0.5` Doğal / `0.85` Güçlü-Sinirli-Heyecanlı), **Ses Tonu** (`Doğal` / `Erkek Kalın` / `Kadın İnce` FFmpeg perde ayarı) ve **Referans Ses Klonlama** yükleyicisi eklendi.
+- **Doğrulama:** `ChatterboxMultilingualTTS` canlı GPU testi, `node -c studio/media_editor.js`, `python -m unittest tests/test_studio_backend.py` ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-081 | 2026-11-27 21:07 | [FEAT/AI] İzole Yerel AI Seslendirme (TTS) ve Ses Efekti (Foley SFX) Motoru
+- **İzole AI Ses Motoru (`scripts/ses_uret.py`, `studio/audio_ai.py`):** `<VT_ROOT>\.venv` içine izole edilen PyTorch CUDA ortamıyla Türkçe/İngilizce konuşma üretimi (`facebook/mms-tts-tur` / `mms-tts-eng`) ve metinden ortam/efekt sesi üretimi (`cvssp/audioldm-s-full-v2`) eklendi; tüm model/önbellekler `<VT_ROOT>\.onbellek\` altında tutulur.
+- **Sunucu & Düzenleme Merkezi Entegrasyonu (`studio/server.py`, `studio/index.html`, `studio/media_editor.js`):** `GET /api/audio/status` ve `POST /api/audio/generate` (`replace` / `mix`, `409` GPU kilidi, canlı `async` ilerleme) uç noktaları eklendi; `✂️ Kes / Kırp / Ses` modalında **🎙️ Yapay Zekâ ile Ses & Efekt Üret** paneli bağlandı.
+- **Doğrulama:** `node -c studio/media_editor.js`, `python -m unittest tests/test_studio_backend.py` ve canlı `.venv` CUDA testi doğrulandı.
+
+### [v0.1.4] - CHG-080 | 2026-11-27 20:48 | [FIX/PERF] Real-ESRGAN Akıllı 2x/3x Ölçekleme ve Ayar Çakışması Korumaları
+- **Real-ESRGAN Akıllı Model & Ölçek Seçimi (`studio/postprocess_parallel.py`):** 720p/1080p girdilerde (ör. `1280×720` kurgu videosu) gereksiz 5K (`4x`) darboğazını önlemek için `realesr-animevideov3 -s 2` (640x384 ➔ 1080p için `-s 3`) otomatik seçilir; `realesrgan-x4plus -s 4` yalnızca `4K` hedefinde ve küçük girdilerde çalışır (15–30x hız artışı).
+- **Ayar Çakışması Korumaları (`studio/server.py`, `studio/app.js`):**
+  - `cas_sharpen` aktifken çift keskinleştirme halosu oluşmaması için `unsharp` otomatik atlanır (`elif sharpen`).
+  - `_is_gpu_postprocess_busy()` kilidi eklenerek iki eşzamanlı GPU (`RIFE` / `Real-ESRGAN`) veya `sd-cli.exe` işinin VRAM'i taşırması engellendi (`409 Conflict`).
+  - `#enhanceModal` içinde kullanıcı bir ayarı elle değiştirdiğinde aktif hazır paket vurgusu otomatik temizlenir.
+- **Doğrulama:** `node -c studio/app.js`, `python -m unittest tests/test_studio_backend.py tests/test_series_backend.py tests/test_prompt_enhance.py` ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-079 | 2026-11-27 20:35 | [FEAT/UX] Merkezi Çıktı & Video Düzenleme Merkezi (Kesme, Kırpma, Hız, Ters, Ses)
+- **Merkezi Medya Düzenleyici Backend (`studio/media_editor.py`, `studio/server.py`):** `POST /api/media/edit` (Trim başlangıç/bitiş, `9:16` / `1:1` / `16:9` merkezden kırpma, `0.5x–2.0x` hız, ters oynatma, ses kapatma veya harici ses ekleme; senkron ve `async: true` ETA takibi destekli) ile `POST /api/upload_audio` eklendi.
+- **Birleşik Çıktı & Düzenleme Akışı (`studio/media_editor.js`, `studio/index.html`, `studio/app.js`, `studio/style.css`):** Hem Ana Oynatıcı hem Kurgu/Montaj Sonucu artık doğrudan **✨ Kaliteyi Yükselt (AI / Paketler)** ve **✂️ Kes / Kırp / Ses** pencerelerini açar; çıktı otomatik olarak geldiği oynatıcıya yüklenir.
+- **Doğrulama:** `node -c studio/media_editor.js`, `node -c studio/app.js`, `python -m unittest tests/test_studio_backend.py tests/test_series_backend.py tests/test_prompt_enhance.py` (`test_26_media_editor_trim_crop_mute` dahil) ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-078 | 2026-11-27 20:28 | [FEAT/UX] Acemi Kullanıcılar İçin Tek Tıkla Hazır Kalite Paketleri (Enhance Presets)
+- **4 Hazır Kalite Paketi (`studio/index.html`, `studio/style.css`, `studio/app.js`):** `#enhanceModal` en üstüne **🎬 Sinema Filmi**, **📱 Sosyal Medya / Reels**, **🔍 Bulanıklık Kurtarma** ve **🚀 Ultra 4K Arşiv** tek tıkla otomatik yapılandırma paketleri eklendi (`applyEnhancePreset`).
+- **Doğrulama:** `node -c studio/app.js` ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-077 | 2026-11-27 20:25 | [FEAT/UX] Real-ESRGAN AI Net Büyütme (GPU) & Bulanıklık Giderme Paketleri (CAS, Deband, Deshake, 35mm Doku)
+- **Real-ESRGAN AI Süper Çözünürlük (`engine/realesrgan/`, `studio/postprocess_parallel.py`, `studio/server.py`):** `realesrgan-ncnn-vulkan` (`realesrgan-x4plus` modeli) `<VT_ROOT>/engine/realesrgan/` altına kuruldu; `ai_upscale: true` ile GPU üzerinde bulanıklığı giderip detayları yeniden üreterek büyütme ve canlı ETA takibi eklendi (aktif üretim varken `409` VRAM kilidiyle korunur).
+- **Gelişmiş Bulanıklık & Doku Filtreleri (`studio/server.py`):** `cas_sharpen` (`cas=strength=0.45`), `deband` (`gradfun`), `deshake` ve `film_grain` (`noise=alls=4:allf=t`) destekleri eklendi.
+- **Amatör Dostu Sade Açıklamalar (`studio/index.html`, `studio/style.css`, `studio/app.js`):** `#enhanceModal` içindeki tüm yeni ve mevcut seçeneklere teknik jargon içermeyen sade Türkçe açıklamalar (`.toggle-hint`) eklendi.
+- **Doğrulama:** `node -c studio/app.js`, `python -m unittest tests/test_studio_backend.py tests/test_series_backend.py tests/test_prompt_enhance.py` (canlı GPU Real-ESRGAN + FFmpeg filtre testleri dahil) ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-076 | 2026-11-27 20:15 | [FEAT/GPU] RIFE v4.6 AI (GPU Vulkan), NVIDIA NVENC Modu ve Arayüz Açıklamaları
+- **RIFE v4.6 GPU Motoru (`engine/rife/`, `studio/postprocess_parallel.py`, `studio/server.py`):** Taşınabilir `rife-ncnn-vulkan` (v4.6 modeliyle) `<VT_ROOT>/engine/rife/` altına kuruldu; RTX GPU üzerinde yapay zekâ kare enterpolasyonu + `h264_nvenc` (yoksa `libx264`) birleştirme ve canlı kare/ETA takibi eklendi. Aktif `sd-cli.exe` video üretimi sırasında VRAM kilidi (`409 Conflict`) ile korunur.
+- **NVENC Akıllı Geçiş Modu (`framerate`):** NVIDIA `h264_nvenc` donanım kodlaması + FFmpeg `framerate` filtresiyle ultra hızlı 4. mod eklendi.
+- **Arayüz Açıklamaları (`studio/index.html`):** Hem `#fpsBoostModal` hem `#enhanceModal` modallarına 4 akıcılık modu (`RIFE AI GPU`, `8x Paralel MCI`, `NVENC Hızlı`, `Blend`) hız/kalite/VRAM kullanım açıklamalarıyla eklendi.
+- **Doğrulama:** `python -m unittest tests/test_studio_backend.py tests/test_series_backend.py tests/test_prompt_enhance.py` (canlı GPU RIFE + NVENC testi dahil) ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-075 | 2026-11-27 19:58 | [PERF/UX] Çok Çekirdekli Paralel MCI Motoru & FPS Modal Dikey Düzen
+- **Paralel Çok Çekirdekli MCI (`studio/postprocess_parallel.py`, `studio/server.py`):** 8 saniye ve üzeri videolarda tek çekirdekli FFmpeg `minterpolate` (`mi_mode=mci`) darboğazını aşmak için kare-kesin (`trim` + `setpts`) zaman segmentlerine bölüp `ThreadPoolExecutor` ile 8 paralel işçiye dağıtan ve orijinal ses akışıyla kayıpsız birleştiren `run_parallel_mci` motoru eklendi; toplam kare, toplam FPS ve kalan süre (ETA) birleştirilmiş olarak canlı raporlanır.
+- **Modal Düzeni (`studio/style.css`):** `.fps-modal-body` kuralına `display: flex; flex-direction: column; gap: 16px;` eklenerek yatay sıkışma giderildi.
+- **Doğrulama:** `python -m unittest tests/test_studio_backend.py tests/test_series_backend.py tests/test_prompt_enhance.py` ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-074 | 2026-11-27 19:41 | [FEAT/UX] Upscale ve FPS Artırma İçin Canlı FFmpeg İlerleme & Kalan Süre (ETA) Takibi
+- **Gerçek Zamanlı FFmpeg İlerleme (`studio/server.py`):** `enhance_video` fonksiyonu `subprocess.Popen` ve `-progress pipe:1 -nostats` ile kare (`frame`), hız (`fps`, `speed`), işlenen süre (`out_sec / duration_sec`) ve tahmini kalan süre (`eta_sec`) hesaplayacak şekilde güncellendi; `GET /api/postprocess_status?task_id=...` uç noktası ve `async: true` arka plan iş parçacığı desteği (`/api/enhance_video`, `/api/fps_boost`) eklendi.
+- **Canlı Modal & Log Gösterimi (`studio/app.js`):** Sahte yüzde sayacı kaldırılarak `pollPostprocessTask` ile her saniye gerçek FFmpeg ilerlemesi hem ilerleme çubuğuna hem de canlı log paneline (`Kare`, `Süre`, `Hız`, `Geçen`, `Kalan ETA`) yazdırılır hale getirildi.
+- **Doğrulama:** `node -c studio/app.js`, `python -m unittest tests/test_studio_backend.py` (async `/api/postprocess_status` testi dahil) ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-073 | 2026-11-27 17:16 | [FIX] Kurgu / Montaj FPS Artırma "Video Bulunamadı" Hatası ve Upscale/FPS Yol Çözümleme Düzeltmeleri
+- **Ortak Medya Yol Çözümleyici & URL Normalizasyonu (`studio/server.py`):** `resolve_media_path` yardımcısı eklendi; tarayıcıdaki `videoPlayer.src` özelliğinden gelen tam HTTP URL'leri (`http://127.0.0.1:7860/media/runs/...`), query parametreleri (`?t=...`) ve `%XX` karakterleri `is_safe_subpath` güvenlik sınırı korunarak yerel dosya yoluna çevrildi (`/api/fps_boost`, `/api/enhance_video`, `/api/stitch_clips`).
+- **Otomatik Film & Kurgu Montaj FPS Artırma (`studio/server.py`, `studio/app.js`):** `/api/fps_boost` içinde `film_id` ile yalnızca `film.mp4` aranması hatası giderildi (`durum.json["birlesik_film"]` ve `*_birlesik.mp4` desteği eklendi). Frontend'de `btnStitchFilm` sonrası `dataset.sourceType = 'stitch'` ve `dataset.videoPath` işaretlemesi yapılarak kurguda birleştirilen videoların yanlışlıkla eski `activeFilmId` üzerinden aranması engellendi; `btnPlayStitchedInMain` ile ana oynatıcıya alınan kurgu videolarında Upscale/FPS butonları ve state senkronizasyonu (`lastLoadedJobId = null`) düzeltildi.
+- **Upscale + FPS Filtre Sırası & Zaman Aşımı (`studio/server.py`):** `enhance_video` içinde `minterpolate` filtresi `scale` (1080p/4K) öncesine alınarak 4K CPU zaman aşımı riski giderildi; uzun kurgu filmleri için FFmpeg zaman aşımı sınırı `600 sn` ➔ `3600 sn` olarak artırıldı ve `executeFpsBoost` `finally` bloğuna `clearInterval(boostTimer)` eklendi.
+- **Doğrulama:** `node -c studio/app.js`, `python -m unittest tests/test_studio_backend.py` (yeni `test_22_fps_boost_and_enhance_full_url_resolution` dahil) ve `python scripts/denetim.py --hizli` doğrulandı.
+
+## v0.1.4 (2026-11-26)
+
+### [v0.1.4] - CHG-072 | 2026-11-26 06:30 | [FEAT/UX] Kalite Yükseltme Modalı (FFmpeg) Yeni Seçenekleri
+- **Yeni Yükseltme Seçenekleri (`studio/server.py`, `studio/index.html`, `studio/app.js`):** `#enhanceModal` içine **30 FPS** hız seçeneği, **Akıcılık Modu** (`Kaliteli MCI` / `Hızlı Blend`), **Çıktı Kalitesi (CRF 15 / 17 / 22)**, **Gürültü Temizleme (`hqdn3d`)**, **Sinematik Renk & Kontrast (`eq`)** ve **Ses Düzeyi Dengeleme (`loudnorm`)** eklendi; `#enhanceModal .btn-fps-pill` seçicisi ana form FPS butonlarıyla çakışmayacak şekilde izole edildi ve `?v=20261126_0630` güncellendi.
+- **Doğrulama:** `node -c studio/app.js`, `python -m unittest tests/test_studio_backend.py` ve `python scripts/denetim.py --hizli` doğrulandı.
+
+### [v0.1.4] - CHG-071 | 2026-11-26 06:12 | [FIX/UX] İlk ve Son Kare (FLF) Önizleme Kırpma & Video Modu Otomatik En-Boy Oranı Eşleştirme
+- **Önizleme Kırpması Kaldırıldı (`studio/style.css`):** `.flf-preview-box img` kuralı `object-fit: cover` yerine `object-fit: contain` ve koyu arka planla güncellendi; hem İlk Kare (`#initPreviewImg`) hem Son Kare (`#endPreviewImg`) önizlemeleri tam çerçeve görüntülenir.
+- **Video Modu & İlk/Son Kare Otomatik Oran Uyarlama (`studio/app.js`):** `handleImageUpload` içinde `checkAndApplyAspectMatch` çağrısı `previewImg.src` atamasından sonraya alındı ve `applyEndImage` ile birlikte hem İlk Kare (`init`) hem Son Kare (`end`) için etkinleştirildi; Video Modu'nda da dikey (`384×640`), yatay (`640×384`) ve kare (`512×512`) görsellere göre çözünürlük ve aktif buton seçimi (`syncResolutionUI`) otomatik güncellenir.
+- **Doğrulama:** `node -c studio/app.js`, `python -m unittest tests/test_studio_backend.py` ve `python scripts/denetim.py --hizli` çalıştırıldı.
+
+### [v0.1.4] - CHG-070 | 2026-11-26 01:28 | [FEAT/UX] Tüm Fotoğraf Yükleme Alanlarında Standart Ctrl+V ve Panodan Görsel Yapıştırma Sistemi
+- **Ortak Pano & Sürükle-Bırak Motoru (`studio/clipboard_upload.js`):** Stüdyo genelindeki tüm 5 görsel yükleme akışı (`#initDropzone`, `#endDropzone`, `#collageDropzone0..3`, `#charFaceDropzone`, `#seriesCastDropzone`) tek merkezden standartlaştırıldı. Metin `Ctrl+V` akışını asla bozmadan panodaki görselleri otomatik algılar, `BMP` vb. biçimleri `<canvas>` üzerinden PNG'ye dönüştürür, hover/odak/açık modal/boş yuva önceliğiyle hedef alana aktarır ve cyan `.vt-paste-flash` görsel onayı verir.
+- **Her Alanda Tek Tıkla `"📋 Panodan"` Butonu & Önizleme (`studio/index.html`, `studio/app.js`, `studio/series.js`, `studio/style.css`):** İlk/Son Kare, Kolaj Stüdyosu (`#btnPasteCollageClipboard`), Karakter Yüzü Yükleme (`#charFaceDropzone` + `#btnPasteCharFace` + önizleme) ve Mini Dizi Cast Görseli (`#seriesCastDropzone` + `#btnSeriesCastPaste` + önizleme) alanlarına sürükle-bırak, `Ctrl+V` odağı ve `navigator.clipboard.read()` buton desteği eklendi; cache-buster `?v=20261126_0125` güncellendi.
+- **Doğrulama:** `node -c` (`clipboard_upload.js`, `app.js`, `series.js`, `series_auto.js`), tüm 5 yükleme bölgesini kapsayan yeni `test_07_clipboard_paste_all_upload_zones` dahil birim/DOM/backend test süiti ve `denetim.py --hizli` doğrulandı.
+
+## v0.1.4 (2026-11-25)
+
+### [v0.1.4] - CHG-069 | 2026-11-25 11:59 | [STYLE/CSS] Eksik Form, Select, Modal Düzeni ve Mini Dizi CSS Tamamlaması
+- **Mini Dizi & Paylaşımlı Form CSS (`studio/style.css`, `studio/series.css`):** HTML/JS denetimiyle eksik olduğu tespit edilen `.studio-select` (`option` koyu tema dahil), `.checkbox-inline`, `.form-group`, `.form-label`, `.file-name-hint`, `.btn-modal-cancel`, `.btn-modal-primary`, `.badge-accent`, `.badge-neutral`, `.badge-warning`, `.badge-danger`, `.empty-hint`, `.media-actions`, `.btn-media-avi`, `.mb-0`, `.collage-controls-col`, `.char-face-uploader`, `.enhance-options`, `.enh-step-name`, `.enh-telem-item`, `.fps-options-group`, `.sp-hint-text`, `.auto-film-container`, `.manual-stitch-container` ve `.film-scene-header-right` stilleri eksiksiz eklendi.
+- **Modal & Cast Form Grid Düzeltmesi (`studio/series.css`, `studio/style.css`):** `.modal-body` varsayılan yatay hizalama çakışması `:has(...)` ve hedefli modal seçicileriyle form modallarında (`#seriesNewModal`, `#seriesAutoSetupModal`, `#characterModal`, `#savePresetModal`, `#enhanceModal`) dikey esnek düzene (`flex-direction: column`) çevrildi; `.series-cast-form` 4 girdilik akış için yeniden düzenlenip `#seriesCastIdentity` tam satıra yayıldı; `.series-ep-video-box`, `:focus-visible` ve cache-buster `?v=20261125_1200` güncellendi.
+- **Doğrulama:** `node -c`, `52/52` birim/backend/DOM/CSS koruma testi (`test_series_backend`, `test_otomatik_film_ai`, `test_studio_backend`), `denetim.py --hizli` (`GECTI`) ve canlı `127.0.0.1:7860` CSS servis doğrulaması geçti.
+
+### [v0.1.4] - CHG-068 | 2026-11-25 11:55 | [FEAT/SERIES] Oto-Showrunner Tek Hikâyeden Taslak Kurucu, Sınırsız Türkçe Bölüm Yönetimi ve Otomatik TR➔EN Çeviri Motoru
+- **Oto-Showrunner Tek Hikâyeden Taslak Kurucu (`POST /api/series/blueprint` & `studio/series_auto.js`):** Kullanıcının yazdığı Türkçe hikâyeden Qwen 2.5 7B aracılığıyla Dizi İncili, Türkçe Cast/Mekân açıklamaları + İngilizce görsel profilleri ve Türkçe bölüm başlık/özetlerini (`0 = Otomatik` veya istenen sayıda başlangıç bölümü) PNG çizmeden düzenlenebilir **taslak** olarak oluşturur.
+- **Sınırsız Bölüm, Bölüm Silme & Tam Türkçe Düzenleme (`POST /api/series/episode/delete` & `series_manager.py`):** 50 bölüm sınırı kaldırılarak sınırsız `+ Yeni Bölüm` desteği eklendi; aktif bölümü silme (`>=1` kalan korumalı, kalanları `1..N` sıralı yeniden numaralandırmalı), Cast Türkçe açıklama (`description_tr`) alanı ve Storyboard kartında Türkçe olay özeti (`anlatim_tr.ozet`) görünümü sağlandı.
+- **Zorunlu ve Otomatik TR➔EN GPU Çeviri Hattı (`POST /api/series/translate_prompt` & `studio/series_ai.py`):** Cast tarifi, Storyboard PNG istemi ve MiniMax H3 video istemi GPU'ya gönderilmeden önce Qwen 2.5 7B tarafından otomatik olarak tek paragraf ASCII İngilizceye çevrilir (özel Türkçe isim taşıyan saf İngilizce istemleri yanlışlıkla tekrar çevirmeme korumalıdır); ayrıca her sahne kartına tek tıkla önizlemeli `🌐 TR ➔ EN` butonu eklendi.
+- **Doğrulama:** `node -c` (`app.js`, `series.js`, `series_auto.js`), `py_compile`, `79/79` birim/HTTP/FFmpeg/Node-DOM testi (`44.509s`), `2/2` RTX 3070 Ti canlı Qwen + RealVisXL V5 GPU testi (`39.505s`, `EN -> 530281B PNG`) ve `scripts/denetim.py --hizli` (`SONUC: GECTI`) geçti.
+
+### [v0.1.4] - CHG-067 | 2026-11-25 11:32 | [FEAT/SERIES] VideoTurko Mini Dizi Stüdyosu (Dizi İncili, Cast Kasası, Storyboard & Bölüm Hafızası)
+- **Özet:** Higgsfield Short Drama / Popcorn akışına uyumlu çok bölümlü, karakter/mekân kasalı ve ön storyboard kontrollü **📺 Mini Dizi Stüdyosu** eklendi; `78/78` otomatik/canlı GPU testi ve `denetim.py --hizli` geçti.
+- **Etkilenen Dosyalar & Değişiklikler:**
+  - `studio/series_manager.py` (695 satır): Atomik `runs/series/<id>/series.json` veri katmanı, Cast/Mekân kasası, Qwen 2.5 bölüm senaryo üretici/ayrıştırıcısı ve bölüm sonu devir (`final_frame` + `continuity_out` ➔ `Bölüm N+1`) senkronizasyonu.
+  - `scripts/otomatik_film.py`: Sahne bazlı harici `ilk_kare` (`-InitImg`, maks `192f`) / `son_kare` (`-EndImg`) desteği, Storyboard `kesme` sahnelerinde `trim_mask` koruması ve opsiyonel `1.5 sn` FFmpeg bölüm açılış başlık kartı (`baslik_karti_png_olustur`).
+  - `studio/server.py`: Ortak `build_sd_image_args` / `generate_series_image_sync` (RealVisXL V5 / FLUX.1 Schnell + img2img), `_launch_film_job` paylaşımı ve 7 yeni `/api/series/*` REST uç noktası.
+  - `studio/index.html`, `studio/series.css` (380 satır), `studio/series.js` (495 satır), `studio/app.js`: `📺 Mini Dizi Stüdyosu` sekmesi, Cast & Storyboard tahtası ve canlı film HUD/Onay Kokpiti köprüsü (`v=20261125_1125`).
+  - `tests/test_series_manager.py`, `tests/test_series_backend.py`, `tests/test_series_live.py`, `tests/test_otomatik_film.py`: Atomik CRUD, path-traversal, gerçek FFmpeg başlık kartı montajı, Node DOM smoke ve gerçek RTX 3070 Ti GPU (`Qwen 2.5` + `RealVisXL` Storyboard `9.23s`) doğrulamaları eklendi.
+
+### [v0.1.4] - CHG-066 | 2026-11-25 10:28 | [FIX] startFilmPolling Tanımsız Hatası, /favicon.ico 404 ve Sunucu Yeniden Başlatma
+- **Özet:** Aktif film varken sayfa yenilendiğinde tetiklenen `startFilmPolling is not defined` hatası, eksik `/favicon.ico` 404 hatası ve önbellek sürümü (`v=20261125_1028`) giderildi.
+- **Etkilenen Dosyalar & Değişiklikler:**
+  - `studio/app.js`: `initAutoFilm()` içine tek ortak `startFilmPolling(filmId)` yardımcısı eklendi (`checkExistingFilmStatus()` ve `btnAutoFilmStart` akışları birleştirildi).
+  - `studio/server.py`: `do_GET` rotasına `image/svg+xml` VideoTurko ikonu dönen `/favicon.ico` (200 OK) eklendi.
+  - `studio/index.html` & `tests/test_otomatik_film_ai.py`: `v=20261125_1028` önbellek kırıcı, canlı `/favicon.ico` doğrulaması ve `is_active: true` DOM yenileme testi eklendi.
+
+### [v0.1.4] - CHG-065 | 2026-11-25 10:23 | [FEAT/FILM] Otomatik Film AI Çoklu Sahne Senaryo Yazarı, Sahne Kartı & Onay Kokpiti Çevirisi
+- **Özet:** Yerel Qwen 2.5 7B (`censored` & `uncensored`) istem motoru Otomatik Film sekmesinin tamamına (Senaryo Yazarı, sahne kartları, toplu çeviri ve Onay Kokpiti revizyonu) entegre edildi; `66/66` çevrimdışı + `3/3` canlı GPU testi ve hızlı denetim doğrulandı.
+- **Etkilenen Dosyalar & Değişiklikler:**
+  - `studio/server.py`: `ALLOWED_FILM_LINK_MODES`, `character_context` desteği (`build_qwen_system_prompt()`), onay duraklamasında LLM izni (`_is_gpu_busy_for_llm()`), `parse_qwen_film_script()`, `generate_film_script_with_qwen()` ve `POST /api/film/generate_script` uç noktası eklendi.
+  - `studio/index.html` & `studio/style.css`: `v=20261125_1010` cache-buster; `#autoFilmCharacterNote`, `#btnAutoFilmAiWriter`, `#btnAutoFilmBatchEnhance`, `#btnApprovalAiEnhance` ve `#autoFilmAiWriterModal` eklendi.
+  - `studio/app.js`: Sahne kartı `[✨ TR ➔ AI]` (bağlantıya göre otomatik `none`/`init_only` & `192`/`209`), VRAM-güvenli sıralı `[🌐 Tüm Sahneleri Çevir]` (`batch_scenes`), Onay Kokpiti revizyon çevirisi (`approval`), karakter sürekliliği notu kalıcılığı ve `closest()` uyumluluk koruması eklendi.
+  - `tests/test_otomatik_film_ai.py` & `tests/test_prompt_enhance_live.py`: 8 yeni birim/HTTP/Node DOM smoke testi ile RTX 3070 Ti canlı `/api/film/generate_script` GPU testi eklendi.
+
+### [v0.1.4] - CHG-064 | 2026-11-25 09:21 | [FEAT] Sansürsüz Qwen 2.5 7B (Abliterated v2 i1-Q5_K_M) Kurulumu ve Modal Üstü Seçici
+- **Etkilenen Dosyalar:** `scripts/llm_hazirla.py`, `studio/server.py`, `studio/index.html`, `studio/style.css`, `studio/app.js`, `tests/test_prompt_enhance.py`, `tests/test_prompt_enhance_live.py`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
+- **Kullanıcı Talebi:** "tamam sansürsüz modelide kur ve açılan modalın en üstüne ekle sansürlü sansürsüz diye"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Sansürsüz Model Kurulumu & SHA256 Doğrulama (`scripts/llm_hazirla.py`):**
+     - `MODEL_CATALOG` yapısına `uncensored` varyantı (`Qwen2.5-7B-Instruct-abliterated-v2.i1-Q5_K_M.gguf`, `5.07 GiB` / `5444832512` bayt, SHA256 `2b15def933d4e03a...`) eklendi, indirildi ve doğrulandı.
+  2. **Çift Model & Whitelist Güvenliği (`studio/server.py`):**
+     - `LLM_MODELS` ve `ALLOWED_MODEL_VARIANTS = {"censored", "uncensored"}` ile yol kaçışı (path traversal) engellendi; `check_llm_ready()` her iki modelin kurulum durumunu `/api/prompt/status` üzerinden raporlar.
+     - Uzun sinematik/ses katmanı çıktılarının cümle ortasında kesilmemesi için üretim token tavanı `384` olarak güncellendi.
+  3. **Modal En Üstü Model Seçici (`studio/index.html`, `style.css`, `app.js`):**
+     - `#aiPromptModal` gövdesinin en üstüne **`🛡️ Sansürlü (Resmi Qwen 2.5)`** ve **`🔓 Sansürsüz (Abliterated v2)`** seçici kartları eklendi; tercih `localStorage` ile kalıcı tutulur ve araç çubuğu etiketi aktif modele göre (`🔓` / `✨`) güncellenir.
+  4. **Test ve Doğrulama:**
+     - `tests/test_prompt_enhance.py` ve `tests/test_prompt_enhance_live.py` (canlı `uncensored` GPU çıkarım testi dahil), `test_studio_backend.py`, `test_otomatik_film.py` ve `scripts/denetim.py --hizli` %100 yeşil.
+
+### [v0.1.4] - CHG-063 | 2026-11-25 08:44 | [FIX/UI] AI İstem Modalı `AI_MODE_LABELS` TDZ Başlatma Hatası ve Önbellek Kırıcı
+- **Etkilenen Dosyalar:** `studio/app.js`, `studio/index.html`, `tests/test_prompt_enhance.py`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
+- **Kullanıcı Talebi:** `Uncaught ReferenceError: Cannot access 'AI_MODE_LABELS' before initialization`
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **TDZ Sıra Düzeltmesi (`studio/app.js`):** `AI_MODE_LABELS` sabiti, `initPromptEvents()` başlatma zincirinden önce (sabitler bölümüne) taşındı; `DOMContentLoaded` ve buton tıklamasındaki `ReferenceError` tamamen giderildi.
+  2. **Önbellek Kırıcı (`studio/index.html`):** `style.css` ve `app.js` sürüm sorgusu `?v=20261125_0842` olarak güncellendi.
+  3. **Otomatik DOM Başlatma Testi (`tests/test_prompt_enhance.py`):** `test_10_js_dom_ready_no_tdz_reference_error` ile Node `vm` üzerinde `DOMContentLoaded` + modal açılışı uçtan uca test kapsamına alındı (48 test %100 yeşil).
+
+### [v0.1.4] - CHG-062 | 2026-11-25 08:40 | [FEAT/UI] Qwen 2.5 AI İstem Mod Seçim Modalı, İlk/Son Kare ve Sıfır Efekt Modları
+- **Etkilenen Dosyalar:** `studio/server.py`, `studio/index.html`, `studio/style.css`, `studio/app.js`, `tests/test_prompt_enhance.py`, `tests/test_prompt_enhance_live.py`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
+- **Kullanıcı Talebi:** "✨ TR ➔ Sinematik EN buna çeşitli modlar ekleyebilir misin tıklayınca modal olarak seçim menüsü açılsın" & "5 in sadece son kare veya ilk kare olan versiyonlarınıda ekle gerçekçi sıfır efekt versiyonunuda ekle"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Çoklu Mod & Güvenlik Beyaz Listesi (`studio/server.py`):**
+     - `ALLOWED_PROMPT_MODES` (`cinematic`, `slices`, `realistic_raw`, `photo`, `translate_only`, `short`), `ALLOWED_FRAME_REFS` (`none`, `init_only`, `end_only`, `flf_both`) ve `ALLOWED_VISUAL_STYLES` (`auto`, `zero_fx`, `cinema_35mm`, `cyberpunk`, `animation_3d`, `documentary`) beyaz listeleri ile sistem istemi enjeksiyonu tamamen engellendi.
+     - `build_qwen_system_prompt()` ile seçili kare sayısına (`frames / 24.0`) göre dinamik 4 zaman dilimi, **Gerçekçi / Sıfır Efekt** (zero CGI/glow/bloom), **Sadece İlk Kare (`-InitImg`)**, **Sadece Son Kare (`-EndImg`)**, **İlk & Son Kare (`FLF`)** ve **Fotoğraf Modu** talimatları otomatik oluşturuluyor.
+  2. **Seçim Modalı ve Reaktif Kontrolcü (`studio/index.html`, `style.css`, `app.js`):**
+     - `#btnAiEnhancePrompt` butonuna tıklandığında VideoTurko tasarım diliyle uyumlu `#aiPromptModal` açılır; kaynak metin önizlenip düzenlenebilir, son tercihler `localStorage` ile korunur.
+     - Studio üzerinde yüklü `InitImg` / `EndImg` görselleri varsa modal referans kare hedefini akıllıca ön-seçer; Fotoğraf modunda hareket/ses seçeneklerini otomatik devre dışı bırakır.
+  3. **Test ve Doğrulama:**
+     - `tests/test_prompt_enhance.py` (9 test) ve `tests/test_prompt_enhance_live.py` (2 canlı GPU testi) dahil toplam 59 birim/entegrasyon testi %100 yeşil, `node -c studio/app.js`, `py_compile`, `scripts/denetim.py --hizli` (`SONUC: GECTI`).
+
+### [v0.1.4] - CHG-061 | 2026-11-25 08:15 | [FEAT] Qwen 2.5 7B Instruct Gömülü Prompt Zenginleştirme ve Çeviri Entegrasyonu
+- **Etkilenen Dosyalar:** `scripts/llm_hazirla.py`, `studio/server.py`, `studio/index.html`, `studio/style.css`, `studio/app.js`, `tests/test_prompt_enhance.py`, `tests/test_prompt_enhance_live.py`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
+- **Kullanıcı Talebi:** "3070 ile rahat çalıaşcak bir model varmı sadece promptumu ingilizceye çevirteceğim belki birde enchand yaptıracağım" & "bunu direkt videoturco nun prompt alanına entegre etmk istiyorum ollamaya gerek varm ı" & "1 (Ollama'sız / Tamamen Bağımsız)" & "tüm fazları tekker teker uygula"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Ollama Bağımlılığı Olmayan Gömülü Çıkarım Altyapısı (`scripts/llm_hazirla.py`):**
+     - VideoTurko kök dizini altına izole `engine/llm/` (`llama-cli.exe` CUDA 12) ve `model/llm/` (`Qwen2.5-7B-Instruct-Q4_K_M.gguf`, 4.36 GiB / 4.68 GB) altyapısı kuruldu.
+     - SHA256 (`65b8fcd92af6b4fe...`) deterministik doğrulama ve devam edebilme (`.part`) desteği sağlandı.
+     - Dışarıya veya sisteme hiçbir kalıntı bırakılmadı (`.gitignore` korumalı).
+  2. **VRAM Çakışması Kalkanı ve Dinamik Boşaltma (`studio/server.py`):**
+     - 8 GB GPU VRAM sınırını korumak için, video üretimi aktifken (`get_active_job() is not None`) LLM tetiklenmesi engellenerek HTTP 409 Conflict koruması getirildi.
+     - Çıkarım `-st` (single-turn) moduyla çalıştırılıp tamamlandığı anda süreç sonlandırılarak VRAM anında %100 serbest bırakıldı (ölçülen: 819 MiB masaüstü taban kullanımı, 7199 MiB boş GPU belleği).
+  3. **Güvenli REST API Uç Noktaları:**
+     - `GET /api/prompt/status`: LLM motor ve modelinin hazır olup olmadığını, GPU iş durumunu raporlar.
+     - `POST /api/prompt/enhance`: Türkçe metni alarak VideoTurko MiniMax H3 standartlarına (tek kesintisiz plan, kamera hareketleri, dramatik ışıklandırma, atmosferik doku, 24 FPS tempo ve `audio:` ses katmanı) uygun profesyonel İngilizce prompt üretir.
+     - `shell=False` ve izole geçici dosya protokolüyle komut enjeksiyonu (RCE) riski tamamen engellendi.
+  4. **Web Studio Kullanıcı Deneyimi (`studio/index.html`, `style.css`, `app.js`):**
+     - Prompt kutusu altına şık zümrüt siber temalı **`[✨ TR ➔ Sinematik EN]`** butonu eklendi.
+     - Tıklandığında butonda `⏳ Qwen 2.5 Çeviriyor...` reaktif durumu gösterilerek 5.1–5.6 saniye içinde prompt alana otomatik aktarılır ve sayaçlar yenilenir.
+  5. **Uçtan Uca Doğrulama ve Test Süiti:**
+     - `tests/test_prompt_enhance.py`: 6 birim ve entegrasyon testi %100 yeşil.
+     - `tests/test_prompt_enhance_live.py`: Gerçek GPU ve HTTP üzerinden istemci simülasyon testi (98.6 tok/s çıkarım hızı) %100 yeşil.
+     - `scripts/denetim.py --hizli`: 8 güvenlik ve sözdizimi kuralının tamamı GEÇTİ.
+
 ## v0.1.3 (2026-11-21)
+
+### [v0.1.3] - CHG-060 | 2026-11-24 01:30 | [FEAT/PIPELINE] Otomatik Film Onaylı Modunda Kalite Kapısı Toleransı ve Devir Karesi Zinciri
+- **Etkilenen Dosyalar:** `scripts/otomatik_film.py`, `studio/app.js`, `tests/test_otomatik_film.py`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`
+- **Kullanıcı Talebi:** "onaylı modageçsem hata bile versevideo oluşur ve devam et dediğimde ikiden devam eder mi son kareyi alıp" & "tamam düzenle"
+- **Yapılan İyileştirmeler ve Somut Kazanımlar:**
+  1. **Kalite Kapısı Toleransı & Zero-Hiding Entegrasyonu (`scripts/otomatik_film.py`):**
+     - Üretim başarıyla tamamlanıp `video.avi` diske yazıldığı halde kalite kapısı gürültü/akış eşiği nedeniyle `Exit 5 (KAPI RED)` veya `Exit 6` verdiğinde, onaylı modda (`onayli_mod=True`) sürecin ölümcül hata sanılarak kesilmesi engellendi.
+     - Video diskte sağlamsa ve onaylı mod açıksa, durum onay beklemeye (`onay_bekliyor`) çekilir, durum JSON'ına `uyari` alanı eklenir ve karar onay kokpitinde kullanıcıya bırakılır.
+  2. **Hata Teşhisi Genişletmesi (`sahne_hata_teshis`):**
+     - `ret=5` ve `KAPI RED` durumları özel olarak yakalanıp ham gürültü değeri (`gurultu > 1.50`) ile birlikte kullanıcı dostu Türkçe teşhis ve çözüm metnine dönüştürüldü.
+     - Toplu modda (onay kapalı) bile genel hata yerine gerçek nedenin ("Kalite Kapısı Uyarısı") raporlanması sağlandı.
+  3. **Studio Kokpiti Canlı Uyarı Rozeti (`studio/app.js`):**
+     - Onay kokpiti önizleme alanında (`approvalMetaInfo`) kalite kapısı uyarısı olduğunda altın sarısı renk ve uyarı ikonu ile (`⚠️ Kalite Kapısı Uyarısı: ...`) gösterilmesi sağlandı.
+     - Onay verildiğinde son devir karesi (`devir_kare_i.png`) otomatik devredilerek bir sonraki sahneye kesintisiz geçilmesi güvence altına alındı.
+  4. **Kapsamlı Birim Testleri (`tests/test_otomatik_film.py`):**
+     - `test_sahne_hata_teshis_kapi_red`: KAPI RED logu ve Exit 5 çıktısının doğru ayrıştırıldığı doğrulandı.
+     - `test_onayli_mod_kapi_red_toleransi`: Exit 5 durumunda onaylı modun kesilmediği, uyarıyı sunduğu, onay sinyaliyle devir karesini devredip sonraki sahneye başarıyla geçtiği uçtan uca simüle edildi.
+- **Doğrulama:** `python -m unittest tests/test_otomatik_film.py` (10 test %100 yeşil), `node -c studio/app.js` (sözdizimi OK), `python scripts/denetim.py --hizli` (SONUC: GECTI).
 
 ### [v0.1.3] - CHG-059 | 2026-11-23 23:55 | [DOCS/PROFILE] NVIDIA GeForce RTX 3070 Ti 8 GB Masaüstü Kart Profili, Test Raporu ve Upstream Senkronizasyonu
 - **Etkilenen Dosyalar:** `docs/KART_PROFILLERI.md`, `docs/RTX3070TI_TEST_RAPORU.md`, `scripts/kuyruk.ps1`, `CHANGELOG.md`, `.agents/memory/CODEBASE_MAP.md`

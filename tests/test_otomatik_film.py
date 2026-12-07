@@ -253,6 +253,129 @@ class TestOtomatikFilm(unittest.TestCase):
             self.assertEqual(durum_son["durum"], "tamamlandi")
             self.assertTrue(durum_son.get("onayli_mod"))
 
+    def test_sahne_hata_teshis_kapi_red(self):
+        sahne_dir = self.temp_dir / "sahne_teshis_test"
+        sahne_dir.mkdir(parents=True, exist_ok=True)
+        log_f = sahne_dir / "log.txt"
+        log_f.write_text("KAPI RED: kare=107 gurultu=1.72 (<=1,5) orta_akis=1.47\n[VT-E-KAPI-RED] klip kabul edilmez", encoding="utf-8")
+
+        teshis = otomatik_film.sahne_hata_teshis(sahne_dir, ret=5)
+        self.assertEqual(teshis["tur"], "KAPI_RED")
+        self.assertIn("1.72", teshis["aciklama"])
+        self.assertIn("Onaylı mod", teshis["cozum"])
+
+    def test_onayli_mod_kapi_red_toleransi(self):
+        import threading
+        import time
+        from unittest.mock import patch
+
+        film_dir = self.temp_dir / "film_kapi_red_test"
+        film_dir.mkdir(parents=True, exist_ok=True)
+
+        sen = {
+            "baslik": "Kapi Red Tolerans Testi",
+            "onayli_mod": True,
+            "sahneler": [
+                {"sahne": 1, "istem": "Sahne 1 istemi", "kare": 209},
+                {"sahne": 2, "istem": "Sahne 2 istemi", "kare": 192}
+            ]
+        }
+
+        # Arka plan onaylayıcı
+        def onayla_arka_plan():
+            durum_dosyasi = film_dir / "film_durum.json"
+            for _ in range(40):
+                time.sleep(0.1)
+                if not durum_dosyasi.is_file():
+                    continue
+                try:
+                    durum = json.loads(durum_dosyasi.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+
+                if durum.get("durum") == "onay_bekliyor":
+                    sahne_no = durum.get("bekleyen_sahne")
+                    if sahne_no == 1:
+                        # Exit 5 gelse bile onay_bekliyor durumuna düşmüş olmalı ve uyarı içermeli
+                        self.assertIsNotNone(durum.get("uyari"))
+                        (film_dir / "onay.signal").write_text("APPROVE", encoding="ascii")
+                    elif sahne_no == 2:
+                        (film_dir / "birlestir.signal").write_text("STITCH", encoding="ascii")
+                        break
+
+        t = threading.Thread(target=onayla_arka_plan, daemon=True)
+        t.start()
+
+        with patch("subprocess.Popen") as mock_popen, \
+             patch("otomatik_film.klipleri_birlestir", return_value=True), \
+             patch("otomatik_film.son_kare_cikar", return_value=True):
+
+            class FakeProcExit5:
+                # Sahne 1 için Exit 5 (KAPI RED) döner, Sahne 2 için 0 döner
+                cagri = 0
+                returncode = 5
+
+                def poll(self):
+                    # Sahne dizinine sahte video yaz
+                    for sahne_folder in film_dir.glob("sahne_*"):
+                        v = sahne_folder / "video.avi"
+                        if not v.is_file():
+                            v.write_bytes(b"RIFF" + b"\x00" * 150000)
+                    return self.returncode
+
+                def wait(self, timeout=None):
+                    return self.returncode
+
+            mock_popen.return_value = FakeProcExit5()
+
+            fake_mp4 = film_dir / "test_kapi_red_birlesik.mp4"
+            fake_mp4.write_bytes(b"FAKE_MP4_CONTENT")
+
+            ok, final_yol, err = otomatik_film.calistir_senaryo(
+                sen,
+                film_dir=film_dir,
+                cikti_film=fake_mp4,
+                onayli_mod=True
+            )
+
+            self.assertTrue(ok, f"calistir_senaryo Exit 5 toleransında başarısız oldu: {err}")
+            t.join(timeout=3)
+
+            durum_file = film_dir / "film_durum.json"
+            self.assertTrue(durum_file.is_file())
+            durum_son = json.loads(durum_file.read_text(encoding="utf-8"))
+            self.assertEqual(durum_son["durum"], "tamamlandi")
+
+    def test_storyboard_ilk_kare_ve_son_kare_dogrulama(self):
+        hero_png = self.temp_dir / "hero_s1.png"
+        hero_png.write_bytes(b"\x89PNG\r\n\x1a\n")
+
+        sen_gecerli = {
+            "baslik": "Storyboard Hero Testi",
+            "sahneler": [
+                {"sahne": 1, "istem": "One continuous shot, hero start", "kare": 192, "baglanti": "kesme", "ilk_kare": str(hero_png)},
+                {"sahne": 2, "istem": "One continuous shot, second hero", "kare": 192, "baglanti": "kesme", "ilk_kare": str(hero_png)},
+            ],
+        }
+        self.assertEqual(otomatik_film.senaryo_dogrula(sen_gecerli), [])
+
+        sen_fazla = {
+            "baslik": "Taşan Kare Testi",
+            "sahneler": [
+                {"sahne": 1, "istem": "One continuous shot", "kare": 209, "baglanti": "kesme", "ilk_kare": str(hero_png)},
+            ],
+        }
+        hatalar = otomatik_film.senaryo_dogrula(sen_fazla)
+        self.assertTrue(any("192" in h for h in hatalar), f"192 uyarısı bekleniyordu: {hatalar}")
+
+        ok, _, msg = otomatik_film.calistir_senaryo(sen_gecerli, kuru=True)
+        self.assertTrue(ok, msg)
+
+        card_png = self.temp_dir / "baslik_karti.png"
+        ok_card = otomatik_film.baslik_karti_png_olustur("BÖLÜM 1", "Kayıp Mektup (ÇŞĞİÖÜ)", card_png, 640, 384)
+        self.assertTrue(ok_card)
+        self.assertTrue(card_png.is_file() and card_png.stat().st_size > 0)
+
 
 if __name__ == "__main__":
     unittest.main()

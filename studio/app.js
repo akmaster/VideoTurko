@@ -55,6 +55,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const PRESETS = {};
 
+  const AI_MODE_LABELS = {
+    cinematic: '✨ TR ➔ Sinematik EN ▾',
+    slices: '🎞️ TR ➔ 4 Zaman Dilimi ▾',
+    realistic_raw: '📷 TR ➔ Sıfır Efekt EN ▾',
+    photo: '📸 TR ➔ Fotoğraf EN ▾',
+    translate_only: '🌐 TR ➔ Birebir Çeviri ▾',
+    short: '⚡ TR ➔ Kısa Taslak ▾',
+  };
+
   // =========================================================================
   // 2. STATE
   // =========================================================================
@@ -94,8 +103,17 @@ document.addEventListener('DOMContentLoaded', () => {
     storyboardClips: [],
     selectedEnhanceScale: '1080p',
     selectedEnhanceFps: 60,
-    strength: 0.30,
-    photoEngine: 'flux',
+    selectedEnhanceMiMode: 'mci',
+    selectedEnhanceCrf: 17,
+    strength: 0.60,
+    photoEngine: 'z_image_turbo',
+    zImageBatchCount: 1,
+    zImageVaeTiling: false,
+    zImageVramMode: 'offload',
+    savedVideoWidth: 640,
+    savedVideoHeight: 384,
+    savedPhotoWidth: 768,
+    savedPhotoHeight: 1344,
     collageImages: [null, null, null, null],
     collageLayout: 'horizontal',
     collageWidth: 640,
@@ -106,7 +124,15 @@ document.addEventListener('DOMContentLoaded', () => {
     autoFilmScenes: [],
     activeFilmId: null,
     isFilmGenerating: false,
-    filmPollInterval: null
+    filmPollInterval: null,
+    aiModelVariant: 'censored',
+    aiPromptMode: 'cinematic',
+    aiPromptFrameRef: 'none',
+    aiPromptStyle: 'auto',
+    aiPromptIncludeAudio: true,
+    aiPromptTarget: null,
+    aiFilmModelVariant: 'censored',
+    approvalWaitingScene: null
   };
 
   // =========================================================================
@@ -126,6 +152,19 @@ document.addEventListener('DOMContentLoaded', () => {
     promptInput: document.getElementById('promptInput'),
     charCount: document.getElementById('charCount'),
     tokenApprox: document.getElementById('tokenApprox'),
+    btnAiEnhancePrompt: document.getElementById('btnAiEnhancePrompt'),
+    btnAiEnhanceText: document.getElementById('btnAiEnhanceText'),
+    aiPromptModal: document.getElementById('aiPromptModal'),
+    aiModalSourceInput: document.getElementById('aiModalSourceInput'),
+    aiModelVariantHint: document.getElementById('aiModelVariantHint'),
+    aiFrameRefGroup: document.getElementById('aiFrameRefGroup'),
+    aiFrameRefHint: document.getElementById('aiFrameRefHint'),
+    aiAudioToggleRow: document.getElementById('aiAudioToggleRow'),
+    chkAiIncludeAudio: document.getElementById('chkAiIncludeAudio'),
+    btnCloseAiPromptModal: document.getElementById('btnCloseAiPromptModal'),
+    btnCancelAiPromptModal: document.getElementById('btnCancelAiPromptModal'),
+    btnConfirmAiEnhance: document.getElementById('btnConfirmAiEnhance'),
+    btnConfirmAiEnhanceText: document.getElementById('btnConfirmAiEnhanceText'),
     btnOptimizeAndDistributePrompt: document.getElementById('btnOptimizeAndDistributePrompt'),
     btnToggleSlices: document.getElementById('btnToggleSlices'),
     btnFormatPrompt: document.getElementById('btnFormatPrompt'),
@@ -176,7 +215,25 @@ document.addEventListener('DOMContentLoaded', () => {
     endPreviewImg: document.getElementById('endPreviewImg'),
     btnEndRemove: document.getElementById('btnEndRemove'),
     
-    // Photo & Face Preservation
+    // Photo & Face Preservation & Z-Image-Turbo Focused Mode
+    promptSectionTitle: document.getElementById('promptSectionTitle'),
+    cardFrameDuration: document.getElementById('cardFrameDuration'),
+    cardReferenceImages: document.getElementById('cardReferenceImages'),
+    flfSectionTitle: document.getElementById('flfSectionTitle'),
+    flfSectionHint: document.getElementById('flfSectionHint'),
+    flfGrid: document.getElementById('flfGrid'),
+    endDropzone: document.getElementById('endDropzone'),
+    cardAudioHub: document.getElementById('cardAudioHub'),
+    cardZImageSettings: document.getElementById('cardZImageSettings'),
+    zImageBatchRow: document.getElementById('zImageBatchRow'),
+    zImageBatchBadge: document.getElementById('zImageBatchBadge'),
+    zImageVramSelect: document.getElementById('zImageVramSelect'),
+    chkZImageVaeTiling: document.getElementById('chkZImageVaeTiling'),
+    videoRulesSummary: document.getElementById('videoRulesSummary'),
+    photoRulesSummary: document.getElementById('photoRulesSummary'),
+    photoBatchWrap: document.getElementById('photoBatchWrap'),
+    photoBatchCountBadge: document.getElementById('photoBatchCountBadge'),
+    photoBatchStrip: document.getElementById('photoBatchStrip'),
     photoPromptGuide: document.getElementById('photoPromptGuide'),
     photoAspectBanner: document.getElementById('photoAspectBanner'),
     aspectMatchTitle: document.getElementById('aspectMatchTitle'),
@@ -191,9 +248,21 @@ document.addEventListener('DOMContentLoaded', () => {
     audioModeLabel: document.getElementById('audioModeLabel'),
     audioFieldsContainer: document.getElementById('audioFieldsContainer'),
     audioVoice: document.getElementById('audioVoice'),
+    btnAddMaleTag: document.getElementById('btnAddMaleTag'),
+    btnAddFemaleTag: document.getElementById('btnAddFemaleTag'),
+    btnSampleDialogue: document.getElementById('btnSampleDialogue'),
     audioAction: document.getElementById('audioAction'),
     audioAmbience: document.getElementById('audioAmbience'),
     btnApplyAudio: document.getElementById('btnApplyAudio'),
+    chkAutoVoiceAfterGen: document.getElementById('chkAutoVoiceAfterGen'),
+    quickVoiceTone: document.getElementById('quickVoiceTone'),
+    quickVoiceEmotion: document.getElementById('quickVoiceEmotion'),
+    quickVoiceMixMode: document.getElementById('quickVoiceMixMode'),
+    btnQuickVoiceVideo: document.getElementById('btnQuickVoiceVideo'),
+    quickAudioStatusArea: document.getElementById('quickAudioStatusArea'),
+    quickAudioStatusText: document.getElementById('quickAudioStatusText'),
+    quickAudioProgressBar: document.getElementById('quickAudioProgressBar'),
+    quickAudioPercentBadge: document.getElementById('quickAudioPercentBadge'),
     
     // Resolution
     resButtons: document.querySelectorAll('.btn-res'),
@@ -297,10 +366,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Mode Switcher & Engines
     btnModeVideo: document.getElementById('btnModeVideo'),
     btnModePhoto: document.getElementById('btnModePhoto'),
-    photoEngineSelector: document.getElementById('photoEngineSelector'),
-    btnEngineFlux: document.getElementById('btnEngineFlux'),
-    btnEngineSdxl: document.getElementById('btnEngineSdxl'),
-    badgeEngineStatus: document.getElementById('badgeEngineStatus'),
     modePhotoSubDesc: document.getElementById('modePhotoSubDesc'),
     
     // Terminal & 2026 Live Loader HUD
@@ -412,8 +477,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Auto Film (Method 3)
     btnSubmodeAutoFilm: document.getElementById('btnSubmodeAutoFilm'),
     btnSubmodeManualStitch: document.getElementById('btnSubmodeManualStitch'),
+    btnSubmodeMiniSeries: document.getElementById('btnSubmodeMiniSeries'),
     autoFilmContainer: document.getElementById('autoFilmContainer'),
     manualStitchContainer: document.getElementById('manualStitchContainer'),
+    miniSeriesContainer: document.getElementById('miniSeriesContainer'),
     autoFilmTitle: document.getElementById('autoFilmTitle'),
     autoFilmSingleProcess: document.getElementById('autoFilmSingleProcess'),
     autoFilmApprovalMode: document.getElementById('autoFilmApprovalMode'),
@@ -422,12 +489,27 @@ document.addEventListener('DOMContentLoaded', () => {
     approvalMetaInfo: document.getElementById('approvalMetaInfo'),
     approvalVideoPlayer: document.getElementById('approvalVideoPlayer'),
     approvalPromptInput: document.getElementById('approvalPromptInput'),
+    btnApprovalAiEnhance: document.getElementById('btnApprovalAiEnhance'),
+    btnApprovalAiEnhanceText: document.getElementById('btnApprovalAiEnhanceText'),
     btnApproveScene: document.getElementById('btnApproveScene'),
     btnApproveSceneText: document.getElementById('btnApproveSceneText'),
     btnRetryScene: document.getElementById('btnRetryScene'),
     btnStitchEarly: document.getElementById('btnStitchEarly'),
     autoFilmEstBadge: document.getElementById('autoFilmEstBadge'),
+    autoFilmCharacterNote: document.getElementById('autoFilmCharacterNote'),
     btnAutoFilmAddScene: document.getElementById('btnAutoFilmAddScene'),
+    btnAutoFilmAiWriter: document.getElementById('btnAutoFilmAiWriter'),
+    btnAutoFilmBatchEnhance: document.getElementById('btnAutoFilmBatchEnhance'),
+    autoFilmAiWriterModal: document.getElementById('autoFilmAiWriterModal'),
+    btnCloseAutoFilmAiWriterModal: document.getElementById('btnCloseAutoFilmAiWriterModal'),
+    btnCancelAutoFilmAiWriterModal: document.getElementById('btnCancelAutoFilmAiWriterModal'),
+    btnConfirmAutoFilmAiWriter: document.getElementById('btnConfirmAutoFilmAiWriter'),
+    btnConfirmAutoFilmAiWriterText: document.getElementById('btnConfirmAutoFilmAiWriterText'),
+    aiFilmStoryInput: document.getElementById('aiFilmStoryInput'),
+    aiFilmSceneCount: document.getElementById('aiFilmSceneCount'),
+    aiFilmConnectionMode: document.getElementById('aiFilmConnectionMode'),
+    aiFilmVisualStyle: document.getElementById('aiFilmVisualStyle'),
+    chkAiFilmIncludeAudio: document.getElementById('chkAiFilmIncludeAudio'),
     btnAutoFilmImport: document.getElementById('btnAutoFilmImport'),
     autoFilmImportModal: document.getElementById('autoFilmImportModal'),
     btnCloseAutoFilmImportModal: document.getElementById('btnCloseAutoFilmImportModal'),
@@ -511,6 +593,9 @@ document.addEventListener('DOMContentLoaded', () => {
     btnCancelEnhanceModal: document.getElementById('btnCancelEnhanceModal'),
     btnRunEnhance: document.getElementById('btnRunEnhance'),
     chkSharpen: document.getElementById('chkSharpen'),
+    chkEnhanceDenoise: document.getElementById('chkEnhanceDenoise'),
+    chkEnhanceColor: document.getElementById('chkEnhanceColor'),
+    chkEnhanceAudioNorm: document.getElementById('chkEnhanceAudioNorm'),
     enhanceStatusArea: document.getElementById('enhanceStatusArea'),
     enhanceStatusText: document.getElementById('enhanceStatusText'),
     enhanceProgressBar: document.getElementById('enhanceProgressBar'),
@@ -856,6 +941,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     el.btnFormatPrompt.addEventListener('click', formatPromptStandard);
+    if (el.btnAiEnhancePrompt) {
+      el.btnAiEnhancePrompt.addEventListener('click', () => openAiPromptModal({ type: 'main' }));
+    }
+    initAiPromptModalListeners();
     if (el.btnOptimizeAndDistributePrompt) {
       el.btnOptimizeAndDistributePrompt.addEventListener('click', optimizeAndDistributePrompt);
     }
@@ -957,6 +1046,379 @@ document.addEventListener('DOMContentLoaded', () => {
     updatePromptCounters();
     savePersistedInputs();
     appendLog(`[Format] İstem VideoTurko standartlarına hizalandı.`);
+  }
+
+  // =========================================================================
+  // 6a. QWEN 2.5 7B AI PROMPT ENHANCE & TRANSLATE MODAL (MULTI-MODE)
+  // =========================================================================
+  function loadAiPromptPrefs() {
+    try {
+      const raw = localStorage.getItem('vt_ai_prompt_prefs');
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if (prefs.modelVariant === 'censored' || prefs.modelVariant === 'uncensored') {
+        state.aiModelVariant = prefs.modelVariant;
+      }
+      if (prefs.mode && AI_MODE_LABELS[prefs.mode]) state.aiPromptMode = prefs.mode;
+      if (prefs.frameRef) state.aiPromptFrameRef = prefs.frameRef;
+      if (prefs.style) state.aiPromptStyle = prefs.style;
+      if (typeof prefs.includeAudio === 'boolean') state.aiPromptIncludeAudio = prefs.includeAudio;
+    } catch (_) {}
+  }
+
+  function saveAiPromptPrefs() {
+    try {
+      localStorage.setItem('vt_ai_prompt_prefs', JSON.stringify({
+        modelVariant: state.aiModelVariant,
+        mode: state.aiPromptMode,
+        frameRef: state.aiPromptFrameRef,
+        style: state.aiPromptStyle,
+        includeAudio: state.aiPromptIncludeAudio,
+      }));
+    } catch (_) {}
+  }
+
+  function formatAiEnhanceBtnLabel() {
+    const base = AI_MODE_LABELS[state.aiPromptMode] || '✨ TR ➔ Sinematik EN ▾';
+    if (state.aiModelVariant === 'uncensored') {
+      return base.replace(/^[^\s]+/, '🔓');
+    }
+    return base;
+  }
+
+  function syncAiPromptModalControls() {
+    document.querySelectorAll('#aiModelVariantGrid .btn-ai-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aiVariant === state.aiModelVariant);
+    });
+
+    document.querySelectorAll('#aiModeGrid .btn-ai-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aiMode === state.aiPromptMode);
+    });
+    document.querySelectorAll('#aiFrameRefGrid .btn-ai-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aiRef === state.aiPromptFrameRef);
+    });
+    document.querySelectorAll('#aiVisualStyleGrid .btn-ai-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aiStyle === state.aiPromptStyle);
+    });
+
+    const isPhoto = state.aiPromptMode === 'photo';
+    if (el.aiFrameRefGroup) {
+      el.aiFrameRefGroup.classList.toggle('ai-group-disabled', isPhoto);
+    }
+    if (el.aiAudioToggleRow) {
+      el.aiAudioToggleRow.classList.toggle('ai-group-disabled', isPhoto);
+    }
+    if (el.chkAiIncludeAudio) {
+      el.chkAiIncludeAudio.disabled = isPhoto;
+      el.chkAiIncludeAudio.checked = isPhoto ? false : Boolean(state.aiPromptIncludeAudio);
+    }
+    if (el.btnAiEnhanceText) {
+      el.btnAiEnhanceText.textContent = formatAiEnhanceBtnLabel();
+    }
+  }
+
+  function openAiPromptModal(customTarget = null) {
+    loadAiPromptPrefs();
+    const target = (customTarget && customTarget.type) ? customTarget : { type: 'main' };
+    state.aiPromptTarget = target;
+
+    const sourceGroup = (el.aiModalSourceInput && typeof el.aiModalSourceInput.closest === 'function')
+      ? el.aiModalSourceInput.closest('.form-group')
+      : null;
+    if (target.type === 'batch_scenes') {
+      if (sourceGroup) sourceGroup.style.display = 'none';
+      if (el.aiFrameRefGroup) el.aiFrameRefGroup.classList.add('ai-group-disabled');
+      if (el.aiFrameRefHint) {
+        el.aiFrameRefHint.textContent = 'Her sahnenin bağlantı türüne göre (Metin / -InitImg) otomatik seçilir';
+      }
+      if (el.btnConfirmAiEnhanceText) {
+        el.btnConfirmAiEnhanceText.textContent = '✨ Tüm Sahneleri Sırayla Çevir';
+      }
+    } else {
+      if (sourceGroup) sourceGroup.style.display = '';
+      if (el.btnConfirmAiEnhanceText) {
+        el.btnConfirmAiEnhanceText.textContent = '✨ Dönüştür ve Uygula';
+      }
+      if (el.aiModalSourceInput) {
+        if (target.type === 'scene') {
+          el.aiModalSourceInput.value = target.textarea ? target.textarea.value : (state.autoFilmScenes[target.index]?.prompt || '');
+        } else if (target.type === 'approval') {
+          el.aiModalSourceInput.value = el.approvalPromptInput ? el.approvalPromptInput.value : '';
+        } else {
+          el.aiModalSourceInput.value = el.promptInput ? el.promptInput.value : '';
+        }
+      }
+
+      if (target.type === 'scene' || target.type === 'approval') {
+        state.aiPromptFrameRef = target.frameRef || 'none';
+        if (el.aiFrameRefHint) {
+          el.aiFrameRefHint.textContent = `🎬 ${target.label || 'Sahne'} (${state.aiPromptFrameRef === 'init_only' ? '-InitImg Zincir' : 'Metinden'}) için ayarlandı`;
+        }
+      } else if (state.initImgPath && state.endImgPath) {
+        state.aiPromptFrameRef = 'flf_both';
+        if (el.aiFrameRefHint) el.aiFrameRefHint.textContent = '💡 İlk ve Son Kare görselleri algılandı (FLF)';
+      } else if (state.initImgPath) {
+        state.aiPromptFrameRef = 'init_only';
+        if (el.aiFrameRefHint) el.aiFrameRefHint.textContent = '💡 İlk Kare görseli algılandı (-InitImg)';
+      } else if (state.endImgPath) {
+        state.aiPromptFrameRef = 'end_only';
+        if (el.aiFrameRefHint) el.aiFrameRefHint.textContent = '💡 Son Kare görseli algılandı (-EndImg)';
+      } else if (el.aiFrameRefHint) {
+        el.aiFrameRefHint.textContent = 'Birebir Çeviri dahil tüm video modlarıyla çalışır';
+      }
+    }
+
+    syncAiPromptModalControls();
+    if (target.type === 'batch_scenes' && el.aiFrameRefGroup) {
+      el.aiFrameRefGroup.classList.add('ai-group-disabled');
+    }
+    if (el.aiPromptModal) {
+      el.aiPromptModal.style.display = 'flex';
+      if (target.type !== 'batch_scenes' && el.aiModalSourceInput && !el.aiModalSourceInput.value.trim()) {
+        el.aiModalSourceInput.focus();
+      } else if (el.btnConfirmAiEnhance) {
+        el.btnConfirmAiEnhance.focus();
+      }
+    }
+  }
+
+  function closeAiPromptModal() {
+    if (el.aiPromptModal) {
+      el.aiPromptModal.style.display = 'none';
+    }
+  }
+
+  function initAiPromptModalListeners() {
+    loadAiPromptPrefs();
+    if (el.btnAiEnhanceText) {
+      el.btnAiEnhanceText.textContent = formatAiEnhanceBtnLabel();
+    }
+
+    document.querySelectorAll('#aiModelVariantGrid .btn-ai-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aiModelVariant = btn.dataset.aiVariant === 'uncensored' ? 'uncensored' : 'censored';
+        syncAiPromptModalControls();
+      });
+    });
+
+    document.querySelectorAll('#aiModeGrid .btn-ai-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aiPromptMode = btn.dataset.aiMode || 'cinematic';
+        if (state.aiPromptMode === 'translate_only') {
+          state.aiPromptIncludeAudio = false;
+        } else if (state.aiPromptMode !== 'photo') {
+          state.aiPromptIncludeAudio = true;
+        }
+        if (state.aiPromptMode === 'realistic_raw' && state.aiPromptStyle === 'auto') {
+          state.aiPromptStyle = 'zero_fx';
+        }
+        syncAiPromptModalControls();
+      });
+    });
+
+    document.querySelectorAll('#aiFrameRefGrid .btn-ai-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aiPromptFrameRef = btn.dataset.aiRef || 'none';
+        syncAiPromptModalControls();
+      });
+    });
+
+    document.querySelectorAll('#aiVisualStyleGrid .btn-ai-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aiPromptStyle = btn.dataset.aiStyle || 'auto';
+        syncAiPromptModalControls();
+      });
+    });
+
+    if (el.chkAiIncludeAudio) {
+      el.chkAiIncludeAudio.addEventListener('change', () => {
+        state.aiPromptIncludeAudio = el.chkAiIncludeAudio.checked;
+      });
+    }
+
+    if (el.btnCloseAiPromptModal) {
+      el.btnCloseAiPromptModal.addEventListener('click', closeAiPromptModal);
+    }
+    if (el.btnCancelAiPromptModal) {
+      el.btnCancelAiPromptModal.addEventListener('click', closeAiPromptModal);
+    }
+    if (el.aiPromptModal) {
+      el.aiPromptModal.addEventListener('click', (e) => {
+        if (e.target === el.aiPromptModal) closeAiPromptModal();
+      });
+    }
+    if (el.btnConfirmAiEnhance) {
+      el.btnConfirmAiEnhance.addEventListener('click', enhancePromptWithQwen);
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && el.aiPromptModal && el.aiPromptModal.style.display !== 'none') {
+        closeAiPromptModal();
+      }
+    });
+  }
+
+  async function enhancePromptWithQwen() {
+    const target = state.aiPromptTarget || { type: 'main' };
+    saveAiPromptPrefs();
+
+    const confirmBtn = el.btnConfirmAiEnhance;
+    const confirmText = el.btnConfirmAiEnhanceText;
+    const toolbarBtn = el.btnAiEnhancePrompt;
+    const toolbarText = el.btnAiEnhanceText;
+    const originalConfirmLabel = confirmText ? confirmText.textContent : '✨ Dönüştür ve Uygula';
+    const originalToolbarLabel = formatAiEnhanceBtnLabel();
+    const charNote = el.autoFilmCharacterNote ? el.autoFilmCharacterNote.value.trim() : '';
+
+    // Toplu sahne sırası (VRAM güvenli sıralı döngü)
+    if (target.type === 'batch_scenes') {
+      const scenes = state.autoFilmScenes || [];
+      const nonEmptyIndices = scenes
+        .map((sc, i) => ((sc.prompt || '').trim() ? i : -1))
+        .filter((i) => i !== -1);
+      if (nonEmptyIndices.length === 0) {
+        showFloatingToast('İstem Gerekli', 'Çevrilecek dolu bir sahne kutusu bulunamadı.', 'error');
+        return;
+      }
+
+      const activeMode = state.aiPromptMode === 'photo' ? 'slices' : state.aiPromptMode;
+      let updatedCount = 0;
+      try {
+        if (confirmBtn) confirmBtn.disabled = true;
+        if (el.btnAutoFilmBatchEnhance) el.btnAutoFilmBatchEnhance.disabled = true;
+
+        for (let step = 0; step < nonEmptyIndices.length; step++) {
+          const idx = nonEmptyIndices[step];
+          const sc = scenes[idx];
+          const isChain = idx > 0 && sc.baglanti === 'zincir';
+          const scFrames = sc.frames || (isChain ? 192 : 209);
+          if (confirmText) {
+            confirmText.textContent = `⏳ Sahne ${idx + 1} (${step + 1}/${nonEmptyIndices.length})...`;
+          }
+
+          const resp = await fetch('/api/prompt/enhance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt: sc.prompt.trim(),
+              model_variant: state.aiModelVariant || 'censored',
+              mode: activeMode,
+              frame_ref: isChain ? 'init_only' : 'none',
+              visual_style: state.aiPromptStyle,
+              include_audio: state.aiPromptIncludeAudio,
+              frames: scFrames,
+              character_context: charNote,
+            }),
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.success) {
+            showFloatingToast(
+              `Sahne ${idx + 1} Durdu`,
+              data.error || 'Çeviri sırasında hata oluştu.',
+              resp.status === 409 ? 'warning' : 'error',
+              6000
+            );
+            return;
+          }
+          sc.prompt = data.enhanced_prompt;
+          updatedCount += 1;
+          try {
+            localStorage.setItem('vt_auto_film_scenes', JSON.stringify(state.autoFilmScenes));
+          } catch (_) {}
+          if (typeof el.btnAutoFilmBatchEnhance?.dispatchEvent === 'function' && el.autoFilmScenesList) {
+            const taList = el.autoFilmScenesList.querySelectorAll('.film-scene-textarea');
+            if (taList[idx]) taList[idx].value = sc.prompt;
+          }
+        }
+
+        closeAiPromptModal();
+        showFloatingToast(
+          '✨ Tüm Sahneler Hazır',
+          `${updatedCount} sahne sırayla İngilizceye çevrildi ve VRAM sıfırlandı.`,
+          'success',
+          5000
+        );
+      } catch (err) {
+        showFloatingToast('Bağlantı Hatası', 'Sunucu ile iletişim kurulamadı: ' + err.message, 'error');
+      } finally {
+        if (confirmBtn) confirmBtn.disabled = false;
+        if (confirmText) confirmText.textContent = originalConfirmLabel;
+        if (el.btnAutoFilmBatchEnhance) el.btnAutoFilmBatchEnhance.disabled = false;
+      }
+      return;
+    }
+
+    const sourceEl = el.aiModalSourceInput || el.promptInput;
+    const prompt = sourceEl ? sourceEl.value.trim() : '';
+    if (!prompt) {
+      showFloatingToast('İstem Gerekli', 'Lütfen dönüştürmek veya zenginleştirmek istediğiniz Türkçe sahne fikrini girin.', 'error');
+      if (sourceEl) sourceEl.focus();
+      return;
+    }
+
+    const reqFrames = target.frames || state.frames || 209;
+    const reqCharCtx = (target.type === 'scene' || target.type === 'approval') ? charNote : '';
+
+    try {
+      if (confirmBtn) confirmBtn.disabled = true;
+      if (confirmText) confirmText.textContent = '⏳ Qwen 2.5 İşliyor...';
+      if (toolbarBtn) toolbarBtn.disabled = true;
+      if (toolbarText) toolbarText.textContent = '⏳ Qwen 2.5 İşliyor...';
+
+      const resp = await fetch('/api/prompt/enhance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: prompt,
+          model_variant: state.aiModelVariant || 'censored',
+          mode: state.aiPromptMode,
+          frame_ref: state.aiPromptMode === 'photo' ? 'none' : state.aiPromptFrameRef,
+          visual_style: state.aiPromptStyle,
+          include_audio: state.aiPromptMode === 'photo' ? false : state.aiPromptIncludeAudio,
+          frames: reqFrames,
+          character_context: reqCharCtx,
+        }),
+      });
+
+      const data = await resp.json();
+
+      if (!resp.ok || !data.success) {
+        const errMsg = data.error || 'Dönüştürme işlemi tamamlanamadı.';
+        showFloatingToast('Dönüştürme Uyarısı', errMsg, resp.status === 409 ? 'warning' : 'error', 6000);
+        return;
+      }
+
+      const enhanced = data.enhanced_prompt;
+      if (enhanced) {
+        if (target.type === 'scene' && state.autoFilmScenes[target.index]) {
+          state.autoFilmScenes[target.index].prompt = enhanced;
+          if (target.textarea) target.textarea.value = enhanced;
+          try {
+            localStorage.setItem('vt_auto_film_scenes', JSON.stringify(state.autoFilmScenes));
+          } catch (_) {}
+        } else if (target.type === 'approval' && el.approvalPromptInput) {
+          el.approvalPromptInput.value = enhanced;
+        } else if (el.promptInput) {
+          el.promptInput.value = enhanced;
+          updatePromptCounters();
+          savePersistedInputs();
+        }
+        closeAiPromptModal();
+
+        showFloatingToast(
+          '✨ İngilizce İstem Hazır',
+          `${target.label ? target.label + ' için ' : ''}${data.duration ? data.duration + 's içinde ' : ''}hazırlandı ve uygulandı. VRAM sıfırlandı.`,
+          'success',
+          5000
+        );
+      }
+    } catch (err) {
+      showFloatingToast('Bağlantı Hatası', 'Sunucu ile iletişim kurulamadı: ' + err.message, 'error');
+    } finally {
+      if (confirmBtn) confirmBtn.disabled = false;
+      if (confirmText) confirmText.textContent = originalConfirmLabel;
+      if (toolbarBtn) toolbarBtn.disabled = false;
+      if (toolbarText) toolbarText.textContent = originalToolbarLabel;
+    }
   }
 
   // =========================================================================
@@ -1338,7 +1800,10 @@ document.addEventListener('DOMContentLoaded', () => {
     state.endImgPath = filePath;
     if (el.endPlaceholder) el.endPlaceholder.style.display = 'none';
     if (el.endPreviewBox) el.endPreviewBox.style.display = 'block';
-    if (el.endPreviewImg) el.endPreviewImg.src = previewUrl;
+    if (el.endPreviewImg) {
+      el.endPreviewImg.src = previewUrl;
+      checkAndApplyAspectMatch(previewUrl);
+    }
     updateFlfCap();
     updatePhotoControlsVisibility();
     savePersistedInputs();
@@ -1369,11 +1834,35 @@ document.addEventListener('DOMContentLoaded', () => {
       el.btnEndRemove,
       'end'
     );
+
+    const flfScope = el.initDropzone && typeof el.initDropzone.closest === 'function' ? el.initDropzone.closest('.card') : null;
+    if (window.vtImageClipboard) {
+      window.vtImageClipboard.registerZone({
+        id: 'init',
+        label: 'İlk Kare (-InitImg)',
+        container: el.initDropzone,
+        scopeContainer: flfScope,
+        pasteButton: document.getElementById('btnPasteInitFrame'),
+        priority: 10,
+        isEmpty: () => !state.initImgPath,
+        onFile: (file) => handleImageUpload(file, 'init', el.initPlaceholder, el.initPreviewBox, el.initPreviewImg)
+      });
+      window.vtImageClipboard.registerZone({
+        id: 'end',
+        label: 'Son Kare (-EndImg)',
+        container: el.endDropzone,
+        scopeContainer: flfScope,
+        pasteButton: document.getElementById('btnPasteEndFrame'),
+        priority: 20,
+        isEmpty: () => !state.endImgPath,
+        onFile: (file) => handleImageUpload(file, 'end', el.endPlaceholder, el.endPreviewBox, el.endPreviewImg)
+      });
+    }
   }
 
   function setupDropzone(dropzone, fileInput, placeholder, previewBox, previewImg, removeBtn, type) {
     dropzone.addEventListener('click', (e) => {
-      if (e.target !== removeBtn) {
+      if (e.target !== removeBtn && (!e.target.closest || !e.target.closest('.btn-paste-mini'))) {
         fileInput.click();
       }
     });
@@ -1424,16 +1913,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const returnedPath = data.filepath || data.path;
       if (data.success && returnedPath) {
+        const resolvedPreviewUrl = data.preview_url || data.media_url || URL.createObjectURL(file);
+        placeholder.style.display = 'none';
+        previewBox.style.display = 'block';
+        previewImg.src = resolvedPreviewUrl;
+
         if (type === 'init') {
           state.initImgPath = returnedPath;
-          checkAndApplyAspectMatch(previewImg.src);
         } else {
           state.endImgPath = returnedPath;
         }
-
-        placeholder.style.display = 'none';
-        previewBox.style.display = 'block';
-        previewImg.src = data.preview_url || data.media_url || URL.createObjectURL(file);
+        checkAndApplyAspectMatch(resolvedPreviewUrl);
 
         updateFlfCap();
         updatePhotoControlsVisibility();
@@ -1450,10 +1940,10 @@ document.addEventListener('DOMContentLoaded', () => {
       previewImg.src = localUrl;
       if (type === 'init') {
         state.initImgPath = `girdi/${file.name}`;
-        checkAndApplyAspectMatch(localUrl);
       } else {
         state.endImgPath = `girdi/${file.name}`;
       }
+      checkAndApplyAspectMatch(localUrl);
       updateFlfCap();
       updatePhotoControlsVisibility();
     }
@@ -1478,15 +1968,193 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
-  // 9. AUDIO CONTROLS
+  // 9. AUDIO CONTROLS (FB-0082: Auto-Dubbing & SFX Hub)
   // =========================================================================
+  async function runQuickVoiceOnVideo(targetPath = null) {
+    // FB-0083: If Ses, Dublaj & Efekt Merkezi is closed/muted, do not generate AI voice
+    if (!state.audioEnabled || (el.audioToggle && !el.audioToggle.checked)) {
+      if (!targetPath) {
+        showFloatingToast('Ses Merkezi Kapalı', 'Ses, Dublaj & Efekt Merkezi kapalı olduğu için ses eklenemez. Lütfen önce anahtarı açın.', 'warn');
+      }
+      return;
+    }
+
+    const rawVoice = el.audioVoice ? el.audioVoice.value.trim() : '';
+    const rawAction = el.audioAction ? el.audioAction.value.trim() : '';
+    const rawAmbience = el.audioAmbience ? el.audioAmbience.value.trim() : '';
+
+    if (!rawVoice && !rawAction && !rawAmbience) {
+      showFloatingToast('Eksik Metin', 'Lütfen en az bir Konuşma/Replik veya Aksiyon/Ortam sesi girin.', 'warn');
+      if (el.audioVoice) el.audioVoice.focus();
+      return;
+    }
+
+    let videoPath = targetPath;
+    if (!videoPath) {
+      if (el.activeVideoPlayer && el.activeVideoPlayer.src) {
+        videoPath = el.activeVideoPlayer.dataset.videoPath || el.activeVideoPlayer.getAttribute('src') || el.activeVideoPlayer.src;
+      }
+    }
+
+    if (!videoPath) {
+      showFloatingToast('Video Bulunamadı', 'Lütfen önce bir video üretin veya oynatıcıya video yükleyin.', 'warn');
+      return;
+    }
+
+    // UI Loading state
+    if (el.btnQuickVoiceVideo) el.btnQuickVoiceVideo.disabled = true;
+    if (el.quickAudioStatusArea) el.quickAudioStatusArea.style.display = 'flex';
+    if (el.quickAudioProgressBar) el.quickAudioProgressBar.style.width = '10%';
+    if (el.quickAudioPercentBadge) el.quickAudioPercentBadge.textContent = '10%';
+    if (el.quickAudioStatusText) el.quickAudioStatusText.textContent = 'AI seslendirme ve efekt hazırlanıyor...';
+
+    const ttsText = rawVoice;
+    const sfxPrompt = [rawAction, rawAmbience].filter(Boolean).join(', ');
+    const pitch = el.quickVoiceTone ? el.quickVoiceTone.value : 'natural';
+    const emotion = parseFloat(el.quickVoiceEmotion ? el.quickVoiceEmotion.value : '0.65');
+    const mixMode = el.quickVoiceMixMode ? el.quickVoiceMixMode.value : 'mix';
+
+    appendLog(`[AI Dublaj] Başlatılıyor: Konuşma="${ttsText || 'Yok'}", SFX="${sfxPrompt || 'Yok'}", Perde=${pitch}, Mod=${mixMode}`);
+
+    try {
+      const res = await fetch('/api/audio/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          video_path: videoPath,
+          tts_text: ttsText,
+          sfx_prompt: sfxPrompt,
+          tts_lang: 'tr',
+          tts_engine: 'chatterbox',
+          exaggeration: emotion,
+          voice_pitch: pitch,
+          mix_mode: mixMode,
+          async: true
+        })
+      });
+
+      const initData = await res.json();
+      if (!res.ok || !initData.success) {
+        throw new Error(initData.error || 'AI seslendirme başlatılamadı');
+      }
+
+      let resultData = initData;
+      if (initData.async && initData.task_id) {
+        while (true) {
+          await new Promise(r => setTimeout(r, 1000));
+          const sr = await fetch(`/api/postprocess_status?task_id=${encodeURIComponent(initData.task_id)}`);
+          const st = await sr.json();
+          if (!sr.ok || !st.success) throw new Error(st.error || 'Durum alınamadı');
+
+          const pct = Math.max(10, st.percent || 0);
+          if (el.quickAudioProgressBar) el.quickAudioProgressBar.style.width = `${pct}%`;
+          if (el.quickAudioPercentBadge) el.quickAudioPercentBadge.textContent = `${pct}%`;
+          if (el.quickAudioStatusText) el.quickAudioStatusText.textContent = st.message || 'Ses işleniyor...';
+
+          if (st.status === 'done') {
+            resultData = st.result;
+            break;
+          }
+          if (st.status === 'error') {
+            throw new Error(st.error || 'AI seslendirme işlemi başarısız');
+          }
+        }
+      }
+
+      if (el.quickAudioProgressBar) el.quickAudioProgressBar.style.width = '100%';
+      if (el.quickAudioPercentBadge) el.quickAudioPercentBadge.textContent = '100%';
+      if (el.quickAudioStatusText) el.quickAudioStatusText.textContent = '✅ AI Dublaj tamamlandı ve videoya eklendi!';
+
+      if (resultData && resultData.url) {
+        if (el.activeVideoPlayer) {
+          el.activeVideoPlayer.src = resultData.url;
+          el.activeVideoPlayer.dataset.videoPath = resultData.output_path || resultData.url;
+          el.activeVideoPlayer.load();
+          el.activeVideoPlayer.play().catch(() => {});
+        }
+        if (el.downloadMp4Btn) {
+          el.downloadMp4Btn.href = resultData.url;
+          el.downloadMp4Btn.style.display = 'inline-flex';
+        }
+        appendLog(`[AI Dublaj] Tamamlandı: ${resultData.filename || 'voiced.mp4'}`);
+        showFloatingToast('🎙️ AI Dublaj Eklendi', 'Video başarıyla seslendirildi ve oynatıcı güncellendi.', 'success', 5000);
+      }
+    } catch (err) {
+      appendLog(`[AI Dublaj Hata] ${err.message}`, 'error');
+      showFloatingToast('AI Dublaj Hatası', err.message, 'error');
+      if (el.quickAudioStatusText) el.quickAudioStatusText.textContent = `Hata: ${err.message}`;
+    } finally {
+      if (el.btnQuickVoiceVideo) el.btnQuickVoiceVideo.disabled = false;
+      setTimeout(() => {
+        if (el.quickAudioStatusArea) el.quickAudioStatusArea.style.display = 'none';
+      }, 4000);
+    }
+  }
+
   function initAudioControls() {
     el.audioToggle.addEventListener('change', () => {
       state.audioEnabled = el.audioToggle.checked;
       el.audioModeLabel.textContent = state.audioEnabled ? 'Sesli Üretim' : 'Sessiz / Mute';
       el.audioFieldsContainer.style.display = state.audioEnabled ? 'flex' : 'none';
+      if (!state.audioEnabled) {
+        // FB-0083: If turned OFF / Muted, ensure no AI speech is attached to prompt
+        let p = el.promptInput.value;
+        if (p.toLowerCase().includes('audio:')) {
+          p = p.replace(/;\s*audio:[^;\n]+;?/gi, '; audio: no narration, no speech, no music;').replace(/;\s*;/g, ';');
+          el.promptInput.value = p;
+          updatePromptCounters();
+        }
+        showFloatingToast('🔇 Ses Kapalı', 'Ses & Dublaj merkezi kapatıldı; yapay zeka sesleri ve otomatik dublaj devre dışı.', 'info', 3000);
+      } else {
+        showFloatingToast('🔊 Ses Açık', 'Ses & Dublaj merkezi aktif; diyalog ve efekt katmanları üretilecek.', 'info', 3000);
+      }
       savePersistedInputs();
     });
+
+    function insertSpeakerTag(tag) {
+      if (!el.audioVoice) return;
+      const cur = el.audioVoice.value;
+      const prefix = cur.length > 0 && !cur.endsWith('\n') ? '\n' : '';
+      el.audioVoice.value = cur + prefix + `[${tag}]: `;
+      el.audioVoice.focus();
+      el.audioVoice.selectionStart = el.audioVoice.selectionEnd = el.audioVoice.value.length;
+      savePersistedInputs();
+    }
+
+    if (el.btnAddMaleTag) {
+      el.btnAddMaleTag.addEventListener('click', () => insertSpeakerTag('Erkek'));
+    }
+    if (el.btnAddFemaleTag) {
+      el.btnAddFemaleTag.addEventListener('click', () => insertSpeakerTag('Kadın'));
+    }
+    if (el.btnSampleDialogue) {
+      el.btnSampleDialogue.addEventListener('click', () => {
+        if (!el.audioVoice) return;
+        el.audioVoice.value = "[Erkek]: Kapıyı kilitledin mi? Dışarıda sesler var.\n[Kadın]: Evet, her yer kilitli. Sistem kayıtları güvende.";
+        el.audioVoice.focus();
+        savePersistedInputs();
+        showFloatingToast('💬 Örnek Diyalog', '2 karakterli karşılıklı diyalog şablonu yerleştirildi.', 'info', 3000);
+      });
+    }
+
+    if (el.chkAutoVoiceAfterGen) {
+      el.chkAutoVoiceAfterGen.addEventListener('change', savePersistedInputs);
+    }
+    if (el.quickVoiceTone) {
+      el.quickVoiceTone.addEventListener('change', savePersistedInputs);
+    }
+    if (el.quickVoiceEmotion) {
+      el.quickVoiceEmotion.addEventListener('change', savePersistedInputs);
+    }
+    if (el.quickVoiceMixMode) {
+      el.quickVoiceMixMode.addEventListener('change', savePersistedInputs);
+    }
+
+    if (el.btnQuickVoiceVideo) {
+      el.btnQuickVoiceVideo.addEventListener('click', () => {
+        runQuickVoiceOnVideo();
+      });
+    }
 
     el.btnApplyAudio.addEventListener('click', () => {
       let prompt = el.promptInput.value.trim();
@@ -1498,7 +2166,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const a = el.audioAction.value.trim();
         const amb = el.audioAmbience.value.trim() || 'quiet cozy room tone';
         const parts = [];
-        if (v) parts.push(`foreground ${v}`);
+        if (v) {
+          const cleanVoice = v
+            .replace(/\[Erkek\]\s*:/gi, 'male voice:')
+            .replace(/\[Kad[ıi]n\]\s*:/gi, 'female voice:')
+            .replace(/\n+/g, ' ');
+          parts.push(`foreground ${cleanVoice}`);
+        }
         if (a) parts.push(`mid ${a}`);
         parts.push(`background ${amb}`);
 
@@ -1556,15 +2230,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const h = state.height;
     const isW32 = w % 32 === 0;
     const isH32 = h % 32 === 0;
-    const isAreaValid = (w * h) >= (640 * 384);
+    const isPhoto = state.mode === 'photo';
+    const isBoundsValid = isPhoto ? (w >= 256 && h >= 256 && w <= 2048 && h <= 2048) : ((w * h) >= (640 * 384));
 
-    if (isW32 && isH32 && isAreaValid) {
+    if (isW32 && isH32 && isBoundsValid) {
       el.resValidBadge.className = 'badge badge-success';
       el.resValidBadge.textContent = '32 Katı Doğrulandı';
       return true;
     } else {
       el.resValidBadge.className = 'badge badge-danger';
       if (!isW32 || !isH32) el.resValidBadge.textContent = 'HATA: 32 Katı Değil';
+      else if (isPhoto) el.resValidBadge.textContent = 'HATA: 256..2048 px Arası';
       else el.resValidBadge.textContent = 'HATA: Alan < 640x384';
       return false;
     }
@@ -1707,6 +2383,14 @@ document.addEventListener('DOMContentLoaded', () => {
         updatePromptCounters();
         appendLog('[Ses] Ses katmanları (Ön/Orta/Arka plan) otomatik olarak isteme eklendi.');
       }
+    } else if (!state.audioEnabled) {
+      // FB-0083: If audio is explicitly disabled, ensure prompt contains no speech
+      if (prompt.toLowerCase().includes('audio:') && !prompt.toLowerCase().includes('no speech') && !prompt.toLowerCase().includes('no narration')) {
+        prompt = prompt.replace(/;\s*audio:[^;\n]+;?/gi, '; audio: no narration, no speech, no music;').replace(/;\s*;/g, ';');
+        el.promptInput.value = prompt;
+        updatePromptCounters();
+        appendLog('[Ses Koruması] Ses merkezi kapalı olduğu için istemdeki ses katmanı "no narration, no speech" olarak ayarlandı.');
+      }
     }
 
     if (!validateResolution()) {
@@ -1733,7 +2417,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.hudStatePill.textContent = isDryRun ? 'Kuru Test' : (state.mode === 'photo' ? 'Fotoğraf Üretimi' : 'Üretim Sürüyor');
     if (el.hudPhaseTitle) el.hudPhaseTitle.textContent = isDryRun ? 'Kuru Test Başlatıldı' : 'Model Hazırlığı';
     el.hudStatusText.textContent = state.mode === 'photo'
-      ? `SDXL Lightning fotogerçekçi çıkarım başlatıldı (~3-4 saniye)...`
+      ? `Z-Image-Turbo (Q8_0) fotogerçekçi çıkarım başlatıldı...`
       : `${state.frames} kare (${FRAME_DURATIONS[state.frames]}s) ${state.width}x${state.height} video üretimi başlatıldı...`;
     
     // Progress & Frame Counters init
@@ -1759,9 +2443,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el.holoReactorLoader) el.holoReactorLoader.className = 'holo-reactor-loader generating';
     if (el.reactorCoreIcon) el.reactorCoreIcon.textContent = '⚡';
     if (el.terminalTaskType) el.terminalTaskType.textContent = isDryRun ? 'KURU TEST' : (state.mode === 'photo' ? 'FOTOĞRAF' : 'ÜRETİM');
-    if (el.terminalActiveTask) el.terminalActiveTask.textContent = isDryRun ? 'Kuru Test Yürütülüyor...' : (state.mode === 'photo' ? 'Fotoğraf Çıkarımı Yapılıyor (~3s)' : 'Model Hazırlığı & CUDA Başlatılıyor...');
+    if (el.terminalActiveTask) el.terminalActiveTask.textContent = isDryRun ? 'Kuru Test Yürütülüyor...' : (state.mode === 'photo' ? 'Z-Image-Turbo Çıkarımı Yapılıyor' : 'Model Hazırlığı & CUDA Başlatılıyor...');
     if (el.terminalSubStatus) el.terminalSubStatus.textContent = state.mode === 'photo'
-      ? 'SDXL Lightning 4-adım fotogerçekçi çıkarım aktif...'
+      ? 'Z-Image-Turbo 8-adım (Q8_0) fotogerçekçi çıkarım aktif...'
       : `${state.frames} kare (${FRAME_DURATIONS[state.frames]}s) • ${state.width}x${state.height} • VRAM ve model ağırlıkları kontrol ediliyor...`;
     if (el.terminalStreamFill) el.terminalStreamFill.style.width = '0%';
     if (el.terminalLivePct) el.terminalLivePct.textContent = '0';
@@ -1825,7 +2509,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const isPhotoMode = (state.mode === 'photo');
-    const isFlux = (state.photoEngine || 'flux') === 'flux';
     const targetFrames = isPhotoMode ? 56 : state.frames;
 
     // Fail-safe read: if an FPS pill is visually active, guarantee state.fps matches it
@@ -1838,7 +2521,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const actionText = isDryRun
       ? 'Kuru Test (-Kuru)'
-      : (isPhotoMode ? (isFlux ? '💎 Fotoğraf Üretimi (FLUX.1 Schnell)' : '⚡ Fotoğraf Üretimi (SDXL Lightning ~4 Sn)') : 'Video Üretimi');
+      : (isPhotoMode ? '📸 Fotoğraf Üretimi (Z-Image-Turbo Q8_0)' : 'Video Üretimi');
 
     appendLog(`[Başlat] ${actionText} isteği gönderiliyor: Kare=${targetFrames}, FPS=${currentFps}, Boyut=${state.width}x${state.height}, Tohum=${usedSeed === -1 ? '🎲 Rastgele (Otomatik)' : usedSeed}`);
 
@@ -1851,17 +2534,22 @@ document.addEventListener('DOMContentLoaded', () => {
       audio_enabled: state.audioEnabled,
       dry_run: isDryRun,
       mode: state.mode || 'video',
-      photo_model: state.photoEngine || 'flux',
+      photo_model: 'z_image_turbo',
       single_process: !!state.singleProcess,
       fps: currentFps
     };
+    if (isPhotoMode) {
+      payload.batch_count = state.zImageBatchCount || 1;
+      payload.vae_tiling = !!state.zImageVaeTiling;
+      payload.vram_mode = state.zImageVramMode || 'offload';
+    }
 
     // Only include init_img / end_img when non-empty and when within hardware frame caps
     if (state.initImgPath) {
       if (isPhotoMode || targetFrames <= 192) {
         payload.init_img = state.initImgPath;
         if (isPhotoMode) {
-          payload.strength = state.strength !== undefined ? state.strength : 0.30;
+          payload.strength = state.strength !== undefined ? state.strength : 0.60;
         }
       }
     }
@@ -2262,7 +2950,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el.hudStatePill.style.color = 'var(--accent-emerald)';
       el.hudStatePill.textContent = 'TAMAMLANDI';
       el.hudStatusText.textContent = state.mode === 'photo'
-        ? (jobData.photo_url ? 'SDXL Lightning fotogerçekçi fotoğraf hazır (~3 sn)!' : `Hızlı fotoğraf üretimi başarıyla tamamlandı! En net orta kare çıkarılıyor...`)
+        ? (jobData.photo_url ? 'Z-Image-Turbo (Q8_0) fotogerçekçi fotoğraf hazır!' : `Hızlı fotoğraf üretimi başarıyla tamamlandı! En net orta kare çıkarılıyor...`)
         : `Video başarıyla üretildi ve kalite kapısından geçti! (${jobData.frames || state.frames} kare)`;
 
       // Quality Gate Display
@@ -2274,6 +2962,20 @@ document.addEventListener('DOMContentLoaded', () => {
         el.videoEmptyState.style.display = 'none';
         el.activeVideoPlayer.src = playSource;
         el.activeVideoPlayer.load();
+
+        // Auto-Voice Dubbing if enabled and fields have content (FB-0082, FB-0083)
+        const isAudioActive = state.audioEnabled && (!el.audioToggle || el.audioToggle.checked);
+        if (state.mode !== 'photo' && isAudioActive && el.chkAutoVoiceAfterGen && el.chkAutoVoiceAfterGen.checked) {
+          const vText = el.audioVoice ? el.audioVoice.value.trim() : '';
+          const aText = el.audioAction ? el.audioAction.value.trim() : '';
+          const ambText = el.audioAmbience ? el.audioAmbience.value.trim() : '';
+          if (vText || aText || ambText) {
+            appendLog('[Otomatik Dublaj] Video tamamlandı; Konuşma ve efektler üretilip videoyla birleştiriliyor...', 'info');
+            setTimeout(() => {
+              runQuickVoiceOnVideo(playSource);
+            }, 600);
+          }
+        }
       }
       if (jobData.mp4_url) {
         state.lastLoadedMp4Url = jobData.mp4_url;
@@ -2300,6 +3002,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (el.btnOpenEnhanceModal && (jobData.mp4_url || jobData.video_url)) {
         el.btnOpenEnhanceModal.style.display = 'inline-flex';
       }
+      const btnEd1 = document.getElementById('btnOpenMediaEditor');
+      if (btnEd1 && (jobData.mp4_url || jobData.video_url)) btnEd1.style.display = 'inline-flex';
 
       // Seed update in Player Action Bar
       const actualSeed = jobData.seed !== undefined ? jobData.seed : (state.seed || 42);
@@ -2310,7 +3014,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // If in photo mode, automatically extract and showcase the middle frame or direct photo
       if (state.mode === 'photo') {
         if (jobData.photo_url) {
-          displayDirectPhoto(jobData.photo_url, jobData.photo_path);
+          displayDirectPhoto(jobData.photo_url, jobData.photo_path, jobData.photo_urls || []);
         } else if (jobData.video_url) {
           extractAndShowPhoto(state.lastLoadedJobId, jobData.video_url);
         }
@@ -2366,6 +3070,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (el.btnOpenEnhanceModal && (jobData.mp4_url || jobData.video_url)) {
         el.btnOpenEnhanceModal.style.display = 'inline-flex';
       }
+      const btnEd1 = document.getElementById('btnOpenMediaEditor');
+      if (btnEd1 && (jobData.mp4_url || jobData.video_url)) btnEd1.style.display = 'inline-flex';
       const actualSeed = jobData.seed !== undefined ? jobData.seed : (state.seed || 42);
       state.currentSeed = actualSeed;
       if (el.playerSeedVal) el.playerSeedVal.textContent = actualSeed;
@@ -2374,7 +3080,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // If in photo mode, automatically showcase photo even on rejected!
       if (state.mode === 'photo') {
         if (jobData.photo_url) {
-          displayDirectPhoto(jobData.photo_url, jobData.photo_path);
+          displayDirectPhoto(jobData.photo_url, jobData.photo_path, jobData.photo_urls || []);
         } else if (jobData.video_url) {
           extractAndShowPhoto(state.lastLoadedJobId, jobData.video_url);
         }
@@ -2463,6 +3169,18 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // 12.5. PRODUCTION MODES (VIDEO vs PHOTO) & CHAINING & SNAPSHOT
   // =========================================================================
+  function setZImageBatchCount(n) {
+    const val = Math.max(1, Math.min(4, parseInt(n, 10) || 1));
+    state.zImageBatchCount = val;
+    if (el.zImageBatchRow) {
+      el.zImageBatchRow.querySelectorAll('.btn-batch-pill').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.batch, 10) === val);
+      });
+    }
+    if (el.zImageBatchBadge) el.zImageBatchBadge.textContent = `${val} Adet`;
+    savePersistedInputs();
+  }
+
   function initModeControls() {
     if (el.btnModeVideo) {
       el.btnModeVideo.addEventListener('click', () => setProductionMode('video'));
@@ -2470,54 +3188,35 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el.btnModePhoto) {
       el.btnModePhoto.addEventListener('click', () => setProductionMode('photo'));
     }
-    if (el.btnEngineFlux) {
-      el.btnEngineFlux.addEventListener('click', () => setPhotoEngine('flux'));
+    if (el.zImageBatchRow) {
+      el.zImageBatchRow.querySelectorAll('.btn-batch-pill').forEach(btn => {
+        btn.addEventListener('click', () => setZImageBatchCount(btn.dataset.batch));
+      });
     }
-    if (el.btnEngineSdxl) {
-      el.btnEngineSdxl.addEventListener('click', () => setPhotoEngine('sdxl'));
+    if (el.zImageVramSelect) {
+      el.zImageVramSelect.addEventListener('change', () => {
+        state.zImageVramMode = el.zImageVramSelect.value === 'full' ? 'full' : 'offload';
+        savePersistedInputs();
+      });
     }
-  }
-
-  function setPhotoEngine(engine) {
-    state.photoEngine = engine === 'sdxl' ? 'sdxl' : 'flux';
-    if (el.btnEngineFlux) el.btnEngineFlux.classList.toggle('active', state.photoEngine === 'flux');
-    if (el.btnEngineSdxl) el.btnEngineSdxl.classList.toggle('active', state.photoEngine === 'sdxl');
-
-    if (el.badgeEngineStatus) {
-      if (state.photoEngine === 'flux') {
-        el.badgeEngineStatus.className = 'badge badge-success';
-        el.badgeEngineStatus.textContent = '💎 FLUX.1 Schnell Aktif';
-      } else {
-        el.badgeEngineStatus.className = 'badge badge-accent';
-        el.badgeEngineStatus.textContent = '⚡ SDXL Lightning Aktif';
-      }
+    if (el.chkZImageVaeTiling) {
+      el.chkZImageVaeTiling.addEventListener('change', () => {
+        state.zImageVaeTiling = !!el.chkZImageVaeTiling.checked;
+        savePersistedInputs();
+      });
     }
-    if (el.modePhotoSubDesc) {
-      el.modePhotoSubDesc.textContent = state.photoEngine === 'flux' 
-        ? 'FLUX.1 Schnell • Fotogerçekçi'
-        : 'SDXL Lightning • ~4 Sn';
-    }
-    if (state.mode === 'photo') {
-      if (el.btnGenerateText) {
-        el.btnGenerateText.textContent = state.photoEngine === 'flux' 
-          ? '💎 Fotoğrafı Üret (FLUX.1)'
-          : '⚡ Fotoğrafı Üret (SDXL)';
-      }
-      appendLog(state.photoEngine === 'flux'
-        ? '[Motor Değişimi] FLUX.1 Schnell seçildi: Fotogerçekçi cilt dokusu ve 1024px çözünürlük aktif.'
-        : '[Motor Değişimi] SDXL Lightning seçildi: Ultra hızlı ~4 sn üretim aktif.'
-      );
-    }
-    savePersistedInputs();
   }
 
   function setProductionMode(mode) {
     if (state.mode === mode) return;
     if (mode === 'photo') {
+      state.savedVideoWidth = state.width || 640;
+      state.savedVideoHeight = state.height || 384;
       state.mode = 'photo';
+      state.photoEngine = 'z_image_turbo';
       if (el.btnModePhoto) el.btnModePhoto.classList.add('active');
       if (el.btnModeVideo) el.btnModeVideo.classList.remove('active');
-      if (el.photoEngineSelector) el.photoEngineSelector.style.display = 'block';
+      if (el.modePhotoSubDesc) el.modePhotoSubDesc.textContent = 'Z-Image-Turbo • Q8_0 Fotogerçekçi';
       state.savedVideoFrames = state.frames;
       setFrameIndex(0); // 56 frames for ultra-fast snapshot
       if (el.frameSlider) el.frameSlider.disabled = true;
@@ -2525,6 +3224,10 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.style.opacity = '0.5';
         btn.style.pointerEvents = 'none';
       });
+      const pw = state.savedPhotoWidth || 768;
+      const ph = state.savedPhotoHeight || 1344;
+      setResolution(pw, ph);
+      syncResolutionUI(pw, ph);
       if (el.mediaPlayerBox) el.mediaPlayerBox.style.display = 'none';
       if (el.photoShowcaseBox) {
         el.photoShowcaseBox.style.display = 'flex';
@@ -2535,14 +3238,14 @@ document.addEventListener('DOMContentLoaded', () => {
           if (el.photoActionBar) el.photoActionBar.style.display = 'flex';
         }
       }
-      const isFlux = (state.photoEngine || 'flux') === 'flux';
-      el.btnGenerateText.textContent = isFlux ? '💎 Fotoğrafı Üret (FLUX.1)' : '⚡ Fotoğrafı Üret (SDXL)';
-      appendLog(`[Mod] Fotoğraf Modu aktif: ${isFlux ? 'FLUX.1 Schnell (Fotogerçekçi)' : 'SDXL Lightning'} devrede.`);
+      el.btnGenerateText.textContent = '📸 Fotoğrafı Üret (Z-Image-Turbo)';
+      appendLog('[Mod] Fotoğraf Modu aktif: Z-Image-Turbo (Q8_0) özel kontrolleri devrede.');
     } else {
+      state.savedPhotoWidth = state.width || 768;
+      state.savedPhotoHeight = state.height || 1344;
       state.mode = 'video';
       if (el.btnModeVideo) el.btnModeVideo.classList.add('active');
       if (el.btnModePhoto) el.btnModePhoto.classList.remove('active');
-      if (el.photoEngineSelector) el.photoEngineSelector.style.display = 'none';
       if (el.frameSlider) el.frameSlider.disabled = false;
       document.querySelectorAll('.btn-frame-step').forEach(btn => {
         btn.style.opacity = '1';
@@ -2557,6 +3260,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const idx = FRAME_SEQUENCE.indexOf(targetFrames);
       setFrameIndex(idx !== -1 ? idx : 9);
       updateModeTabLabels();
+      const vw = state.savedVideoWidth || 640;
+      const vh = state.savedVideoHeight || 384;
+      setResolution(vw, vh);
+      syncResolutionUI(vw, vh);
       if (el.mediaPlayerBox) el.mediaPlayerBox.style.display = 'block';
       if (el.photoShowcaseBox) el.photoShowcaseBox.style.display = 'none';
       el.btnGenerateText.textContent = 'Videoyu Üret';
@@ -2570,14 +3277,80 @@ document.addEventListener('DOMContentLoaded', () => {
     const isPhoto = state.mode === 'photo';
     const hasInit = !!state.initImgPath;
 
-    if (el.photoPromptGuide) {
-      el.photoPromptGuide.style.display = isPhoto ? 'block' : 'none';
+    // Video-only cards & sections hidden completely in Photo Mode
+    if (el.cardFrameDuration) el.cardFrameDuration.style.display = isPhoto ? 'none' : '';
+    if (el.cardAudioHub) el.cardAudioHub.style.display = isPhoto ? 'none' : '';
+    if (el.slicesContainer && isPhoto) el.slicesContainer.style.display = 'none';
+
+    // Video-only prompt toolbar buttons
+    ['btnOptimizeAndDistributePrompt', 'btnToggleSlices', 'btnFormatPrompt', 'btnOpenPromptGuideModal'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.style.display = isPhoto ? 'none' : '';
+    });
+
+    // Prompt header & placeholder adaptation
+    if (el.promptSectionTitle) {
+      el.promptSectionTitle.textContent = isPhoto ? 'Fotoğraf İstemi (Z-Image-Turbo)' : 'Video İstemi (Prompt)';
     }
-    if (el.photoStrengthCard) {
-      el.photoStrengthCard.style.display = (isPhoto && hasInit) ? 'block' : 'none';
+    if (el.promptInput) {
+      el.promptInput.placeholder = isPhoto
+        ? 'Doğal dille fotoğraf sahnenizi tarif edin (özne, ışık, kadraj, lens, doku; negatif istem gerekmez)...'
+        : 'Tek kesintisiz çekim, 4 eşit zaman dilimi ve ses katmanı içeren isteminizi buraya yazın...';
     }
-    if (el.photoAspectBanner && (!isPhoto || !hasInit)) {
-      el.photoAspectBanner.style.display = 'none';
+
+    // Reference image card: single InitImg (I2I) in Photo Mode, dual FLF in Video Mode
+    if (el.endDropzone) el.endDropzone.style.display = isPhoto ? 'none' : '';
+    if (el.flfGrid) el.flfGrid.classList.toggle('flf-grid-single', isPhoto);
+    if (el.flfSectionTitle) {
+      el.flfSectionTitle.textContent = isPhoto ? 'Referans Görsel (Görselden Fotoğrafa / I2I)' : 'İlk & Son Kare Referansları (Görselden Videoya)';
+    }
+    if (el.flfSectionHint) {
+      el.flfSectionHint.textContent = isPhoto
+        ? 'Opsiyonel: Mevcut bir fotoğrafı referans vererek stil, ışık veya sahneyi dönüştürün.'
+        : 'Yüklenen ilk ve son kareler arasında akıcı ve tutarlı hareket üretilir.';
+    }
+
+    // Photo-only cards & controls
+    if (el.cardZImageSettings) el.cardZImageSettings.style.display = isPhoto ? 'flex' : 'none';
+    if (el.photoPromptGuide) el.photoPromptGuide.style.display = isPhoto ? 'block' : 'none';
+    if (el.photoStrengthCard) el.photoStrengthCard.style.display = (isPhoto && hasInit) ? 'block' : 'none';
+    if (el.photoAspectBanner && (!isPhoto || !hasInit)) el.photoAspectBanner.style.display = 'none';
+
+    // Resolution preset buttons split by mode
+    document.querySelectorAll('.res-video-only').forEach(btn => {
+      btn.style.display = isPhoto ? 'none' : '';
+    });
+    document.querySelectorAll('.res-photo-only').forEach(btn => {
+      btn.style.display = isPhoto ? '' : 'none';
+    });
+
+    // Bottom rule chips summary
+    if (el.videoRulesSummary) el.videoRulesSummary.style.display = isPhoto ? 'none' : '';
+    if (el.photoRulesSummary) el.photoRulesSummary.style.display = isPhoto ? '' : 'none';
+  }
+
+  function syncResolutionUI(w, h) {
+    if (!el.resButtons || !el.resButtons.length) return;
+    let matchedPreset = false;
+    el.resButtons.forEach((btn) => {
+      const bw = parseInt(btn.dataset.w, 10);
+      const bh = parseInt(btn.dataset.h, 10);
+      if (btn.dataset.custom !== 'true' && bw === w && bh === h) {
+        btn.classList.add('active');
+        matchedPreset = true;
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+    if (matchedPreset) {
+      if (el.customResInputs) el.customResInputs.style.display = 'none';
+    } else {
+      const customBtn = Array.from(el.resButtons).find((b) => b.dataset.custom === 'true');
+      if (customBtn) customBtn.classList.add('active');
+      if (el.customResInputs) el.customResInputs.style.display = 'grid';
+      if (el.inputCustomW) el.inputCustomW.value = w;
+      if (el.inputCustomH) el.inputCustomH.value = h;
+      if (el.customResDisplay) el.customResDisplay.textContent = `${w} × ${h}`;
     }
   }
 
@@ -2591,25 +3364,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const isVertical = nh > nw;
       const isHorizontal = nw > nh;
+      const isSquare = nw === nh;
 
       if (state.mode === 'photo') {
         if (isVertical) {
-          setResolution(384, 640);
+          setResolution(768, 1344);
+          syncResolutionUI(768, 1344);
           if (el.photoAspectBanner) {
             el.photoAspectBanner.style.display = 'flex';
             if (el.aspectMatchTitle) el.aspectMatchTitle.textContent = `📐 Dikey Portre Algılandı (${nw}×${nh})`;
-            if (el.aspectMatchDesc) el.aspectMatchDesc.textContent = `Fotoğrafın yana basılmasını ve yüzün bozulmasını önlemek için çözünürlük 384x640 (SDXL 448x640 Dikey Portre) olarak uyarlandı.`;
+            if (el.aspectMatchDesc) el.aspectMatchDesc.textContent = `Fotoğrafın yana basılmasını ve yüzün bozulmasını önlemek için çözünürlük 768x1344 (Z-Image-Turbo Dikey Portre) olarak uyarlandı.`;
           }
-          appendLog(`[Otomatik Oran] Dikey portre referansı algılandı (${nw}x${nh}). Yüzün basılmaması için çözünürlük dikey formata uyarlandı.`);
+          appendLog(`[Otomatik Oran] Dikey portre referansı algılandı (${nw}x${nh}). Çözünürlük 768x1344 olarak uyarlandı.`);
         } else if (isHorizontal) {
-          setResolution(640, 384);
+          setResolution(1344, 768);
+          syncResolutionUI(1344, 768);
           if (el.photoAspectBanner) {
             el.photoAspectBanner.style.display = 'flex';
             if (el.aspectMatchTitle) el.aspectMatchTitle.textContent = `📐 Yatay Görsel Algılandı (${nw}×${nh})`;
-            if (el.aspectMatchDesc) el.aspectMatchDesc.textContent = `Çözünürlük 640x384 (SDXL 640x448 Yatay Manzara) olarak uyarlandı.`;
+            if (el.aspectMatchDesc) el.aspectMatchDesc.textContent = `Çözünürlük 1344x768 (Z-Image-Turbo Yatay Manzara) olarak uyarlandı.`;
           }
+        } else if (isSquare) {
+          setResolution(1024, 1024);
+          syncResolutionUI(1024, 1024);
         }
         updatePhotoControlsVisibility();
+      } else {
+        if (isVertical && (state.width !== 384 || state.height !== 640)) {
+          setResolution(384, 640);
+          syncResolutionUI(384, 640);
+          appendLog(`[Otomatik Oran] Dikey referans görsel algılandı (${nw}×${nh}). Kırpılmayı önlemek için video çözünürlüğü 384×640 (Dikey) olarak uyarlandı.`, 'info');
+        } else if (isHorizontal && (state.width !== 640 || state.height !== 384)) {
+          setResolution(640, 384);
+          syncResolutionUI(640, 384);
+          appendLog(`[Otomatik Oran] Yatay referans görsel algılandı (${nw}×${nh}). Kırpılmayı önlemek için video çözünürlüğü 640×384 (Yatay) olarak uyarlandı.`, 'info');
+        } else if (isSquare && (state.width !== 512 || state.height !== 512)) {
+          setResolution(512, 512);
+          syncResolutionUI(512, 512);
+          appendLog(`[Otomatik Oran] Kare referans görsel algılandı (${nw}×${nh}). Kırpılmayı önlemek için video çözünürlüğü 512×512 (Kare) olarak uyarlandı.`, 'info');
+        }
       }
     };
     img.src = src;
@@ -2617,7 +3410,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function initStrengthControls() {
     if (!el.strengthSlider) return;
-    if (state.strength === undefined) state.strength = 0.30;
+    if (state.strength === undefined) state.strength = 0.60;
 
     el.strengthSlider.addEventListener('input', (e) => {
       const val = parseFloat(e.target.value);
@@ -2638,14 +3431,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function setStrengthValue(val) {
-    state.strength = val;
-    if (el.strengthSlider) el.strengthSlider.value = val;
-    if (el.valStrengthBadge) el.valStrengthBadge.textContent = val.toFixed(2);
+    const num = parseFloat(val);
+    const clamped = Math.max(0.25, Math.min(0.95, Number.isFinite(num) ? num : 0.60));
+    state.strength = clamped;
+    const stepsCount = Math.floor(8 * clamped);
+    if (el.strengthSlider) el.strengthSlider.value = clamped;
+    if (el.valStrengthBadge) el.valStrengthBadge.textContent = `${clamped.toFixed(2)} • ${stepsCount}/8 adım`;
 
     if (el.strengthPills) {
       el.strengthPills.forEach(btn => {
         const btnVal = parseFloat(btn.dataset.val);
-        btn.classList.toggle('active', Math.abs(btnVal - val) < 0.04);
+        btn.classList.toggle('active', Math.abs(btnVal - clamped) < 0.04);
       });
     }
     savePersistedInputs();
@@ -2854,28 +3650,40 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // FPS BOOST & MOTION INTERPOLATION (FREE FFMPEG TOOLS)
   // =========================================================================
-  let currentBoostSource = { type: 'job', id: null, path: null };
+  let currentBoostSource = { type: 'job', id: null, path: null, targetPlayer: 'main' };
 
   function initFpsBoostEvents() {
     if (el.btnBoostFps) {
       el.btnBoostFps.addEventListener('click', () => {
         const jobId = state.lastLoadedJobId || state.activeJobId;
-        const videoSrc = el.activeVideoPlayer?.src;
-        if (!jobId && !videoSrc) {
+        const rawSrc = el.activeVideoPlayer?.getAttribute('src') || el.activeVideoPlayer?.src;
+        const bestPath = state.lastLoadedMp4Url || state.lastLoadedVideoPath || rawSrc;
+        if (!jobId && !bestPath) {
           alert('Lütfen önce oynatıcıda bir video açın veya video üretin.');
           return;
         }
-        openFpsBoostModal({ type: 'job', id: jobId, path: state.lastLoadedMp4Url || state.lastLoadedVideoPath || videoSrc });
+        const usePathOnly = !state.lastLoadedJobId || (bestPath && (bestPath.includes('/montaj/') || bestPath.includes('/enhanced/') || bestPath.includes('enhanced_') || bestPath.includes('fps.mp4')));
+        if (usePathOnly && bestPath) {
+          openFpsBoostModal({ type: 'path', id: null, path: bestPath, targetPlayer: 'main' });
+        } else {
+          openFpsBoostModal({ type: 'job', id: jobId, path: bestPath, targetPlayer: 'main' });
+        }
       });
     }
 
     if (el.btnBoostStitchedFps) {
       el.btnBoostStitchedFps.addEventListener('click', () => {
-        if (!state.activeFilmId && !el.stitchedVideoPlayer?.src) {
+        const stitchedPath = el.stitchedVideoPlayer?.dataset.videoPath || el.stitchedVideoPlayer?.getAttribute('src') || el.stitchedVideoPlayer?.src;
+        if (!state.activeFilmId && !stitchedPath) {
           alert('Lütfen önce bir montaj filmi oluşturun.');
           return;
         }
-        openFpsBoostModal({ type: 'film', id: state.activeFilmId, path: el.stitchedVideoPlayer?.src });
+        const sourceType = el.stitchedVideoPlayer?.dataset.sourceType || (stitchedPath && stitchedPath.includes('/montaj/') ? 'stitch' : (state.activeFilmId ? 'film' : 'path'));
+        if (sourceType === 'film' && state.activeFilmId) {
+          openFpsBoostModal({ type: 'film', id: state.activeFilmId, path: stitchedPath, targetPlayer: 'stitched' });
+        } else {
+          openFpsBoostModal({ type: 'path', id: null, path: stitchedPath, targetPlayer: 'stitched' });
+        }
       });
     }
 
@@ -2918,30 +3726,59 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el.fpsBoostModal) el.fpsBoostModal.style.display = 'none';
   }
 
+  function formatEtaSeconds(sec) {
+    if (sec === null || sec === undefined || Number.isNaN(sec)) return 'hesaplanıyor...';
+    const s = Math.max(0, Math.round(sec));
+    if (s < 60) return `${s} sn`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m} dk ${rem} sn`;
+  }
+
+  async function pollPostprocessTask(taskId, { onProgress, logPrefix }) {
+    let lastLoggedPct = -10;
+    while (true) {
+      await new Promise(r => setTimeout(r, 1000));
+      const res = await fetch(`/api/postprocess_status?task_id=${encodeURIComponent(taskId)}`);
+      const st = await res.json();
+      if (!res.ok || !st.success) {
+        throw new Error(st.error || 'İşlem durumu alınamadı.');
+      }
+      if (typeof onProgress === 'function') {
+        onProgress(st);
+      }
+      const pct = st.percent || 0;
+      if (st.status === 'running' && (pct - lastLoggedPct >= 10 || (lastLoggedPct < 0 && st.frame > 0))) {
+        lastLoggedPct = pct;
+        appendLog(
+          `[${logPrefix}] ⏳ %${pct} | Kare: ${st.frame || 0}/${st.total_frames || '?'} | Süre: ${st.out_sec || 0}s/${st.duration_sec || '?'}s | Hız: ${st.fps || 0} fps (${st.speed || '-'}) | Geçen: ${formatEtaSeconds(st.elapsed_sec)} | Kalan: ${formatEtaSeconds(st.eta_sec)}`
+        );
+      }
+      if (st.status === 'done') {
+        return st.result;
+      }
+      if (st.status === 'error') {
+        throw new Error(st.error || 'İşlem başarısız oldu.');
+      }
+    }
+  }
+
   async function executeFpsBoost() {
     const activeTargetBtn = el.fpsTargetPills?.querySelector('.btn-target-fps.active');
     const targetFps = parseInt(activeTargetBtn?.dataset.fps || '60', 10);
     const checkedAlgo = document.querySelector('input[name="fpsAlgo"]:checked')?.value || 'mci';
 
     if (el.fpsBoostProgress) el.fpsBoostProgress.style.display = 'flex';
-    if (el.fpsBoostStatusText) el.fpsBoostStatusText.textContent = `Video kareleri ${targetFps} FPS'e enterpole ediliyor (FFmpeg ${checkedAlgo.toUpperCase()})...`;
+    if (el.fpsBoostStatusText) el.fpsBoostStatusText.textContent = `FFmpeg ${checkedAlgo.toUpperCase()} başlatılıyor (${targetFps} FPS)...`;
     if (el.btnExecuteFpsBoost) el.btnExecuteFpsBoost.disabled = true;
 
-    let boostPct = 8;
-    if (el.fpsBoostBarFill) el.fpsBoostBarFill.style.width = '8%';
-    if (el.fpsBoostPercentText) el.fpsBoostPercentText.textContent = '8%';
-
-    const boostTimer = setInterval(() => {
-      if (boostPct < 90) {
-        boostPct += (boostPct < 50 ? 10 : (boostPct < 75 ? 5 : 2));
-        if (el.fpsBoostBarFill) el.fpsBoostBarFill.style.width = `${boostPct}%`;
-        if (el.fpsBoostPercentText) el.fpsBoostPercentText.textContent = `${boostPct}%`;
-      }
-    }, 280);
+    if (el.fpsBoostBarFill) el.fpsBoostBarFill.style.width = '2%';
+    if (el.fpsBoostPercentText) el.fpsBoostPercentText.textContent = '2%';
 
     const payload = {
       target_fps: targetFps,
       mode: checkedAlgo,
+      async: true,
     };
     if (currentBoostSource.type === 'job') {
       if (currentBoostSource.id) payload.job_id = currentBoostSource.id;
@@ -2960,29 +3797,56 @@ document.addEventListener('DOMContentLoaded', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'FPS artırma başarısız oldu.');
+      const initData = await res.json();
+      if (!res.ok || !initData.success) {
+        throw new Error(initData.error || 'FPS artırma başarısız oldu.');
       }
 
-      clearInterval(boostTimer);
+      const data = initData.async && initData.task_id
+        ? await pollPostprocessTask(initData.task_id, {
+            logPrefix: 'FPS Boost',
+            onProgress: (st) => {
+              const pct = Math.max(2, st.percent || 0);
+              if (el.fpsBoostBarFill) el.fpsBoostBarFill.style.width = `${pct}%`;
+              if (el.fpsBoostPercentText) el.fpsBoostPercentText.textContent = `${pct}%`;
+              if (el.fpsBoostStatusText) {
+                el.fpsBoostStatusText.textContent = `Kare: ${st.frame || 0}/${st.total_frames || '?'} • Hız: ${st.fps || 0} fps • Kalan: ${formatEtaSeconds(st.eta_sec)}`;
+              }
+            }
+          })
+        : initData;
+
       if (el.fpsBoostBarFill) el.fpsBoostBarFill.style.width = '100%';
       if (el.fpsBoostPercentText) el.fpsBoostPercentText.textContent = '100%';
       if (el.fpsBoostStatusText) el.fpsBoostStatusText.textContent = `Tamamlandı! ${targetFps} FPS video hazır.`;
 
-      appendLog(`[FPS Boost Başarılı] ${data.message || 'Video 60 FPS olarak hazırlandı.'}`, 'success');
+      appendLog(`[FPS Boost Başarılı] ${data.message || 'Video hazırlandı.'}`, 'success');
       setTimeout(closeFpsBoostModal, 600);
 
       // Load boosted video into player
-      if (currentBoostSource.type === 'film' && el.stitchedVideoPlayer) {
+      if ((currentBoostSource.targetPlayer === 'stitched' || currentBoostSource.type === 'film') && el.stitchedVideoPlayer) {
         el.stitchedVideoPlayer.src = data.url;
-        el.stitchedVideoPlayer.play();
+        el.stitchedVideoPlayer.dataset.videoPath = data.output_path || data.url;
+        el.stitchedVideoPlayer.load();
+        el.stitchedVideoPlayer.play().catch(() => {});
+        if (el.downloadStitchedBtn) {
+          el.downloadStitchedBtn.href = data.url;
+          el.downloadStitchedBtn.download = data.filename || `film_${targetFps}fps.mp4`;
+        }
       } else if (el.activeVideoPlayer) {
         el.activeVideoPlayer.src = data.url;
-        el.activeVideoPlayer.play();
+        el.activeVideoPlayer.load();
+        el.activeVideoPlayer.play().catch(() => {});
+        state.lastLoadedMp4Url = data.url;
+        state.lastLoadedVideoPath = data.output_path || data.url;
+        state.lastLoadedJobId = null;
         if (el.downloadVideoBtn) {
           el.downloadVideoBtn.href = data.url;
           el.downloadVideoBtn.download = data.filename || `video_${targetFps}fps.mp4`;
+        }
+        if (el.downloadMp4Btn) {
+          el.downloadMp4Btn.href = data.url;
+          el.downloadMp4Btn.style.display = 'inline-flex';
         }
       }
     } catch (err) {
@@ -2994,7 +3858,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function displayDirectPhoto(photoUrl, photoPath) {
+  function displayDirectPhoto(photoUrl, photoPath, photoUrls = []) {
     if (!el.photoShowcaseBox) return;
     state.lastPhotoPath = photoPath || photoUrl;
     if (el.mediaPlayerBox) el.mediaPlayerBox.style.display = 'none';
@@ -3006,8 +3870,49 @@ document.addEventListener('DOMContentLoaded', () => {
       el.downloadPhotoBtn.href = photoUrl;
       el.downloadPhotoBtn.download = (photoPath || 'photo.png').split(/[\\/]/).pop();
     }
+    if (el.photoBatchStrip) {
+      el.photoBatchStrip.innerHTML = '';
+      const list = Array.isArray(photoUrls) && photoUrls.length > 1 ? photoUrls : [];
+      if (list.length > 1) {
+        if (el.photoBatchCountBadge) el.photoBatchCountBadge.textContent = `${list.length} Fotoğraf`;
+        list.forEach((u, idx) => {
+          const itemBtn = document.createElement('button');
+          itemBtn.type = 'button';
+          itemBtn.className = 'photo-batch-item' + (idx === 0 ? ' active' : '');
+          itemBtn.title = `Varyasyon #${idx + 1} görselini büyüt`;
+
+          const thumb = document.createElement('img');
+          thumb.src = u;
+          thumb.alt = `Varyasyon ${idx + 1}`;
+          thumb.className = 'photo-batch-thumb';
+
+          const badge = document.createElement('span');
+          badge.className = 'photo-batch-label';
+          badge.textContent = `#${idx + 1}`;
+
+          itemBtn.appendChild(thumb);
+          itemBtn.appendChild(badge);
+          itemBtn.addEventListener('click', () => {
+            el.photoShowcaseImg.src = u;
+            if (el.downloadPhotoBtn) {
+              el.downloadPhotoBtn.href = u;
+              el.downloadPhotoBtn.download = u.split('/').pop() || `photo_${idx}.png`;
+            }
+            state.lastPhotoPath = u;
+            el.photoBatchStrip.querySelectorAll('.photo-batch-item').forEach(t => t.classList.remove('active'));
+            itemBtn.classList.add('active');
+          });
+          el.photoBatchStrip.appendChild(itemBtn);
+        });
+        if (el.photoBatchWrap) el.photoBatchWrap.style.display = 'block';
+        el.photoBatchStrip.style.display = 'grid';
+      } else {
+        if (el.photoBatchWrap) el.photoBatchWrap.style.display = 'none';
+        el.photoBatchStrip.style.display = 'none';
+      }
+    }
     if (el.photoActionBar) el.photoActionBar.style.display = 'flex';
-    appendLog(`[Fotoğraf Vitrini] 🎉 SDXL Lightning fotoğrafı başarıyla oluşturuldu ve vitrinde görüntülendi.`, 'success');
+    appendLog(`[Fotoğraf Vitrini] 🎉 Z-Image-Turbo fotoğrafı başarıyla oluşturuldu ve vitrinde görüntülendi.`, 'success');
     el.photoShowcaseBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
@@ -3202,6 +4107,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el.btnOpenEnhanceModal) {
       el.btnOpenEnhanceModal.style.display = playSrc ? 'inline-flex' : 'none';
     }
+    const btnEdRun = document.getElementById('btnOpenMediaEditor');
+    if (btnEdRun) btnEdRun.style.display = playSrc ? 'inline-flex' : 'none';
 
     if (run.video_url && el.downloadVideoBtn) {
       el.downloadVideoBtn.style.display = 'inline-flex';
@@ -3460,12 +4367,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return `⚠️ [Uyarı] ${str}`;
     }
 
-    // 12. FLUX.1 & SDXL Photo Mode Milestones
-    if (str.includes('flux1-schnell') || str.includes('Version: FLUX')) {
-      return `💎 [FLUX.1 Schnell] 12B Flow Transformer difüzyon motoru hazırlandı`;
+    // 12. Z-Image-Turbo Photo Mode Milestones
+    if (str.includes('z_image_turbo') || str.includes('Z-Image')) {
+      return `💎 [Z-Image-Turbo] Q8_0 GGUF difüzyon motoru hazırlandı`;
     }
-    if (str.includes('t5-v1_1-xxl') || str.includes('clip_l')) {
-      return `📝 [FLUX Dil Modeli] T5-XXL ve CLIP-L metin kodlayıcıları belleğe bağlandı`;
+    if (str.includes('Qwen3-4B')) {
+      return `📝 [Z-Image Dil Modeli] Qwen3-4B-Instruct metin kodlayıcısı belleğe bağlandı`;
     }
     if (str.includes('decoding 1 latents') || str.includes('latent 1 decoded') || str.includes('ae.safetensors')) {
       return `🎨 [Görsel Çözümleme] VAE çözücü tensörleri tam çözünürlüklü fotoğrafa dönüştürüyor...`;
@@ -3744,13 +4651,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function initCharacterModal() {
     if (!el.btnOpenNewCharModal) return;
+    let uploadedFacePath = '';
+    const charDropzone = document.getElementById('charFaceDropzone');
+    const charPreview = document.getElementById('charFacePreviewImg');
+
     el.btnOpenNewCharModal.addEventListener('click', () => {
       el.charIdInput.value = '';
       el.charNameInput.value = '';
       el.charRoleInput.value = '';
       el.charDescInput.value = '';
       el.charPromptSnippetInput.value = '';
-      el.charFaceName.textContent = 'Görsel seçilmedi';
+      uploadedFacePath = '';
+      el.charFaceName.textContent = 'Görsel seçin, sürükleyin veya Ctrl+V';
+      if (charPreview) { charPreview.src = ''; charPreview.style.display = 'none'; }
       el.characterModal.style.display = 'flex';
     });
 
@@ -3758,23 +4671,46 @@ document.addEventListener('DOMContentLoaded', () => {
     el.btnCancelCharModal.addEventListener('click', () => { el.characterModal.style.display = 'none'; });
     el.btnSelectCharFace.addEventListener('click', () => el.charFaceFileInput.click());
 
-    let uploadedFacePath = '';
-    el.charFaceFileInput.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
+    async function uploadCharFaceFile(file) {
       if (!file) return;
-      el.charFaceName.textContent = file.name;
+      el.charFaceName.textContent = file.name || 'pano.png';
       const fd = new FormData();
       fd.append('file', file);
       try {
         const res = await fetch('/api/upload', { method: 'POST', body: fd });
         const data = await res.json();
         if (data.success) {
-          uploadedFacePath = data.filepath;
+          uploadedFacePath = data.filepath || data.path;
+          if (charPreview) {
+            charPreview.src = data.preview_url || data.media_url || URL.createObjectURL(file);
+            charPreview.style.display = 'inline-block';
+          }
+        } else {
+          alert(data.error || 'Görsel yüklenemedi');
         }
       } catch (err) {
         alert(`Görsel yüklenemedi: ${err.message}`);
       }
+    }
+
+    el.charFaceFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (file) await uploadCharFaceFile(file);
     });
+
+    if (window.vtImageClipboard && charDropzone) {
+      window.vtImageClipboard.registerZone({
+        id: 'char_face',
+        label: 'Sabit Karakter Görseli',
+        container: charDropzone,
+        modal: el.characterModal,
+        pasteButton: document.getElementById('btnPasteCharFace'),
+        priority: 40,
+        enableDragDrop: true,
+        isEmpty: () => !uploadedFacePath,
+        onFile: (file) => uploadCharFaceFile(file)
+      });
+    }
 
     el.btnSaveCharacter.addEventListener('click', async () => {
       const name = el.charNameInput.value.trim();
@@ -4131,8 +5067,11 @@ document.addEventListener('DOMContentLoaded', () => {
           end_img: state.endImgPath || '',
           single_process: !!state.singleProcess,
           mode: state.mode || 'video',
-          photo_model: state.photoEngine || 'flux',
-          strength: state.strength !== undefined ? state.strength : 0.30,
+          photo_model: 'z_image_turbo',
+          batch_count: state.zImageBatchCount || 1,
+          vae_tiling: !!state.zImageVaeTiling,
+          vram_mode: state.zImageVramMode || 'offload',
+          strength: state.strength !== undefined ? state.strength : 0.60,
           fps: state.fps || 24
         };
         try {
@@ -4195,12 +5134,16 @@ document.addEventListener('DOMContentLoaded', () => {
           appendLog(`[Montaj Başarılı] Film oluşturuldu: ${data.filename} (${Math.round(data.file_size_bytes / 1024)} KB)`, 'success');
           el.stitchedResultBox.style.display = 'block';
           el.stitchedVideoPlayer.src = data.url;
+          el.stitchedVideoPlayer.dataset.videoPath = data.output_path || data.url;
+          el.stitchedVideoPlayer.dataset.sourceType = 'stitch';
           el.stitchedVideoPlayer.load();
           el.stitchedVideoPlayer.play().catch(() => {});
           el.downloadStitchedBtn.href = data.url;
+          el.downloadStitchedBtn.download = data.filename || 'film.mp4';
 
           state.lastLoadedVideoPath = data.output_path;
           state.lastLoadedMp4Url = data.url;
+          state.lastLoadedJobId = null;
 
           el.stitchedResultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } catch (err) {
@@ -4216,12 +5159,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el.btnPlayStitchedInMain) {
       el.btnPlayStitchedInMain.addEventListener('click', () => {
         if (el.stitchedVideoPlayer.src) {
-          el.activeVideoPlayer.src = el.stitchedVideoPlayer.src;
+          const stitchedSrc = el.stitchedVideoPlayer.getAttribute('src') || el.stitchedVideoPlayer.src;
+          const stitchedPath = el.stitchedVideoPlayer.dataset.videoPath || stitchedSrc;
+          el.activeVideoPlayer.src = stitchedSrc;
           el.activeVideoPlayer.load();
           el.activeVideoPlayer.play().catch(() => {});
           el.videoEmptyState.style.display = 'none';
-          el.downloadMp4Btn.href = el.stitchedVideoPlayer.src;
+          el.downloadMp4Btn.href = stitchedSrc;
           el.downloadMp4Btn.style.display = 'inline-flex';
+          if (el.btnOpenEnhanceModal) el.btnOpenEnhanceModal.style.display = 'inline-flex';
+          if (el.btnBoostFps) el.btnBoostFps.style.display = 'inline-flex';
+          state.lastLoadedMp4Url = stitchedSrc;
+          state.lastLoadedVideoPath = stitchedPath;
+          state.lastLoadedJobId = null;
           switchTab('liveMonitor');
           appendLog('[Kurgu] Birleştirilen film ana video oynatıcıya aktarıldı.', 'info');
         }
@@ -4387,20 +5337,21 @@ document.addEventListener('DOMContentLoaded', () => {
       state.autoFilmScenes = defaultScenes;
     }
 
-    if (el.btnSubmodeAutoFilm && el.btnSubmodeManualStitch) {
-      el.btnSubmodeAutoFilm.addEventListener('click', () => {
-        el.btnSubmodeAutoFilm.classList.add('active');
-        el.btnSubmodeManualStitch.classList.remove('active');
-        if (el.autoFilmContainer) el.autoFilmContainer.style.display = 'block';
-        if (el.manualStitchContainer) el.manualStitchContainer.style.display = 'none';
-      });
+    function switchMontajSubmode(submode) {
+      if (el.btnSubmodeAutoFilm) el.btnSubmodeAutoFilm.classList.toggle('active', submode === 'auto_film');
+      if (el.btnSubmodeManualStitch) el.btnSubmodeManualStitch.classList.toggle('active', submode === 'manual_stitch');
+      if (el.btnSubmodeMiniSeries) el.btnSubmodeMiniSeries.classList.toggle('active', submode === 'mini_series');
+      if (el.autoFilmContainer) el.autoFilmContainer.style.display = submode === 'auto_film' ? 'block' : 'none';
+      if (el.manualStitchContainer) el.manualStitchContainer.style.display = submode === 'manual_stitch' ? 'block' : 'none';
+      if (el.miniSeriesContainer) el.miniSeriesContainer.style.display = submode === 'mini_series' ? 'block' : 'none';
+    }
 
-      el.btnSubmodeManualStitch.addEventListener('click', () => {
-        el.btnSubmodeManualStitch.classList.add('active');
-        el.btnSubmodeAutoFilm.classList.remove('active');
-        if (el.autoFilmContainer) el.autoFilmContainer.style.display = 'none';
-        if (el.manualStitchContainer) el.manualStitchContainer.style.display = 'block';
-      });
+    if (el.btnSubmodeAutoFilm && el.btnSubmodeManualStitch) {
+      el.btnSubmodeAutoFilm.addEventListener('click', () => switchMontajSubmode('auto_film'));
+      el.btnSubmodeManualStitch.addEventListener('click', () => switchMontajSubmode('manual_stitch'));
+      if (el.btnSubmodeMiniSeries) {
+        el.btnSubmodeMiniSeries.addEventListener('click', () => switchMontajSubmode('mini_series'));
+      }
     }
 
     function saveScenes() {
@@ -4495,6 +5446,25 @@ document.addEventListener('DOMContentLoaded', () => {
         right.style.alignItems = 'center';
         right.style.gap = '8px';
 
+        const btnSceneAi = document.createElement('button');
+        btnSceneAi.type = 'button';
+        btnSceneAi.className = 'btn-tool btn-tool-ai-enhance btn-tool-scene-ai';
+        btnSceneAi.textContent = '✨ TR ➔ AI';
+        btnSceneAi.title = isFirst || baglanti !== 'zincir'
+          ? 'Bu sahnenin istemini Qwen 2.5 ile İngilizceye çevir/zenginleştir'
+          : 'Zincirleme devam sahnesi (-InitImg uyumlu) olarak Qwen 2.5 ile çevir/zenginleştir';
+        btnSceneAi.addEventListener('click', () => {
+          openAiPromptModal({
+            type: 'scene',
+            index: index,
+            textarea: textarea,
+            frames: frames,
+            frameRef: (!isFirst && baglanti === 'zincir') ? 'init_only' : 'none',
+            label: `Sahne ${index + 1}`,
+          });
+        });
+        right.appendChild(btnSceneAi);
+
         if (!isFirst) {
           const selectWrap = document.createElement('div');
           selectWrap.className = 'film-scene-select-wrap';
@@ -4575,6 +5545,155 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         saveScenes();
         renderScenes();
+      });
+    }
+
+    // Sabit Karakter / Ortam Notu Kalıcılığı
+    if (el.autoFilmCharacterNote) {
+      try {
+        const savedNote = localStorage.getItem('vt_auto_film_char_note');
+        if (savedNote !== null) el.autoFilmCharacterNote.value = savedNote;
+      } catch (_) {}
+      el.autoFilmCharacterNote.addEventListener('input', () => {
+        try {
+          localStorage.setItem('vt_auto_film_char_note', el.autoFilmCharacterNote.value);
+        } catch (_) {}
+      });
+    }
+
+    // Toplu Sahne Çevirici Butonu
+    if (el.btnAutoFilmBatchEnhance) {
+      el.btnAutoFilmBatchEnhance.addEventListener('click', () => {
+        const hasAny = (state.autoFilmScenes || []).some((sc) => (sc.prompt || '').trim().length > 0);
+        if (!hasAny) {
+          showFloatingToast('İstem Gerekli', 'Çevirmek için önce sahne kutularından en az birine Türkçe metin yazın.', 'error');
+          return;
+        }
+        openAiPromptModal({ type: 'batch_scenes' });
+      });
+    }
+
+    // Onay Kokpiti Revize AI Butonu
+    if (el.btnApprovalAiEnhance) {
+      el.btnApprovalAiEnhance.addEventListener('click', () => {
+        const idx = Math.max(0, (state.approvalWaitingScene || 1) - 1);
+        const sc = (state.autoFilmScenes || [])[idx] || {};
+        const isChain = idx > 0 && sc.baglanti === 'zincir';
+        openAiPromptModal({
+          type: 'approval',
+          frames: sc.frames || (isChain ? 192 : 209),
+          frameRef: isChain ? 'init_only' : 'none',
+          label: `Sahne ${idx + 1} Revizyon`,
+        });
+      });
+    }
+
+    // AI Çoklu Sahne Senaryo Yazarı Modalı
+    function closeAutoFilmAiWriterModal() {
+      if (el.autoFilmAiWriterModal) el.autoFilmAiWriterModal.style.display = 'none';
+    }
+
+    function syncAiFilmVariantPills() {
+      document.querySelectorAll('#aiFilmVariantGrid .btn-ai-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.aiFilmVariant === state.aiFilmModelVariant);
+      });
+    }
+
+    document.querySelectorAll('#aiFilmVariantGrid .btn-ai-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aiFilmModelVariant = btn.dataset.aiFilmVariant === 'uncensored' ? 'uncensored' : 'censored';
+        syncAiFilmVariantPills();
+      });
+    });
+
+    if (el.btnAutoFilmAiWriter) {
+      el.btnAutoFilmAiWriter.addEventListener('click', () => {
+        state.aiFilmModelVariant = state.aiModelVariant || 'censored';
+        syncAiFilmVariantPills();
+        if (el.autoFilmAiWriterModal) {
+          el.autoFilmAiWriterModal.style.display = 'flex';
+          if (el.aiFilmStoryInput) el.aiFilmStoryInput.focus();
+        }
+      });
+    }
+    if (el.btnCloseAutoFilmAiWriterModal) {
+      el.btnCloseAutoFilmAiWriterModal.addEventListener('click', closeAutoFilmAiWriterModal);
+    }
+    if (el.btnCancelAutoFilmAiWriterModal) {
+      el.btnCancelAutoFilmAiWriterModal.addEventListener('click', closeAutoFilmAiWriterModal);
+    }
+    if (el.autoFilmAiWriterModal) {
+      el.autoFilmAiWriterModal.addEventListener('click', (e) => {
+        if (e.target === el.autoFilmAiWriterModal) closeAutoFilmAiWriterModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && el.autoFilmAiWriterModal && el.autoFilmAiWriterModal.style.display !== 'none') {
+        closeAutoFilmAiWriterModal();
+      }
+    });
+
+    if (el.btnConfirmAutoFilmAiWriter) {
+      el.btnConfirmAutoFilmAiWriter.addEventListener('click', async () => {
+        const story = el.aiFilmStoryInput ? el.aiFilmStoryInput.value.trim() : '';
+        if (!story) {
+          showFloatingToast('Hikâye Gerekli', 'Lütfen çok sahneli senaryo üretmek için kısa bir Türkçe hikâye özeti yazın.', 'error');
+          if (el.aiFilmStoryInput) el.aiFilmStoryInput.focus();
+          return;
+        }
+
+        const btn = el.btnConfirmAutoFilmAiWriter;
+        const btnText = el.btnConfirmAutoFilmAiWriterText;
+        const origLabel = btnText ? btnText.textContent : '✨ Senaryoyu Üret ve Sahnelere Doldur';
+        try {
+          btn.disabled = true;
+          if (btnText) btnText.textContent = '⏳ Qwen 2.5 Senaryo Yazıyor...';
+
+          const resp = await fetch('/api/film/generate_script', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              story: story,
+              scene_count: parseInt(el.aiFilmSceneCount ? el.aiFilmSceneCount.value : '3', 10) || 3,
+              model_variant: state.aiFilmModelVariant || 'censored',
+              connection_mode: el.aiFilmConnectionMode ? el.aiFilmConnectionMode.value : 'zincir',
+              visual_style: el.aiFilmVisualStyle ? el.aiFilmVisualStyle.value : 'auto',
+              include_audio: el.chkAiFilmIncludeAudio ? el.chkAiFilmIncludeAudio.checked : true,
+            }),
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.success) {
+            showFloatingToast('Senaryo Hatası', data.error || 'Senaryo üretilemedi.', resp.status === 409 ? 'warning' : 'error', 6000);
+            return;
+          }
+
+          if (data.title && el.autoFilmTitle) {
+            el.autoFilmTitle.value = data.title;
+          }
+          if (el.autoFilmCharacterNote && data.character_note) {
+            el.autoFilmCharacterNote.value = data.character_note;
+            try {
+              localStorage.setItem('vt_auto_film_char_note', data.character_note);
+            } catch (_) {}
+          }
+          state.autoFilmScenes = data.scenes || [];
+          saveScenes();
+          renderScenes();
+          updateEstBadge();
+          closeAutoFilmAiWriterModal();
+
+          showFloatingToast(
+            '✨ Çok Sahneli Senaryo Hazır',
+            `${state.autoFilmScenes.length} sahne ${data.duration || ''}s içinde oluşturuldu ve Storyboard'a dolduruldu. VRAM sıfırlandı.`,
+            'success',
+            6000
+          );
+        } catch (err) {
+          showFloatingToast('Bağlantı Hatası', 'Sunucu ile iletişim kurulamadı: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          if (btnText) btnText.textContent = origLabel;
+        }
       });
     }
 
@@ -5196,6 +6315,15 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    function startFilmPolling(filmId) {
+      if (!filmId) return;
+      state.activeFilmId = filmId;
+      state.isFilmGenerating = true;
+      if (state.filmPollInterval) clearInterval(state.filmPollInterval);
+      state.filmPollInterval = setInterval(() => pollFilmStatus(filmId), 2500);
+      pollFilmStatus(filmId);
+    }
+
     async function pollFilmStatus(filmId) {
       try {
         const res = await fetch(`/api/film/status?film_id=${encodeURIComponent(filmId)}`);
@@ -5371,11 +6499,18 @@ document.addEventListener('DOMContentLoaded', () => {
             el.autoFilmApprovalCockpit.style.display = 'block';
           }
           const bekleyenSahne = film.bekleyen_sahne || aktifSahne;
+          state.approvalWaitingScene = bekleyenSahne;
           if (el.approvalSceneTitle) {
             el.approvalSceneTitle.textContent = `Sahne ${bekleyenSahne} / ${toplamSahne} Üretildi`;
           }
           if (el.approvalMetaInfo) {
-            el.approvalMetaInfo.textContent = `${film.adim || 6}/6 Adım • Video Önizleme Hazır`;
+            if (film.uyari) {
+              el.approvalMetaInfo.textContent = `⚠️ ${film.uyari}`;
+              el.approvalMetaInfo.style.color = '#f59e0b';
+            } else {
+              el.approvalMetaInfo.textContent = `${film.adim || 6}/6 Adım • Video Önizleme Hazır`;
+              el.approvalMetaInfo.style.color = '';
+            }
           }
           if (film.bekleyen_video_url && el.approvalVideoPlayer) {
             const currentSrc = el.approvalVideoPlayer.getAttribute('data-loaded-src') || '';
@@ -5440,6 +6575,8 @@ document.addEventListener('DOMContentLoaded', () => {
           if (film.video_url && el.stitchedResultBox && el.stitchedVideoPlayer) {
             el.stitchedResultBox.style.display = 'block';
             el.stitchedVideoPlayer.src = film.video_url;
+            el.stitchedVideoPlayer.dataset.videoPath = film.video_url;
+            el.stitchedVideoPlayer.dataset.sourceType = 'film';
             el.stitchedVideoPlayer.load();
             if (el.downloadStitchedBtn) el.downloadStitchedBtn.href = film.video_url;
             if (el.stitchedResultTitle) {
@@ -5447,7 +6584,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             el.stitchedResultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
+          if (typeof window.vtRefreshSeriesList === 'function') window.vtRefreshSeriesList();
         } else if (durum === 'hata' || durum === 'durduruldu') {
+          if (typeof window.vtRefreshSeriesList === 'function') window.vtRefreshSeriesList();
           clearInterval(state.filmPollInterval);
           state.filmPollInterval = null;
           state.isFilmGenerating = false;
@@ -5587,9 +6726,7 @@ document.addEventListener('DOMContentLoaded', () => {
           state.isFilmGenerating = true;
           appendLog(`[Otomatik Film Başladı] Görev ID: ${data.film_id}. Sahneler sırayla üretilip bağlanacak.`, 'success');
 
-          if (state.filmPollInterval) clearInterval(state.filmPollInterval);
-          state.filmPollInterval = setInterval(() => pollFilmStatus(data.film_id), 2500);
-          pollFilmStatus(data.film_id);
+          startFilmPolling(data.film_id);
 
         } catch (err) {
           stopFilmChronometer();
@@ -5765,6 +6902,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (film.durum === 'tamamlandi' && film.video_url && el.stitchedResultBox && el.stitchedVideoPlayer) {
           el.stitchedResultBox.style.display = 'block';
           el.stitchedVideoPlayer.src = film.video_url;
+          el.stitchedVideoPlayer.dataset.videoPath = film.video_url;
+          el.stitchedVideoPlayer.dataset.sourceType = 'film';
           if (el.downloadStitchedBtn) el.downloadStitchedBtn.href = film.video_url;
           if (el.stitchedResultTitle) {
             const netSure = Math.round(film.net_sure_sn || 0);
@@ -5776,14 +6915,129 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    window.vtShowToast = showFloatingToast;
+    window.vtOpenSeriesFilmMonitor = (filmId, scenes, title) => {
+      if (Array.isArray(scenes) && scenes.length > 0) {
+        state.autoFilmScenes = scenes.map((s, idx) => ({
+          id: s.id || `series_sc_${idx + 1}`,
+          name: s.name || `Sahne ${idx + 1}`,
+          frames: s.frames || 192,
+          baglanti: s.baglanti || 'kesme',
+          prompt: s.prompt || '',
+          anlatim_tr: s.anlatim_tr || {},
+        }));
+      }
+      switchMontajSubmode('auto_film');
+      if (el.autoFilmTitle && title) el.autoFilmTitle.value = title;
+      if (el.autoFilmProgressBox) el.autoFilmProgressBox.style.display = 'block';
+      if (el.autoFilmErrorCard) el.autoFilmErrorCard.style.display = 'none';
+      if (el.btnAutoFilmCancel) el.btnAutoFilmCancel.style.display = 'inline-flex';
+      if (el.btnAutoFilmStart) {
+        el.btnAutoFilmStart.disabled = true;
+        if (el.autoFilmSpinner) el.autoFilmSpinner.style.display = 'inline-block';
+      }
+      const totalSec = (state.autoFilmScenes || []).reduce((acc, s) => acc + ((s.frames || 192) / 24), 0) || 16;
+      startFilmChronometer(totalSec);
+      appendLog(`[Mini Dizi] '${title || 'Bölüm'}' canlandırması başlatıldı (Görev: ${filmId}).`, 'success');
+      startFilmPolling(filmId);
+    };
+
     renderScenes();
     checkExistingFilmStatus();
   }
 
   // --- 4. Enhance Video Modal System ---
+  const ENHANCE_PRESETS = {
+    cinema: {
+      scale: '1080p', fps: 60, miMode: 'rife', crf: 17,
+      aiUpscale: true, cas: true, sharpen: false, denoise: false,
+      deband: true, deshake: false, color: true, grain: true, audioNorm: true
+    },
+    social: {
+      scale: '1080p', fps: 60, miMode: 'framerate', crf: 17,
+      aiUpscale: false, cas: true, sharpen: false, denoise: false,
+      deband: false, deshake: false, color: true, grain: false, audioNorm: true
+    },
+    restore: {
+      scale: '1080p', fps: 24, miMode: 'mci', crf: 15,
+      aiUpscale: true, cas: true, sharpen: false, denoise: true,
+      deband: true, deshake: true, color: false, grain: false, audioNorm: false
+    },
+    archive4k: {
+      scale: '4k', fps: 60, miMode: 'rife', crf: 15,
+      aiUpscale: true, cas: true, sharpen: false, denoise: false,
+      deband: true, deshake: false, color: false, grain: false, audioNorm: true
+    }
+  };
+
+  function applyEnhancePreset(presetKey) {
+    const p = ENHANCE_PRESETS[presetKey];
+    if (!p) return;
+    state.selectedEnhanceScale = p.scale;
+    state.selectedEnhanceFps = p.fps;
+    state.selectedEnhanceMiMode = p.miMode;
+    state.selectedEnhanceCrf = p.crf;
+
+    document.querySelectorAll('#enhancePresetGrid .btn-enhance-preset').forEach(b => {
+      b.classList.toggle('active', b.dataset.enhancePreset === presetKey);
+    });
+    document.querySelectorAll('#enhanceModal .btn-enhance-pill[data-scale]').forEach(b => {
+      b.classList.toggle('active', b.dataset.scale === p.scale);
+    });
+    document.querySelectorAll('#enhanceModal .btn-fps-pill').forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.fps, 10) === p.fps);
+    });
+    document.querySelectorAll('#enhanceModal .btn-mimode-pill').forEach(b => {
+      b.classList.toggle('active', (b.dataset.mimode || 'mci') === p.miMode);
+    });
+    document.querySelectorAll('#enhanceModal .btn-crf-pill').forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.crf, 10) === p.crf);
+    });
+
+    const setChk = (id, val) => {
+      const box = document.getElementById(id);
+      if (box) box.checked = Boolean(val);
+    };
+    setChk('chkEnhanceAiUpscale', p.aiUpscale);
+    setChk('chkEnhanceCas', p.cas);
+    setChk('chkSharpen', p.sharpen);
+    setChk('chkEnhanceDenoise', p.denoise);
+    setChk('chkEnhanceDeband', p.deband);
+    setChk('chkEnhanceDeshake', p.deshake);
+    setChk('chkEnhanceColor', p.color);
+    setChk('chkEnhanceGrain', p.grain);
+    setChk('chkEnhanceAudioNorm', p.audioNorm);
+  }
+
   function initEnhanceModal() {
+    let enhanceTarget = { path: null, targetPlayer: 'main' };
+    window.vtOpenEnhanceForSource = (srcPath, targetPlayer = 'main') => {
+      enhanceTarget = { path: srcPath || null, targetPlayer };
+      if (el.enhanceStatusArea) el.enhanceStatusArea.style.display = 'none';
+      if (el.enhanceModal) el.enhanceModal.style.display = 'flex';
+    };
+    window.vtSyncEditedMainVideo = (url, outputPath) => {
+      state.lastLoadedMp4Url = url;
+      state.lastLoadedVideoPath = outputPath || url;
+      state.lastLoadedJobId = null;
+    };
+
+    document.querySelectorAll('#enhancePresetGrid .btn-enhance-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyEnhancePreset(btn.dataset.enhancePreset);
+      });
+    });
+
+    // Clear active preset highlight when user manually customizes any option
+    const clearPresetActive = () => {
+      document.querySelectorAll('#enhancePresetGrid .btn-enhance-preset').forEach(b => b.classList.remove('active'));
+    };
+    document.querySelectorAll('#enhanceModal .btn-enhance-pill, #enhanceModal .toggle-input').forEach(ctrl => {
+      ctrl.addEventListener('click', clearPresetActive);
+    });
     if (el.btnOpenEnhanceModal) {
       el.btnOpenEnhanceModal.addEventListener('click', () => {
+        enhanceTarget = { path: null, targetPlayer: 'main' };
         el.enhanceStatusArea.style.display = 'none';
         el.enhanceModal.style.display = 'flex';
       });
@@ -5801,26 +7055,42 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    document.querySelectorAll('.btn-enhance-pill').forEach(btn => {
+    document.querySelectorAll('#enhanceModal .btn-enhance-pill[data-scale]').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.btn-enhance-pill').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#enhanceModal .btn-enhance-pill[data-scale]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         state.selectedEnhanceScale = btn.dataset.scale;
       });
     });
 
-    document.querySelectorAll('.btn-fps-pill').forEach(btn => {
+    document.querySelectorAll('#enhanceModal .btn-fps-pill').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.btn-fps-pill').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#enhanceModal .btn-fps-pill').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         state.selectedEnhanceFps = parseInt(btn.dataset.fps, 10);
       });
     });
 
+    document.querySelectorAll('#enhanceModal .btn-mimode-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#enhanceModal .btn-mimode-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.selectedEnhanceMiMode = btn.dataset.mimode || 'mci';
+      });
+    });
+
+    document.querySelectorAll('#enhanceModal .btn-crf-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#enhanceModal .btn-crf-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.selectedEnhanceCrf = parseInt(btn.dataset.crf, 10) || 17;
+      });
+    });
+
     if (el.btnRunEnhance) {
       el.btnRunEnhance.addEventListener('click', async () => {
-        const videoSrc = el.activeVideoPlayer.src;
-        const videoPath = state.lastLoadedMp4Url || (state.lastLoadedVideoPath && !state.lastLoadedVideoPath.endsWith('.avi') ? state.lastLoadedVideoPath : null) || (videoSrc && videoSrc.includes('.mp4') ? videoSrc : null) || state.lastLoadedVideoPath || videoSrc;
+        const videoSrc = el.activeVideoPlayer.getAttribute('src') || el.activeVideoPlayer.src;
+        const videoPath = enhanceTarget.path || state.lastLoadedMp4Url || (state.lastLoadedVideoPath && !state.lastLoadedVideoPath.endsWith('.avi') ? state.lastLoadedVideoPath : null) || (videoSrc && videoSrc.includes('.mp4') ? videoSrc : null) || state.lastLoadedVideoPath || videoSrc;
         if (!videoPath) {
           alert('Lütfen önce yükseltmek istediğiniz videoyu oynatıcıda açın.');
           return;
@@ -5852,35 +7122,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         el.btnRunEnhance.disabled = true;
         if (el.enhanceStatusArea) el.enhanceStatusArea.style.display = 'flex';
-        if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = '6%';
-        if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = '6%';
-        if (el.enhanceStatusText) el.enhanceStatusText.textContent = `1/4: Çözünürlük Ölçekleniyor (${state.selectedEnhanceScale.toUpperCase()} Lanczos)...`;
+        if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = '2%';
+        if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = '2%';
+        if (el.enhanceStatusText) el.enhanceStatusText.textContent = `FFmpeg başlatılıyor (${state.selectedEnhanceScale.toUpperCase()} / ${state.selectedEnhanceFps} FPS)...`;
         setStepState(0, 'active');
-
-        const startTime = Date.now();
-        let currentPct = 6;
-        const timerInterval = setInterval(() => {
-          const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
-          if (el.enhElapsedTime) el.enhElapsedTime.textContent = `⏱️ Geçen Süre: ${elapsedSec}s`;
-
-          if (currentPct < 92) {
-            currentPct += (currentPct < 40 ? 4 : (currentPct < 70 ? 2.5 : 1));
-            const roundedPct = Math.round(currentPct);
-            if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = `${roundedPct}%`;
-            if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = `${roundedPct}%`;
-
-            if (roundedPct >= 25 && roundedPct < 55) {
-              setStepState(1, 'active');
-              if (el.enhanceStatusText) el.enhanceStatusText.textContent = `2/4: Akıcılık Arttırılıyor (${state.selectedEnhanceFps} FPS Enterpolasyonu)...`;
-            } else if (roundedPct >= 55 && roundedPct < 80) {
-              setStepState(2, 'active');
-              if (el.enhanceStatusText) el.enhanceStatusText.textContent = `3/4: Doku Detayı & Unsharp Mask Netleştiriliyor...`;
-            } else if (roundedPct >= 80) {
-              setStepState(3, 'active');
-              if (el.enhanceStatusText) el.enhanceStatusText.textContent = `4/4: MP4 Web Kodlama ve Faststart Muxing...`;
-            }
-          }
-        }, 250);
 
         appendLog(`[Kalite Yükseltme] Başlatıldı: ${state.selectedEnhanceScale} | ${state.selectedEnhanceFps} FPS | Netleştirme: ${el.chkSharpen?.checked}`);
 
@@ -5889,19 +7134,50 @@ document.addEventListener('DOMContentLoaded', () => {
             video_path: videoPath,
             scale_mode: state.selectedEnhanceScale,
             target_fps: state.selectedEnhanceFps,
-            sharpen: el.chkSharpen ? el.chkSharpen.checked : true
+            sharpen: el.chkSharpen ? el.chkSharpen.checked : false,
+            mi_mode: state.selectedEnhanceMiMode || 'mci',
+            denoise: el.chkEnhanceDenoise ? el.chkEnhanceDenoise.checked : false,
+            color_grade: el.chkEnhanceColor ? el.chkEnhanceColor.checked : false,
+            normalize_audio: el.chkEnhanceAudioNorm ? el.chkEnhanceAudioNorm.checked : false,
+            crf: state.selectedEnhanceCrf || 17,
+            ai_upscale: Boolean(document.getElementById('chkEnhanceAiUpscale')?.checked),
+            cas_sharpen: document.getElementById('chkEnhanceCas') ? document.getElementById('chkEnhanceCas').checked : true,
+            deband: Boolean(document.getElementById('chkEnhanceDeband')?.checked),
+            deshake: Boolean(document.getElementById('chkEnhanceDeshake')?.checked),
+            film_grain: Boolean(document.getElementById('chkEnhanceGrain')?.checked),
+            async: true
           };
           const res = await fetch('/api/enhance_video', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
-          const data = await res.json();
-          if (!data.success) {
-            throw new Error(data.error || 'Yükseltme başarısız');
+          const initData = await res.json();
+          if (!res.ok || !initData.success) {
+            throw new Error(initData.error || 'Yükseltme başarısız');
           }
 
-          clearInterval(timerInterval);
+          const data = initData.async && initData.task_id
+            ? await pollPostprocessTask(initData.task_id, {
+                logPrefix: 'Kalite Yükseltme',
+                onProgress: (st) => {
+                  const roundedPct = Math.max(2, Math.round(st.percent || 0));
+                  if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = `${roundedPct}%`;
+                  if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = `${roundedPct}%`;
+                  if (el.enhElapsedTime) {
+                    el.enhElapsedTime.textContent = `⏱️ Geçen: ${formatEtaSeconds(st.elapsed_sec)} • Kalan: ${formatEtaSeconds(st.eta_sec)}`;
+                  }
+                  if (el.enhanceStatusText) {
+                    el.enhanceStatusText.textContent = `Kare: ${st.frame || 0}/${st.total_frames || '?'} • Hız: ${st.fps || 0} fps (${st.speed || '-'})`;
+                  }
+                  if (roundedPct < 25) setStepState(0, 'active');
+                  else if (roundedPct < 55) setStepState(1, 'active');
+                  else if (roundedPct < 80) setStepState(2, 'active');
+                  else setStepState(3, 'active');
+                }
+              })
+            : initData;
+
           setStepState(3, 'done');
           if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = '100%';
           if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = '100%';
@@ -5911,21 +7187,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
           setTimeout(() => {
             if (el.enhanceModal) el.enhanceModal.style.display = 'none';
-            if (el.activeVideoPlayer) {
-              el.activeVideoPlayer.src = data.url;
-              el.activeVideoPlayer.load();
-              el.activeVideoPlayer.play().catch(() => {});
+            if (enhanceTarget.targetPlayer === 'stitched' && el.stitchedVideoPlayer) {
+              el.stitchedVideoPlayer.src = data.url;
+              el.stitchedVideoPlayer.dataset.videoPath = data.output_path || data.url;
+              el.stitchedVideoPlayer.load();
+              el.stitchedVideoPlayer.play().catch(() => {});
+              if (el.downloadStitchedBtn) {
+                el.downloadStitchedBtn.href = data.url;
+                el.downloadStitchedBtn.download = data.filename || 'enhanced.mp4';
+              }
+            } else {
+              if (el.activeVideoPlayer) {
+                el.activeVideoPlayer.src = data.url;
+                el.activeVideoPlayer.load();
+                el.activeVideoPlayer.play().catch(() => {});
+              }
+              if (el.downloadMp4Btn) {
+                el.downloadMp4Btn.href = data.url;
+                el.downloadMp4Btn.style.display = 'inline-flex';
+              }
+              state.lastLoadedMp4Url = data.url;
+              state.lastLoadedVideoPath = data.output_path;
+              state.lastLoadedJobId = null;
             }
-            if (el.downloadMp4Btn) {
-              el.downloadMp4Btn.href = data.url;
-              el.downloadMp4Btn.style.display = 'inline-flex';
-            }
-            state.lastLoadedMp4Url = data.url;
-            state.lastLoadedVideoPath = data.output_path;
             fetchRuns();
           }, 800);
         } catch (err) {
-          clearInterval(timerInterval);
           appendLog(`[Hata] Kalite yükseltme başarısız: ${err.message}`, 'error');
           alert(`Kalite yükseltme hatası: ${err.message}`);
         } finally {
@@ -5971,6 +7258,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // Setup 4 Slots
     for (let i = 0; i < 4; i++) {
       setupCollageSlot(i);
+    }
+
+    const btnPasteCollage = document.getElementById('btnPasteCollageClipboard');
+    if (btnPasteCollage && window.vtImageClipboard) {
+      btnPasteCollage.addEventListener('click', (e) => {
+        e.preventDefault();
+        const emptyIdx = state.collageImages.findIndex((img) => !img);
+        window.vtImageClipboard.pasteToZone(`collage_${emptyIdx >= 0 ? emptyIdx : 0}`);
+      });
     }
 
     // Layout buttons
@@ -6077,6 +7373,18 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCollageCanvas();
       });
     }
+
+    if (window.vtImageClipboard) {
+      window.vtImageClipboard.registerZone({
+        id: `collage_${index}`,
+        label: `Kolaj ${index + 1}. Yuva`,
+        container: dropzone,
+        modal: el.collageModal,
+        priority: 30 + index,
+        isEmpty: () => !state.collageImages[index],
+        onFile: (file) => loadCollageSlotFile(index, file)
+      });
+    }
   }
 
   function loadCollageSlotFile(index, file) {
@@ -6154,8 +7462,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const aspectMap = {
         '640x384': '16:9 Yatay',
         '384x640': '9:16 Dikey',
-        '1024x768': '4:3 FLUX',
-        '768x1024': '3:4 FLUX'
+        '1344x768': '16:9 Z-Image',
+        '768x1344': '9:16 Z-Image'
       };
       aspectBadge.textContent = aspectMap[`${cw}x${ch}`] || 'Özel Oran';
     }
@@ -6385,8 +7693,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function savePersistedInputs() {
     const payload = {
       mode: state.mode || 'video',
-      photoEngine: state.photoEngine || 'flux',
-      strength: state.strength !== undefined ? state.strength : 0.30,
+      photoEngine: 'z_image_turbo',
+      zImageBatchCount: state.zImageBatchCount || 1,
+      zImageVaeTiling: !!state.zImageVaeTiling,
+      zImageVramMode: state.zImageVramMode || 'offload',
+      savedVideoWidth: state.savedVideoWidth || 640,
+      savedVideoHeight: state.savedVideoHeight || 384,
+      savedPhotoWidth: state.savedPhotoWidth || 768,
+      savedPhotoHeight: state.savedPhotoHeight || 1344,
+      strength: state.strength !== undefined ? state.strength : 0.60,
       prompt: el.promptInput ? el.promptInput.value : '',
       frames: state.frames,
       fps: state.fps || 24,
@@ -6397,7 +7712,11 @@ document.addEventListener('DOMContentLoaded', () => {
       audioEnabled: state.audioEnabled,
       voice: el.audioVoice ? el.audioVoice.value : '',
       action: el.audioAction ? el.audioAction.value : '',
-      ambience: el.audioAmbience ? el.audioAmbience.value : ''
+      ambience: el.audioAmbience ? el.audioAmbience.value : '',
+      autoVoiceAfterGen: el.chkAutoVoiceAfterGen ? el.chkAutoVoiceAfterGen.checked : true,
+      voiceTone: el.quickVoiceTone ? el.quickVoiceTone.value : 'natural',
+      voiceEmotion: el.quickVoiceEmotion ? el.quickVoiceEmotion.value : '0.65',
+      voiceMixMode: el.quickVoiceMixMode ? el.quickVoiceMixMode.value : 'mix'
     };
     try {
       localStorage.setItem('vt_studio_inputs', JSON.stringify(payload));
@@ -6409,11 +7728,25 @@ document.addEventListener('DOMContentLoaded', () => {
       const saved = localStorage.getItem('vt_studio_inputs');
       if (saved) {
         const d = JSON.parse(saved);
+        if (d.savedVideoWidth && d.savedVideoHeight) {
+          state.savedVideoWidth = d.savedVideoWidth;
+          state.savedVideoHeight = d.savedVideoHeight;
+        }
+        if (d.savedPhotoWidth && d.savedPhotoHeight) {
+          state.savedPhotoWidth = d.savedPhotoWidth;
+          state.savedPhotoHeight = d.savedPhotoHeight;
+        }
+        if (d.zImageBatchCount) setZImageBatchCount(d.zImageBatchCount);
+        if (d.zImageVramMode && el.zImageVramSelect) {
+          state.zImageVramMode = d.zImageVramMode === 'full' ? 'full' : 'offload';
+          el.zImageVramSelect.value = state.zImageVramMode;
+        }
+        if (d.zImageVaeTiling !== undefined && el.chkZImageVaeTiling) {
+          state.zImageVaeTiling = !!d.zImageVaeTiling;
+          el.chkZImageVaeTiling.checked = state.zImageVaeTiling;
+        }
         if (d.mode && (d.mode === 'photo' || d.mode === 'video')) {
           setProductionMode(d.mode);
-        }
-        if (d.photoEngine && (d.photoEngine === 'flux' || d.photoEngine === 'sdxl')) {
-          setPhotoEngine(d.photoEngine);
         }
         if (d.strength !== undefined) {
           setStrengthValue(d.strength);
@@ -6443,7 +7776,10 @@ document.addEventListener('DOMContentLoaded', () => {
           updateTimeSliceLabels();
           updateModeTabLabels();
         }
-        if (d.width && d.height) setResolution(d.width, d.height);
+        if (d.width && d.height) {
+          setResolution(d.width, d.height);
+          syncResolutionUI(d.width, d.height);
+        }
         if (d.isSeedLocked && d.seed !== undefined && d.seed !== null && d.seed !== -1) {
           applySeedLockState(true, d.seed);
         } else {
@@ -6452,9 +7788,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (d.audioEnabled !== undefined && el.audioToggle) {
           el.audioToggle.checked = d.audioEnabled;
           state.audioEnabled = d.audioEnabled;
+          if (el.audioModeLabel) el.audioModeLabel.textContent = d.audioEnabled ? 'Sesli Üretim' : 'Sessiz / Mute';
           if (el.audioFieldsContainer) el.audioFieldsContainer.style.display = d.audioEnabled ? 'flex' : 'none';
         }
         if (d.voice && el.audioVoice) el.audioVoice.value = d.voice;
+        if (d.action && el.audioAction) el.audioAction.value = d.action;
+        if (d.ambience && el.audioAmbience) el.audioAmbience.value = d.ambience;
+        if (d.autoVoiceAfterGen !== undefined && el.chkAutoVoiceAfterGen) {
+          el.chkAutoVoiceAfterGen.checked = d.autoVoiceAfterGen;
+        }
+        if (d.voiceTone && el.quickVoiceTone) el.quickVoiceTone.value = d.voiceTone;
+        if (d.voiceEmotion && el.quickVoiceEmotion) el.quickVoiceEmotion.value = d.voiceEmotion;
+        if (d.voiceMixMode && el.quickVoiceMixMode) el.quickVoiceMixMode.value = d.voiceMixMode;
         if (d.action && el.audioAction) el.audioAction.value = d.action;
         if (d.ambience && el.audioAmbience) el.audioAmbience.value = d.ambience;
 

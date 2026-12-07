@@ -30,6 +30,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -47,6 +48,7 @@ RUNS_DIR = ROOT / "runs"
 JOBS_DIR = RUNS_DIR / "studio_jobs"
 MCP_JOBS_DIR = RUNS_DIR / "mcp_jobs"
 FILM_JOBS_DIR = RUNS_DIR / "film_jobs"
+SERIES_DIR = RUNS_DIR / "series"
 MONTAJ_DIR = RUNS_DIR / "montaj"
 ENHANCE_DIR = RUNS_DIR / "enhanced"
 GIRDI_DIR = ROOT / "girdi"
@@ -71,8 +73,23 @@ except ImportError:
 _active_film_thread: threading.Thread | None = None
 _active_film_id: str | None = None
 
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from studio import audio_ai, llm_bridge, media_editor, postprocess_parallel, series_ai, series_manager, series_routes
+from studio.llm_bridge import (
+    ALLOWED_FRAME_REFS,
+    ALLOWED_MODEL_VARIANTS,
+    ALLOWED_PROMPT_MODES,
+    ALLOWED_VISUAL_STYLES,
+    build_qwen_system_prompt,
+    check_llm_ready,
+    parse_qwen_film_script,
+)
+
 # Ensure runtime directories exist
 JOBS_DIR.mkdir(parents=True, exist_ok=True)
+SERIES_DIR.mkdir(parents=True, exist_ok=True)
 FILM_JOBS_DIR.mkdir(parents=True, exist_ok=True)
 GIRDI_DIR.mkdir(parents=True, exist_ok=True)
 MONTAJ_DIR.mkdir(parents=True, exist_ok=True)
@@ -105,16 +122,13 @@ FILES = [
     "minimax_h3_audio_vae_fp32.safetensors",
 ]
 
-SDXL_LIGHTNING_MODEL = MODEL_DIR / "RealVisXL_V5.0_Lightning_fp16.safetensors"
+Z_IMAGE_DIR = MODEL_DIR / "z_image_turbo"
+Z_IMAGE_DIT = Z_IMAGE_DIR / "z_image_turbo-Q8_0.gguf"
+Z_IMAGE_LLM = Z_IMAGE_DIR / "Qwen3-4B-Instruct-2507-Q8_0.gguf"
+Z_IMAGE_VAE = Z_IMAGE_DIR / "ae.safetensors"
 
-FLUX_DIR = MODEL_DIR / "flux"
-FLUX_DIT = FLUX_DIR / "flux1-schnell-Q4_K_S.gguf"
-FLUX_CLIP = FLUX_DIR / "clip_l.safetensors"
-FLUX_T5 = FLUX_DIR / "t5-v1_1-xxl-encoder-Q4_K_M.gguf"
-FLUX_VAE = FLUX_DIR / "ae.safetensors"
-
-def check_flux_ready() -> bool:
-    return all(f.exists() for f in [FLUX_DIT, FLUX_CLIP, FLUX_T5, FLUX_VAE])
+def check_z_image_ready() -> bool:
+    return all(f.exists() for f in [Z_IMAGE_DIT, Z_IMAGE_LLM, Z_IMAGE_VAE])
 
 VALID_FRAMES = [56, 73, 90, 107, 124, 141, 158, 175, 192, 209, 226, 243]
 DEFAULT_PORT = 7860
@@ -221,6 +235,152 @@ def is_safe_subpath(target_path: Path, allowed_roots: list) -> bool:
         except (ValueError, OSError):
             continue
     return False
+
+
+def resolve_media_path(raw_path: str, allowed_roots: list | None = None) -> Path | None:
+    """Normalizes a media URL, relative path, or file path and validates it against allowed_roots."""
+    if not raw_path:
+        return None
+    s = str(raw_path).strip()
+    if not s:
+        return None
+
+    # Strip full HTTP(S) origin if browser passed element.src instead of relative URL
+    if s.startswith("http://") or s.startswith("https://"):
+        parsed = urllib.parse.urlparse(s)
+        s = parsed.path or ""
+
+    # Strip query strings / fragments and decode %XX sequences
+    s = s.split("?", 1)[0].split("#", 1)[0]
+    s = urllib.parse.unquote(s).replace("\\", "/").strip()
+    if not s:
+        return None
+
+    if s.startswith("/media/runs/"):
+        cand = RUNS_DIR / s[len("/media/runs/") :]
+    elif s.startswith("/media/girdi/"):
+        cand = GIRDI_DIR / s[len("/media/girdi/") :]
+    elif s.startswith("/media/montaj/"):
+        cand = MONTAJ_DIR / s[len("/media/montaj/") :]
+    elif s.startswith("/media/enhanced/"):
+        cand = ENHANCE_DIR / s[len("/media/enhanced/") :]
+    elif s.startswith("/media/studio_jobs/"):
+        cand = RUNS_DIR / s[len("/media/") :]
+    elif s.startswith("/media/"):
+        sub = s[len("/media/") :]
+        cand_runs = RUNS_DIR / sub
+        cand_girdi = GIRDI_DIR / sub
+        cand = cand_runs if cand_runs.exists() or not cand_girdi.exists() else cand_girdi
+    elif s.startswith("runs/") or s.startswith("girdi/"):
+        cand = ROOT / s
+    else:
+        cand = Path(s)
+        if not cand.is_absolute():
+            cand = ROOT / cand
+
+    roots = allowed_roots if allowed_roots is not None else [RUNS_DIR, GIRDI_DIR]
+    if not is_safe_subpath(cand, roots):
+        return None
+    return cand
+
+
+    try:
+        os.unlink(tmp_file)
+    except OSError:
+        pass
+
+
+def _is_gpu_busy_for_llm() -> bool:
+    """Returns True if a GPU job or active film render is running (allows onay_bekliyor pause)."""
+    if get_active_job():
+        return True
+    if _active_film_thread and _active_film_thread.is_alive():
+        if _active_film_id:
+            durum_f = FILM_JOBS_DIR / _active_film_id / "film_durum.json"
+            if durum_f.is_file():
+                try:
+                    st = json.loads(durum_f.read_text(encoding="utf-8")).get("durum")
+                    if st == "onay_bekliyor":
+                        return False
+                except Exception:
+                    pass
+        return True
+    return False
+
+
+def _run_qwen_cli(system_prompt: str, user_prompt: str, model_variant: str = "censored", max_tokens: int = 512, temperature: float = 0.6):
+    return llm_bridge.run_qwen_cli(
+        system_prompt,
+        user_prompt,
+        model_variant=model_variant,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        subprocess_run=subprocess.run,
+    )
+
+
+def enhance_prompt_with_qwen(
+    prompt: str,
+    mode: str = "cinematic",
+    frames: int = 209,
+    frame_ref: str = "none",
+    visual_style: str = "auto",
+    include_audio: bool = True,
+    model_variant: str = "censored",
+    character_context: str = "",
+):
+    return llm_bridge.enhance_prompt_with_qwen(
+        prompt=prompt,
+        mode=mode,
+        frames=frames,
+        frame_ref=frame_ref,
+        visual_style=visual_style,
+        include_audio=include_audio,
+        model_variant=model_variant,
+        character_context=character_context,
+        is_gpu_busy_fn=_is_gpu_busy_for_llm,
+        qwen_runner=_run_qwen_cli,
+    )
+
+
+def _launch_film_job(senaryo: dict) -> str:
+    """Starts an automatic multi-scene film job in background and returns film_id."""
+    global _active_film_id, _active_film_thread
+    film_id = time.strftime("film_%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:6]
+    film_dir = FILM_JOBS_DIR / film_id
+    film_dir.mkdir(parents=True, exist_ok=True)
+
+    def _worker():
+        global _active_film_id
+        _active_film_id = film_id
+        try:
+            clean_system_memory()
+            if otomatik_film:
+                otomatik_film.film_uret(senaryo, cikti_klasoru=film_dir, film_id=film_id)
+        except Exception as e:
+            try:
+                (film_dir / "film_durum.json").write_text(
+                    json.dumps({"film_id": film_id, "durum": "hata", "hata": str(e)}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+            except Exception:
+                pass
+        finally:
+            if _active_film_id == film_id:
+                _active_film_id = None
+
+    _active_film_thread = threading.Thread(target=_worker, daemon=True)
+    _active_film_thread.start()
+    return film_id
+
+
+def _is_gpu_postprocess_busy() -> bool:
+    """Prevents two simultaneous GPU RIFE or Real-ESRGAN jobs from exhausting VRAM."""
+    with _postprocess_lock:
+        return any(
+            t.get("status") == "running" and t.get("uses_gpu")
+            for t in _postprocess_tasks.values()
+        )
 
 
 def find_ffmpeg() -> str | None:
@@ -341,6 +501,53 @@ def check_audio_stream(video_path: Path) -> bool:
         return False
 
 
+def get_video_info(video_path: Path) -> tuple[float, float]:
+    """Returns (duration_sec, fps) using ffprobe, or (0.0, 24.0) on failure."""
+    ffmpeg_bin = find_ffmpeg()
+    if not ffmpeg_bin:
+        return 0.0, 24.0
+    ffprobe_bin = str(Path(ffmpeg_bin).parent / ("ffprobe.exe" if sys.platform == "win32" else "ffprobe"))
+    if not Path(ffprobe_bin).exists():
+        ffprobe_bin = "ffprobe"
+    try:
+        res = subprocess.run(
+            [
+                ffprobe_bin, "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=r_frame_rate,duration:format=duration",
+                "-of", "json",
+                str(video_path.resolve()),
+            ],
+            capture_output=True, text=True, timeout=10, creationflags=CF
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return 0.0, 24.0
+        info = json.loads(res.stdout)
+        dur = 0.0
+        fps = 24.0
+        streams = info.get("streams") or []
+        if streams:
+            st = streams[0]
+            if st.get("duration"):
+                dur = float(st["duration"])
+            rate = str(st.get("r_frame_rate") or "")
+            if "/" in rate:
+                num, den = rate.split("/", 1)
+                if float(den) > 0:
+                    fps = float(num) / float(den)
+            elif rate:
+                fps = float(rate)
+        if dur <= 0 and info.get("format", {}).get("duration"):
+            dur = float(info["format"]["duration"])
+        return max(0.0, dur), max(1.0, fps)
+    except Exception:
+        return 0.0, 24.0
+
+
+_postprocess_tasks: dict[str, dict] = {}
+_postprocess_lock = threading.Lock()
+
+
 def stitch_video_clips(clip_paths: list[Path], output_path: Path) -> tuple[bool, Path | None, str | None]:
     """Stitches multiple video clips into a single video file using FFmpeg filter_complex concat."""
     ffmpeg_bin = find_ffmpeg()
@@ -422,6 +629,16 @@ def enhance_video(
     target_fps: int = 60,
     sharpen: bool = True,
     mi_mode: str = "mci",
+    denoise: bool = False,
+    color_grade: bool = False,
+    normalize_audio: bool = False,
+    crf: int = 17,
+    ai_upscale: bool = False,
+    cas_sharpen: bool = False,
+    deband: bool = False,
+    deshake: bool = False,
+    film_grain: bool = False,
+    progress_cb=None,
 ) -> tuple[bool, Path | None, str | None]:
     """Upscales video using Lanczos interpolation, applies unsharp mask, and optionally interpolates FPS with FFmpeg minterpolate."""
     ffmpeg_bin = find_ffmpeg()
@@ -451,55 +668,241 @@ def enhance_video(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    vf_filters = []
-    if scale_mode == "1080p":
-        vf_filters.append("scale='if(gt(iw,ih),1920,-2)':'if(gt(iw,ih),-2,1920)':flags=lanczos")
-    elif scale_mode == "4k":
-        vf_filters.append("scale='if(gt(iw,ih),3840,-2)':'if(gt(iw,ih),-2,3840)':flags=lanczos")
-    elif scale_mode == "720p":
-        vf_filters.append("scale='if(gt(iw,ih),1280,-2)':'if(gt(iw,ih),-2,1280)':flags=lanczos")
-
-    if sharpen:
-        vf_filters.append("unsharp=5:5:0.8:3:3:0.4")
-
-    if target_fps > 0 and target_fps != 24:
-        mode_val = "mci" if mi_mode == "mci" else "blend"
-        if mode_val == "mci":
-            vf_filters.append(f"minterpolate=fps={target_fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1")
-        elif mode_val == "blend":
-            vf_filters.append(f"minterpolate=fps={target_fps}:mi_mode=blend")
-        else:
-            vf_filters.append(f"framerate=fps={target_fps}")
-
-    vf_str = ",".join(vf_filters) if vf_filters else "null"
     has_audio = check_audio_stream(input_path)
+    duration_sec, src_fps = get_video_info(input_path)
+    eff_fps = target_fps if (target_fps > 0 and target_fps != 24) else src_fps
+    expected_frames = max(1, int(round(duration_sec * eff_fps))) if duration_sec > 0 else 0
+    crf_val = max(12, min(28, int(crf)))
 
-    cmd = [
-        ffmpeg_bin, "-y",
-        "-i", str(input_path.resolve()),
-        "-vf", vf_str,
-        "-c:v", "libx264",
-        "-crf", "17",
-        "-preset", "fast",
-        "-pix_fmt", "yuv420p",
-    ]
-    if has_audio:
-        cmd.extend(["-c:a", "aac", "-b:a", "192k"])
-    cmd.extend([
-        "-movflags", "+faststart",
-        str(output_path.resolve())
-    ])
-
+    # Optional AI Super-Resolution (Real-ESRGAN GPU) pre-pass when enabled
+    ai_tmp_ctx = None
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=600, creationflags=CF)
-        if res.returncode == 0 and output_path.exists() and output_path.stat().st_size > 500:
-            return True, output_path, None
-        err_msg = res.stderr[-500:].strip() if res.stderr else f"Çıkış kodu {res.returncode}"
-        return False, None, f"FFmpeg kalite yükseltme hatası: {err_msg}"
-    except subprocess.TimeoutExpired:
-        return False, None, "Kalite yükseltme işlemi zaman aşımına uğradı (600 sn)."
-    except Exception as e:
-        return False, None, str(e)
+        if ai_upscale:
+            ai_tmp_ctx = tempfile.TemporaryDirectory(prefix="vt_esr_stage_")
+            esr_out = Path(ai_tmp_ctx.name) / "esr_upscaled.mp4"
+            ok_esr, esr_path, err_esr = postprocess_parallel.run_realesrgan_gpu(
+                root_dir=ROOT,
+                ffmpeg_bin=ffmpeg_bin,
+                input_path=input_path,
+                output_path=esr_out,
+                src_fps=src_fps,
+                duration_sec=duration_sec,
+                has_audio=has_audio,
+                scale_mode=scale_mode,
+                crf_val=crf_val,
+                progress_cb=progress_cb,
+            )
+            if not ok_esr or not esr_path:
+                return False, None, err_esr or "Real-ESRGAN AI büyütme başarısız oldu."
+            # If no FPS interpolation or extra FFmpeg filters requested, finish right away
+            if (target_fps <= 0 or target_fps == 24) and not any([denoise, deband, deshake, color_grade, cas_sharpen, sharpen, film_grain, normalize_audio]):
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(esr_path), str(output_path))
+                return True, output_path, None
+            input_path = esr_path
+            scale_mode = "none"  # already upscaled by Real-ESRGAN
+
+        vf_filters = []
+        if deshake:
+            vf_filters.append("deshake")
+        if denoise:
+            vf_filters.append("hqdn3d=1.5:1.5:6:6")
+        if deband:
+            vf_filters.append("gradfun=strength=1.2:radius=16")
+
+        vf_post_filters = []
+        if scale_mode == "1080p":
+            vf_post_filters.append("scale='if(gt(iw,ih),1920,-2)':'if(gt(iw,ih),-2,1920)':flags=lanczos")
+        elif scale_mode == "4k":
+            vf_post_filters.append("scale='if(gt(iw,ih),3840,-2)':'if(gt(iw,ih),-2,3840)':flags=lanczos")
+        elif scale_mode == "720p":
+            vf_post_filters.append("scale='if(gt(iw,ih),1280,-2)':'if(gt(iw,ih),-2,1280)':flags=lanczos")
+
+        if color_grade:
+            vf_post_filters.append("eq=contrast=1.06:saturation=1.10")
+        if cas_sharpen:
+            vf_post_filters.append("cas=strength=0.45")
+        elif sharpen:
+            # Avoid double-sharpening halos when CAS is already active
+            vf_post_filters.append("unsharp=5:5:0.8:3:3:0.4")
+        if film_grain:
+            vf_post_filters.append("noise=alls=4:allf=t")
+
+        # RIFE v4.6 AI (GPU Vulkan)
+        if target_fps > 0 and target_fps != 24 and mi_mode == "rife":
+            pre_rife_filters = list(vf_filters) + vf_post_filters
+            return postprocess_parallel.run_rife_gpu(
+                root_dir=ROOT,
+                ffmpeg_bin=ffmpeg_bin,
+                input_path=input_path,
+                output_path=output_path,
+                target_fps=target_fps,
+                src_fps=src_fps,
+                duration_sec=duration_sec,
+                has_audio=has_audio,
+                vf_post_filters=pre_rife_filters,
+                normalize_audio=normalize_audio,
+                crf_val=crf_val,
+                progress_cb=progress_cb,
+            )
+
+        # Run motion interpolation at source resolution before upscaling to avoid 4K CPU timeouts
+        if target_fps > 0 and target_fps != 24:
+            if mi_mode == "mci":
+                vf_filters.append(f"minterpolate=fps={target_fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1")
+            elif mi_mode == "blend":
+                vf_filters.append(f"minterpolate=fps={target_fps}:mi_mode=blend")
+            else:
+                vf_filters.append(f"framerate=fps={target_fps}")
+
+        vf_filters.extend(vf_post_filters)
+        vf_str = ",".join(vf_filters) if vf_filters else "null"
+
+        # Use multi-core parallel segment processing for slow single-threaded MCI on videos >= 8s
+        if target_fps > 0 and target_fps != 24 and mi_mode == "mci" and duration_sec >= 8.0:
+            return postprocess_parallel.run_parallel_mci(
+                ffmpeg_bin=ffmpeg_bin,
+                input_path=input_path,
+                output_path=output_path,
+                vf_str=vf_str,
+                duration_sec=duration_sec,
+                expected_frames=expected_frames,
+                has_audio=has_audio,
+                normalize_audio=normalize_audio,
+                crf_val=crf_val,
+                progress_cb=progress_cb,
+            )
+
+        use_nvenc = (mi_mode == "framerate") and postprocess_parallel.has_nvenc(ffmpeg_bin)
+        cmd = [
+            ffmpeg_bin, "-y",
+            "-i", str(input_path.resolve()),
+            "-vf", vf_str,
+        ]
+        if use_nvenc:
+            cmd.extend(["-c:v", "h264_nvenc", "-preset", "p4", "-cq", str(crf_val), "-pix_fmt", "yuv420p"])
+        else:
+            cmd.extend(["-c:v", "libx264", "-crf", str(crf_val), "-preset", "fast", "-pix_fmt", "yuv420p"])
+        if has_audio:
+            if normalize_audio:
+                cmd.extend(["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"])
+            cmd.extend(["-c:a", "aac", "-b:a", "192k"])
+        cmd.extend([
+            "-movflags", "+faststart",
+            "-progress", "pipe:1",
+            "-nostats",
+            str(output_path.resolve())
+        ])
+
+        t0 = time.time()
+        stderr_lines: list[str] = []
+        timed_out = False
+        proc = None
+
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                creationflags=CF,
+            )
+
+            def _drain_stderr():
+                if not proc or not proc.stderr:
+                    return
+                for line in proc.stderr:
+                    stderr_lines.append(line)
+                    if len(stderr_lines) > 80:
+                        stderr_lines.pop(0)
+
+            t_err = threading.Thread(target=_drain_stderr, daemon=True)
+            t_err.start()
+
+            cur_frame = 0
+            cur_fps = 0.0
+            cur_speed = ""
+            out_us = 0
+
+            if proc.stdout:
+                for raw_line in proc.stdout:
+                    if time.time() - t0 > 3600:
+                        timed_out = True
+                        proc.kill()
+                        break
+                    line = raw_line.strip()
+                    if "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    if k == "frame":
+                        try:
+                            cur_frame = int(v)
+                        except ValueError:
+                            pass
+                    elif k == "fps":
+                        try:
+                            cur_fps = round(float(v), 1)
+                        except ValueError:
+                            pass
+                    elif k == "speed":
+                        cur_speed = v.strip()
+                    elif k in ("out_time_us", "out_time_ms"):
+                        try:
+                            val = int(v)
+                            out_us = val
+                        except ValueError:
+                            pass
+                    elif k == "progress":
+                        elapsed = max(0.1, time.time() - t0)
+                        out_sec = out_us / 1_000_000.0 if out_us > 0 else 0.0
+                        pct = 1
+                        if duration_sec > 0 and out_sec > 0:
+                            pct = min(99, max(1, int(round((out_sec / duration_sec) * 100))))
+                        elif expected_frames > 0 and cur_frame > 0:
+                            pct = min(99, max(1, int(round((cur_frame / expected_frames) * 100))))
+
+                        eta_sec = None
+                        if duration_sec > 0 and out_sec > 0.2:
+                            rem_video = max(0.0, duration_sec - out_sec)
+                            eta_sec = max(0, int(round(rem_video * (elapsed / out_sec))))
+                        elif expected_frames > 0 and cur_frame > 5:
+                            rem_frames = max(0, expected_frames - cur_frame)
+                            eta_sec = max(0, int(round(rem_frames * (elapsed / cur_frame))))
+
+                        if progress_cb:
+                            progress_cb({
+                                "percent": 100 if v == "end" else pct,
+                                "frame": cur_frame,
+                                "total_frames": expected_frames,
+                                "fps": cur_fps,
+                                "speed": cur_speed,
+                                "elapsed_sec": int(elapsed),
+                                "eta_sec": 0 if v == "end" else eta_sec,
+                                "out_sec": round(out_sec, 1),
+                                "duration_sec": round(duration_sec, 1),
+                            })
+
+            rc = proc.wait(timeout=30)
+            t_err.join(timeout=2)
+
+            if timed_out:
+                return False, None, "Kalite yükseltme işlemi zaman aşımına uğradı (3600 sn). Uzun videolarda daha hızlı sonuç için 'Hızlı Karışım (Blend)' modunu seçebilirsiniz."
+            if rc == 0 and output_path.exists() and output_path.stat().st_size > 500:
+                return True, output_path, None
+            err_msg = "".join(stderr_lines)[-500:].strip() if stderr_lines else f"Çıkış kodu {rc}"
+            return False, None, f"FFmpeg kalite yükseltme hatası: {err_msg}"
+        except subprocess.TimeoutExpired:
+            if proc:
+                proc.kill()
+            return False, None, "Kalite yükseltme işlemi zaman aşımına uğradı (3600 sn). Uzun videolarda daha hızlı sonuç için 'Hızlı Karışım (Blend)' modunu seçebilirsiniz."
+        except Exception as e:
+            return False, None, str(e)
+    finally:
+        if ai_tmp_ctx:
+            ai_tmp_ctx.cleanup()
 
 
 # ---------------------------------------------------------------------------
@@ -665,8 +1068,11 @@ def queue_worker_loop():
                     save_queue_to_disk()
 
                     item_mode = str(next_item.get("mode") or "video").strip().lower()
-                    item_photo_model = str(next_item.get("photo_model") or "flux").strip().lower()
-                    item_strength = float(next_item.get("strength", 0.30))
+                    item_photo_model = str(next_item.get("photo_model") or "z_image_turbo").strip().lower()
+                    item_strength = max(0.25, min(0.95, float(next_item.get("strength", 0.60))))
+                    item_batch = int(next_item.get("batch_count", 1) or 1)
+                    item_vae_tiling = bool(next_item.get("vae_tiling", False))
+                    item_vram_mode = str(next_item.get("vram_mode") or "offload").strip().lower()
 
                     print(f"🚀 [Kuyruk] Sıradaki görev başlatılıyor ({next_item['queue_id']}): Mod={item_mode}, İstem={next_item.get('prompt', '')[:40]}...")
 
@@ -683,6 +1089,9 @@ def queue_worker_loop():
                         strength=item_strength,
                         photo_model=item_photo_model,
                         fps=int(next_item.get("fps", 24)),
+                        batch_count=item_batch,
+                        vae_tiling=item_vae_tiling,
+                        vram_mode=item_vram_mode,
                     )
                     if ok and meta:
                         next_item["job_id"] = meta["id"]
@@ -890,8 +1299,7 @@ def get_system_status() -> dict:
     gpu = get_gpu_info()
     active_job = get_active_job()
     telemetry = get_system_telemetry()
-    sdxl_ready = SDXL_LIGHTNING_MODEL.exists()
-    flux_ready = check_flux_ready()
+    z_image_ready = check_z_image_ready()
 
     ready = engine_found and all_models_found
 
@@ -902,10 +1310,8 @@ def get_system_status() -> dict:
         "engine_path": str(engine_bin / "sd-cli.exe") if engine_found else None,
         "models": models_status,
         "models_ready": all_models_found,
-        "sdxl_ready": sdxl_ready,
-        "sdxl_model": str(SDXL_LIGHTNING_MODEL.name) if sdxl_ready else None,
-        "flux_ready": flux_ready,
-        "flux_model": "FLUX.1 Schnell (Q4_K_S GGUF)" if flux_ready else None,
+        "z_image_ready": z_image_ready,
+        "z_image_model": "Z-Image-Turbo (Q8_0 GGUF)" if z_image_ready else None,
         "gpu": gpu,
         "cpu": {"load_pct": telemetry["cpu_pct"]},
         "ram": {
@@ -1261,8 +1667,11 @@ def start_generation_job(
     single_process: bool = False,
     mode: str = "video",
     strength: float = 0.65,
-    photo_model: str = "flux",
+    photo_model: str = "z_image_turbo",
     fps: int = 24,
+    batch_count: int = 1,
+    vae_tiling: bool = False,
+    vram_mode: str = "offload",
 ) -> tuple[bool, dict | None, str | None]:
     """Validates parameters, checks GPU availability, launches generation job, and returns (success, meta_dict, error_msg)."""
     # 0. Clean internal RAM, VRAM cache and working set before starting
@@ -1281,11 +1690,10 @@ def start_generation_job(
         fps = 24
 
     is_photo_mode = (mode == "photo")
-    flux_ready = check_flux_ready()
-    sdxl_ready = SDXL_LIGHTNING_MODEL.exists()
-
-    use_flux = is_photo_mode and flux_ready and (str(photo_model).lower() == "flux" or not sdxl_ready)
-    use_sdxl = is_photo_mode and not use_flux and sdxl_ready
+    z_image_ready = check_z_image_ready()
+    if is_photo_mode and not z_image_ready:
+        return False, None, "Z-Image-Turbo modeli bulunamadı (python scripts/indir_z_image.py ile indirin)."
+    use_z_image = is_photo_mode and z_image_ready
 
     if not is_photo_mode and frames not in VALID_FRAMES:
         return False, None, f"Kare sayısı {VALID_FRAMES} listesinden biri olmalıdır (17k+5)"
@@ -1358,7 +1766,7 @@ def start_generation_job(
     def _q(val):
         return "'" + re.sub(r"['‘’‚‛]", "''", str(val)) + "'"
 
-    if use_flux or use_sdxl:
+    if use_z_image:
         # Check aspect ratio of input image if provided, to prevent squash/stretch
         is_vertical_init = False
         if resolved_init and Path(resolved_init).is_file():
@@ -1372,73 +1780,56 @@ def start_generation_job(
             except Exception:
                 pass
 
-        gpu_info = get_gpu_info()
-        vram_mb = gpu_info.get("vram_total", 8192)
-
         output_photo = job_dir / "photo.png"
         engine_bin = get_engine_dir()
         sd_cli = engine_bin / "sd-cli.exe"
 
-        if use_flux:
-            # FLUX.1 Schnell Native Multi-Aspect Dimensions (Multiples of 16/32)
-            if is_vertical_init or width < height:
-                target_w, target_h = 768, 1024
-            elif width > height:
-                target_w, target_h = 1024, 768
-            else:
-                target_w, target_h = 896, 896
-
-            photo_args = [
-                "-M", "img_gen",
-                "--diffusion-model", str(FLUX_DIT.resolve()),
-                "--clip_l", str(FLUX_CLIP.resolve()),
-                "--t5xxl", str(FLUX_T5.resolve()),
-                "--vae", str(FLUX_VAE.resolve()),
-                "-p", prompt,
-                "-W", str(target_w),
-                "-H", str(target_h),
-                "--steps", "4",
-                "--sampling-method", "euler",
-                "--cfg-scale", "1.0",
-                "-s", str(seed),
-                "-o", str(output_photo.resolve()),
-            ]
-            if resolved_init:
-                photo_args.extend(["-i", str(resolved_init), "--strength", f"{float(strength):.2f}"])
+        # Z-Image-Turbo tested native resolutions (alexturkey/z-image-turbo-pascal-4gb)
+        if 256 <= width <= 2048 and 256 <= height <= 2048 and width % 32 == 0 and height % 32 == 0:
+            target_w, target_h = width, height
+        elif is_vertical_init or width < height:
+            target_w, target_h = 768, 1344
+        elif width > height:
+            target_w, target_h = 1344, 768
         else:
-            # SDXL Lightning
-            if is_vertical_init:
-                target_w, target_h = (640, 896) if vram_mb > 8192 else (448, 640)
-            elif width <= 640 and height <= 640:
-                if width < height:
-                    target_w, target_h = (640, 896) if vram_mb > 8192 else (448, 640)
-                elif width > height:
-                    target_w, target_h = (896, 640) if vram_mb > 8192 else (640, 448)
-                else:
-                    target_w, target_h = (768, 768) if vram_mb > 8192 else (512, 512)
-            else:
-                max_dim = 896 if vram_mb > 8192 else 640
-                target_w = min(max_dim, max(384, (width // 32) * 32))
-                target_h = min(max_dim, max(384, (height // 32) * 32))
+            target_w, target_h = 1024, 1024
 
-            photo_args = [
-                "-M", "img_gen",
-                "-m", str(SDXL_LIGHTNING_MODEL.resolve()),
-                "-p", prompt,
-                "-W", str(target_w),
-                "-H", str(target_h),
-                "--steps", "6",
-                "--cfg-scale", "2.0",
-                "-s", str(seed),
-                "--backend", "te=cpu,diffusion=CUDA0,vae=CUDA0",
-                "--batched-cfg", "off",
-                "-o", str(output_photo.resolve()),
-            ]
-            if resolved_init:
-                photo_args.extend(["-i", str(resolved_init), "--strength", f"{float(strength):.2f}"])
+        try:
+            safe_batch = max(1, min(4, int(batch_count or 1)))
+        except (ValueError, TypeError):
+            safe_batch = 1
+        safe_vram = "full" if str(vram_mode or "").strip().lower() == "full" else "offload"
+        use_vae_tiling = bool(vae_tiling)
+
+        photo_args = [
+            "--diffusion-model", str(Z_IMAGE_DIT.resolve()),
+            "--vae", str(Z_IMAGE_VAE.resolve()),
+            "--llm", str(Z_IMAGE_LLM.resolve()),
+            "--prompt-file", str(istem_file.resolve()),
+            "--cfg-scale", "1.0",
+            "--steps", "8",
+            "--sampling-method", "euler",
+            "--scheduler", "simple",
+            "--flash-attn", "on",
+            "-s", str(seed),
+            "-W", str(target_w),
+            "-H", str(target_h),
+            "-v",
+            "-o", str(output_photo.resolve()),
+        ]
+        if safe_vram != "full":
+            photo_args.extend(["--offload-to-cpu", "--mmap", "--eager-load"])
+        if use_vae_tiling:
+            photo_args.append("--vae-tiling")
+        if safe_batch > 1:
+            photo_args.extend(["-b", str(safe_batch)])
+        if resolved_init:
+            safe_strength = max(0.25, min(0.95, float(strength if strength is not None else 0.60)))
+            photo_args.extend(["-i", str(resolved_init), "--strength", f"{safe_strength:.2f}"])
 
         arg_str = " ".join(_q(a) for a in photo_args)
         run_ps1 = job_dir / "run.ps1"
+        photo0 = job_dir / "photo_0.png"
         ps_lines = [
             "$ErrorActionPreference = 'Continue'",
             f"Set-Location -LiteralPath {_q(ROOT)}",
@@ -1448,6 +1839,7 @@ def start_generation_job(
             "    $global:LASTEXITCODE = $null",
             f"    & {_q(sd_cli)} {arg_str} *> {_q(job_dir / 'log.txt')}",
             "    if ($null -ne $LASTEXITCODE) { $k = $LASTEXITCODE }",
+            f"    if ((-not (Test-Path -LiteralPath {_q(output_photo)})) -and (Test-Path -LiteralPath {_q(photo0)})) {{ Copy-Item -LiteralPath {_q(photo0)} -Destination {_q(output_photo)} -Force }}",
             f"    if (Test-Path -LiteralPath {_q(output_photo)}) {{ $k = 0 }}",
             "} catch {",
             "    $k = 1",
@@ -1478,8 +1870,11 @@ def start_generation_job(
             "frames": 1,
             "mode": "photo",
             "is_photo": True,
-            "photo_model": "flux" if use_flux else "sdxl",
-            "photo_engine_name": "FLUX.1 Schnell" if use_flux else "SDXL Lightning",
+            "photo_model": "z_image_turbo",
+            "photo_engine_name": "Z-Image-Turbo",
+            "batch_count": safe_batch,
+            "vae_tiling": use_vae_tiling,
+            "vram_mode": safe_vram,
             "seed": seed,
             "width": target_w,
             "height": target_h,
@@ -1653,6 +2048,37 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self.handle_get_film_list()
             return
 
+        # 6.5. API: Postprocess (Upscale / FPS Boost) Status
+        if path == "/api/postprocess_status":
+            self.handle_get_postprocess_status(parsed.query if parsed else "")
+            return
+
+        if path == "/api/audio/status":
+            audio_ai.handle_get_audio_status(self, sys.modules[__name__])
+            return
+
+        # 6.6. API: Qwen Prompt Status
+        if path == "/api/prompt/status":
+            st = check_llm_ready()
+            st["job_running"] = _is_gpu_busy_for_llm()
+            self.send_json({"success": True, **st})
+            return
+
+        # 6.7. API: Mini Series GET
+        if path == "/api/series" or path.startswith("/api/series/"):
+            if series_routes.handle_series_get(self, path, sys.modules[__name__]):
+                return
+
+        # 6.8. Favicon SVG
+        if path == "/favicon.ico":
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0a0d14"/><path d="M9 8l16 8-16 8V8z" fill="#00f2fe"/></svg>'
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(svg)))
+            self.end_headers()
+            self.wfile.write(svg)
+            return
+
         # 7. Media Serving (/media/<path>) with Range Support
         if path.startswith("/media/"):
             media_subpath = path[len("/media/") :]
@@ -1729,6 +2155,18 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self.handle_post_fps_boost()
             return
 
+        if path == "/api/media/edit":
+            media_editor.handle_post_media_edit(self, sys.modules[__name__])
+            return
+
+        if path == "/api/upload_audio":
+            media_editor.handle_upload_audio(self, sys.modules[__name__])
+            return
+
+        if path == "/api/audio/generate":
+            audio_ai.handle_post_audio_generate(self, sys.modules[__name__])
+            return
+
         if path == "/api/restart":
             self.handle_post_restart()
             return
@@ -1753,6 +2191,27 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 "details": details,
             })
             return
+
+        if path == "/api/prompt/enhance":
+            self.handle_post_prompt_enhance()
+            return
+
+        if path == "/api/film/generate_script":
+            self.handle_post_film_generate_script()
+            return
+
+        if path.startswith("/api/series/"):
+            length = int(self.headers.get("Content-Length", 0))
+            if length <= 0 or length > 500000:
+                self.send_error_json("Geçersiz istek boyutu", 400)
+                return
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+            except Exception as e:
+                self.send_error_json(f"JSON çözümlenemedi: {e}", 400)
+                return
+            if series_routes.handle_series_post(self, path, body, sys.modules[__name__]):
+                return
 
         self.send_error_json("Bilinmeyen endpoint", 404)
 
@@ -1837,6 +2296,13 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         rel_job_base = "studio_jobs" if base_dir == JOBS_DIR else "mcp_jobs"
         video_url = f"/media/runs/{rel_job_base}/{jid}/video.avi" if video_path.exists() else None
         photo_url = f"/media/runs/{rel_job_base}/{jid}/photo.png" if photo_path.exists() else None
+        batch_photos = sorted(job_dir.glob("photo_*.png"))
+        if batch_photos:
+            photo_urls = [f"/media/runs/{rel_job_base}/{jid}/{p.name}" for p in batch_photos]
+        elif photo_url:
+            photo_urls = [photo_url]
+        else:
+            photo_urls = []
 
         # Auto-convert to MP4 when job finishes (done or rejected) and MP4 is not yet present
         if video_path.exists() and state in ("done", "rejected") and not mp4_path.exists():
@@ -1854,8 +2320,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             progress_pct = 100
             processed_frames = 1
             remaining_frames = 0
-            phase_title = "SDXL Turbo Fotoğraf Hazır"
-            phase_desc = "Fotogerçekçi 1024x1024 fotoğraf üretimi tamamlandı (~3 sn)."
+            phase_title = "Z-Image-Turbo Fotoğraf Hazır"
+            phase_desc = "Z-Image-Turbo (Q8_0) fotogerçekçi fotoğraf üretimi tamamlandı."
             eta_sec = 0
             eta_str = "00:00"
 
@@ -1884,7 +2350,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 remaining_frames = 0
                 phase_title = "Fotoğraf Hazır" if is_photo else "Tamamlandı"
                 phase_desc = (
-                    f"SDXL Lightning fotogerçekçi fotoğraf üretimi tamamlandı (~{elapsed_sec or 7} sn)."
+                    f"Z-Image-Turbo (Q8_0) fotogerçekçi fotoğraf üretimi tamamlandı (~{elapsed_sec or 7} sn)."
                     if is_photo
                     else "Video üretildi ve kalite kapısı başarıyla geçildi."
                 )
@@ -1986,6 +2452,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             "mp4_url": mp4_url,
             "pafta_url": pafta_url,
             "photo_url": photo_url,
+            "photo_urls": photo_urls,
             "is_photo": is_photo,
             "noise": progress["gate_noise"],
             "flow": progress["gate_flow"],
@@ -2220,8 +2687,14 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         prompt = str(body.get("prompt") or "").strip()
         mode = str(body.get("mode") or "video").strip().lower()
-        photo_model = str(body.get("photo_model", "flux")).strip().lower()
-        strength = float(body.get("strength", 0.30))
+        photo_model = str(body.get("photo_model", "z_image_turbo")).strip().lower()
+        strength = max(0.25, min(0.95, float(body.get("strength", 0.60))))
+        try:
+            batch_count = max(1, min(4, int(body.get("batch_count", 1) or 1)))
+        except (ValueError, TypeError):
+            batch_count = 1
+        vae_tiling = bool(body.get("vae_tiling", False))
+        vram_mode = "full" if str(body.get("vram_mode", "offload")).strip().lower() == "full" else "offload"
         if mode == "photo":
             frames = int(body.get("frames", 1))
         else:
@@ -2324,11 +2797,11 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         if dry_run:
             if mode == "photo":
                 actual_seed = seed if seed != -1 else random.randint(1, 2**31 - 1)
-                is_flux = (photo_model == "flux")
-                model_name = "FLUX.1 Schnell" if is_flux else "SDXL Lightning"
+                model_name = "Z-Image-Turbo (Q8_0 GGUF)"
                 dry_out = (
                     f"KURU TEST: Fotoğraf Modu Doğrulandı ({model_name})\n"
-                    f"Çözünürlük: {width}x{height} | Adım: {'4' if is_flux else '6'} | Tohum: {actual_seed}\n"
+                    f"Çözünürlük: {width}x{height} | Adım: 8 | Varyasyon: {batch_count} | Tohum: {actual_seed}\n"
+                    f"VRAM Modu: {vram_mode} | VAE Tiling: {'acik' if vae_tiling else 'kapali'}\n"
                     f"İstem: {prompt}\n"
                     f"GPU ve model yapılandırması hazır. Gerçek üretim için 'Fotoğrafı Üret' butonuna basabilirsiniz."
                 )
@@ -2407,6 +2880,9 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             strength=strength,
             photo_model=photo_model,
             fps=fps,
+            batch_count=batch_count,
+            vae_tiling=vae_tiling,
+            vram_mode=vram_mode,
         )
         if not ok or not meta:
             status = 409 if err and "GPU meşgul" in err else 400
@@ -2793,8 +3269,14 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         prompt = str(body.get("prompt") or "").strip()
         mode = str(body.get("mode") or "video").strip().lower()
-        strength = float(body.get("strength", 0.30))
-        photo_model = str(body.get("photo_model", "flux")).strip().lower()
+        strength = max(0.25, min(0.95, float(body.get("strength", 0.60))))
+        photo_model = str(body.get("photo_model", "z_image_turbo")).strip().lower()
+        try:
+            batch_count = max(1, min(4, int(body.get("batch_count", 1) or 1)))
+        except (ValueError, TypeError):
+            batch_count = 1
+        vae_tiling = bool(body.get("vae_tiling", False))
+        vram_mode = "full" if str(body.get("vram_mode", "offload")).strip().lower() == "full" else "offload"
 
         if mode == "photo":
             frames = int(body.get("frames", 1))
@@ -2845,6 +3327,9 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             "mode": mode,
             "photo_model": photo_model,
             "strength": strength,
+            "batch_count": batch_count,
+            "vae_tiling": vae_tiling,
+            "vram_mode": vram_mode,
             "frames": frames,
             "fps": fps,
             "seed": seed,
@@ -3112,19 +3597,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         clip_paths = []
         for rc in raw_clips:
             c_str = str(rc).strip()
-            if c_str.startswith("/media/runs/"):
-                sub = c_str[len("/media/runs/") :]
-                cand = RUNS_DIR / sub
-            elif c_str.startswith("runs/"):
-                cand = ROOT / c_str
-            elif c_str.startswith("/media/"):
-                cand = RUNS_DIR / c_str[len("/media/") :]
-            else:
-                cand = Path(c_str)
-                if not cand.is_absolute():
-                    cand = ROOT / cand
-
-            if not is_safe_subpath(cand, [RUNS_DIR, GIRDI_DIR]) or not cand.is_file():
+            cand = resolve_media_path(c_str, [RUNS_DIR, GIRDI_DIR])
+            if not cand or not cand.is_file():
                 self.send_error_json(f"Klip dosyası bulunamadı veya geçersiz: {c_str}", 400)
                 return
             clip_paths.append(cand)
@@ -3170,24 +3644,35 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         scale_mode = str(body.get("scale_mode") or "1080p").strip().lower()
         target_fps = int(body.get("target_fps", 60))
         sharpen = bool(body.get("sharpen", True))
+        mi_mode = str(body.get("mi_mode") or "mci").strip().lower()
+        if mi_mode not in ("rife", "mci", "framerate", "blend"):
+            mi_mode = "mci"
+        if mi_mode == "rife" and _is_gpu_busy_for_llm():
+            self.send_error_json("GPU meşgul: Video üretimi devam ederken RIFE AI çalıştırılamaz.", 409)
+            return
+        denoise = bool(body.get("denoise", False))
+        color_grade = bool(body.get("color_grade", False))
+        normalize_audio = bool(body.get("normalize_audio", False))
+        ai_upscale = bool(body.get("ai_upscale", False))
+        cas_sharpen = bool(body.get("cas_sharpen", False))
+        deband = bool(body.get("deband", False))
+        deshake = bool(body.get("deshake", False))
+        film_grain = bool(body.get("film_grain", False))
+        if (ai_upscale or (target_fps > 0 and target_fps != 24 and mi_mode == "rife")) and (_is_gpu_busy_for_llm() or _is_gpu_postprocess_busy()):
+            self.send_error_json("GPU meşgul: Başka bir video üretimi veya AI büyütme/RIFE işlemi devam ediyor.", 409)
+            return
+        try:
+            crf = int(body.get("crf", 17))
+        except (TypeError, ValueError):
+            crf = 17
+        crf = max(12, min(28, crf))
 
         if not raw_path:
             self.send_error_json("video_path belirtilmelidir", 400)
             return
 
-        if raw_path.startswith("/media/runs/"):
-            sub = raw_path[len("/media/runs/") :]
-            cand = RUNS_DIR / sub
-        elif raw_path.startswith("runs/"):
-            cand = ROOT / raw_path
-        elif raw_path.startswith("/media/"):
-            cand = RUNS_DIR / raw_path[len("/media/") :]
-        else:
-            cand = Path(raw_path)
-            if not cand.is_absolute():
-                cand = ROOT / cand
-
-        if not is_safe_subpath(cand, [RUNS_DIR, GIRDI_DIR]) or not cand.is_file():
+        cand = resolve_media_path(raw_path, [RUNS_DIR, GIRDI_DIR])
+        if not cand or not cand.is_file():
             self.send_error_json(f"Video dosyası bulunamadı veya geçersiz: {raw_path}", 400)
             return
 
@@ -3212,27 +3697,112 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         out_name = f"enhanced_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.mp4"
         out_path = ENHANCE_DIR / out_name
+        is_async = bool(body.get("async", False))
 
-        ok, res_path, err = enhance_video(cand, out_path, scale_mode=scale_mode, target_fps=target_fps, sharpen=sharpen)
+        def _build_res(res_path: Path) -> dict:
+            try:
+                rel = res_path.relative_to(RUNS_DIR).as_posix()
+                url = f"/media/runs/{rel}"
+            except ValueError:
+                url = f"/media/enhanced/{out_name}"
+            return {
+                "success": True,
+                "output_path": str(res_path.relative_to(ROOT)),
+                "url": url,
+                "filename": out_name,
+                "file_size_bytes": res_path.stat().st_size,
+                "scale_mode": scale_mode,
+                "fps": target_fps if target_fps > 0 else 24,
+            }
+
+        if is_async:
+            task_id = f"pp_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+            with _postprocess_lock:
+                _postprocess_tasks[task_id] = {
+                    "task_id": task_id,
+                    "status": "running",
+                    "uses_gpu": bool(ai_upscale or (target_fps > 0 and target_fps != 24 and mi_mode == "rife")),
+                    "percent": 0,
+                    "frame": 0,
+                    "total_frames": 0,
+                    "fps": 0.0,
+                    "speed": "",
+                    "elapsed_sec": 0,
+                    "eta_sec": None,
+                    "out_sec": 0.0,
+                    "duration_sec": 0.0,
+                    "message": "FFmpeg kalite yükseltme başlatılıyor...",
+                    "result": None,
+                    "error": None,
+                }
+
+            def _worker_enh():
+                def _cb(info: dict):
+                    with _postprocess_lock:
+                        t = _postprocess_tasks.get(task_id)
+                        if t:
+                            t.update(info)
+                            eta_txt = f"~{info['eta_sec']} sn" if info.get("eta_sec") is not None else "hesaplanıyor..."
+                            t["message"] = f"Kare: {info['frame']}/{info['total_frames'] or '?'} • Hız: {info['fps']} fps ({info['speed'] or '-'}) • Kalan: {eta_txt}"
+
+                ok, res_path, err = enhance_video(
+                    cand,
+                    out_path,
+                    scale_mode=scale_mode,
+                    target_fps=target_fps,
+                    sharpen=sharpen,
+                    mi_mode=mi_mode,
+                    denoise=denoise,
+                    color_grade=color_grade,
+                    normalize_audio=normalize_audio,
+                    crf=crf,
+                    ai_upscale=ai_upscale,
+                    cas_sharpen=cas_sharpen,
+                    deband=deband,
+                    deshake=deshake,
+                    film_grain=film_grain,
+                    progress_cb=_cb,
+                )
+                with _postprocess_lock:
+                    t = _postprocess_tasks.get(task_id)
+                    if t:
+                        if ok and res_path:
+                            t["status"] = "done"
+                            t["percent"] = 100
+                            t["eta_sec"] = 0
+                            t["result"] = _build_res(res_path)
+                            t["message"] = "Kalite yükseltme tamamlandı."
+                        else:
+                            t["status"] = "error"
+                            t["error"] = err or "Kalite yükseltme başarısız oldu"
+                            t["message"] = t["error"]
+
+            threading.Thread(target=_worker_enh, daemon=True).start()
+            self.send_json({"success": True, "async": True, "task_id": task_id})
+            return
+
+        ok, res_path, err = enhance_video(
+            cand,
+            out_path,
+            scale_mode=scale_mode,
+            target_fps=target_fps,
+            sharpen=sharpen,
+            mi_mode=mi_mode,
+            denoise=denoise,
+            color_grade=color_grade,
+            normalize_audio=normalize_audio,
+            crf=crf,
+            ai_upscale=ai_upscale,
+            cas_sharpen=cas_sharpen,
+            deband=deband,
+            deshake=deshake,
+            film_grain=film_grain,
+        )
         if not ok or not res_path:
             self.send_error_json(err or "Kalite yükseltme başarısız oldu", 500)
             return
 
-        try:
-            rel = res_path.relative_to(RUNS_DIR).as_posix()
-            url = f"/media/runs/{rel}"
-        except ValueError:
-            url = f"/media/enhanced/{out_name}"
-
-        self.send_json({
-            "success": True,
-            "output_path": str(res_path.relative_to(ROOT)),
-            "url": url,
-            "filename": out_name,
-            "file_size_bytes": res_path.stat().st_size,
-            "scale_mode": scale_mode,
-            "fps": target_fps if target_fps > 0 else 24
-        })
+        self.send_json(_build_res(res_path))
 
     def handle_post_fps_boost(self):
         length = int(self.headers.get("Content-Length", 0))
@@ -3253,8 +3823,11 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         if target_fps not in (30, 48, 60, 120):
             target_fps = 60
-        if mode not in ("mci", "blend"):
+        if mode not in ("rife", "mci", "framerate", "blend"):
             mode = "mci"
+        if mode == "rife" and (_is_gpu_busy_for_llm() or _is_gpu_postprocess_busy()):
+            self.send_error_json("GPU meşgul: Başka bir video üretimi veya RIFE/AI işlemi devam ediyor.", 409)
+            return
 
         input_video = None
         output_video = None
@@ -3281,26 +3854,37 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             if not is_safe_subpath(film_dir, [FILM_DIR]) or not film_dir.is_dir():
                 self.send_error_json("Geçersiz film ID'si", 400)
                 return
-            cand_film = film_dir / "film.mp4"
-            if not cand_film.is_file():
+            cand_film = None
+            durum_json = film_dir / "durum.json"
+            if durum_json.is_file():
+                try:
+                    ddata = json.loads(durum_json.read_text(encoding="utf-8"))
+                    bf = str(ddata.get("birlesik_film") or "").strip()
+                    if bf:
+                        bf_cand = resolve_media_path(bf, [RUNS_DIR])
+                        if bf_cand and bf_cand.is_file():
+                            cand_film = bf_cand
+                except Exception:
+                    pass
+            if not cand_film:
+                birlesik_cands = sorted(film_dir.glob("*_birlesik.mp4"))
+                if birlesik_cands:
+                    cand_film = birlesik_cands[0]
+            if not cand_film and (film_dir / "film.mp4").is_file():
+                cand_film = film_dir / "film.mp4"
+            if not cand_film or not cand_film.is_file():
                 self.send_error_json("Film montaj dosyası bulunamadı", 404)
                 return
             input_video = cand_film
-            output_video = film_dir / f"film_{target_fps}fps.mp4"
-            rel_url = f"/media/runs/film_jobs/{film_id}/film_{target_fps}fps.mp4"
+            output_video = cand_film.parent / f"{cand_film.stem}_{target_fps}fps.mp4"
+            try:
+                rel = output_video.relative_to(RUNS_DIR).as_posix()
+                rel_url = f"/media/runs/{rel}"
+            except ValueError:
+                rel_url = f"/media/runs/film_jobs/{film_id}/{output_video.name}"
         elif raw_path:
-            if raw_path.startswith("/media/runs/"):
-                sub = raw_path[len("/media/runs/") :]
-                cand = RUNS_DIR / sub
-            elif raw_path.startswith("runs/"):
-                cand = ROOT / raw_path
-            elif raw_path.startswith("/media/"):
-                cand = RUNS_DIR / raw_path[len("/media/") :]
-            else:
-                cand = Path(raw_path)
-                if not cand.is_absolute():
-                    cand = ROOT / cand
-            if not is_safe_subpath(cand, [RUNS_DIR, GIRDI_DIR]) or not cand.is_file():
+            cand = resolve_media_path(raw_path, [RUNS_DIR, GIRDI_DIR])
+            if not cand or not cand.is_file():
                 self.send_error_json(f"Video dosyası bulunamadı: {raw_path}", 400)
                 return
 
@@ -3334,6 +3918,77 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self.send_error_json("job_id, film_id veya video_path parametrelerinden biri zorunludur", 400)
             return
 
+        is_async = bool(body.get("async", False))
+
+        def _build_boost_res(res_path: Path) -> dict:
+            return {
+                "success": True,
+                "url": rel_url,
+                "output_path": str(res_path.relative_to(ROOT)),
+                "filename": res_path.name,
+                "fps": target_fps,
+                "mode": mode,
+                "file_size_bytes": res_path.stat().st_size,
+                "message": f"Video başarıyla {target_fps} FPS hızına akıcılaştırıldı (FFmpeg {mode.upper()}).",
+            }
+
+        if is_async:
+            task_id = f"pp_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+            with _postprocess_lock:
+                _postprocess_tasks[task_id] = {
+                    "task_id": task_id,
+                    "status": "running",
+                    "uses_gpu": (mode == "rife"),
+                    "percent": 0,
+                    "frame": 0,
+                    "total_frames": 0,
+                    "fps": 0.0,
+                    "speed": "",
+                    "elapsed_sec": 0,
+                    "eta_sec": None,
+                    "out_sec": 0.0,
+                    "duration_sec": 0.0,
+                    "message": f"FFmpeg {mode.upper()} başlatılıyor...",
+                    "result": None,
+                    "error": None,
+                }
+
+            def _worker_boost():
+                def _cb(info: dict):
+                    with _postprocess_lock:
+                        t = _postprocess_tasks.get(task_id)
+                        if t:
+                            t.update(info)
+                            eta_txt = f"~{info['eta_sec']} sn" if info.get("eta_sec") is not None else "hesaplanıyor..."
+                            t["message"] = f"Kare: {info['frame']}/{info['total_frames'] or '?'} • Hız: {info['fps']} fps ({info['speed'] or '-'}) • Kalan: {eta_txt}"
+
+                ok, res_path, err = enhance_video(
+                    input_path=input_video,
+                    output_path=output_video,
+                    scale_mode="none",
+                    target_fps=target_fps,
+                    sharpen=False,
+                    mi_mode=mode,
+                    progress_cb=_cb,
+                )
+                with _postprocess_lock:
+                    t = _postprocess_tasks.get(task_id)
+                    if t:
+                        if ok and res_path:
+                            t["status"] = "done"
+                            t["percent"] = 100
+                            t["eta_sec"] = 0
+                            t["result"] = _build_boost_res(res_path)
+                            t["message"] = "FPS akıcılaştırma tamamlandı."
+                        else:
+                            t["status"] = "error"
+                            t["error"] = err or "FPS akıcılaştırma başarısız oldu"
+                            t["message"] = t["error"]
+
+            threading.Thread(target=_worker_boost, daemon=True).start()
+            self.send_json({"success": True, "async": True, "task_id": task_id})
+            return
+
         ok, res_path, err = enhance_video(
             input_path=input_video,
             output_path=output_video,
@@ -3346,16 +4001,21 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self.send_error_json(err or "FPS akıcılaştırma başarısız oldu", 500)
             return
 
-        self.send_json({
-            "success": True,
-            "url": rel_url,
-            "output_path": str(res_path.relative_to(ROOT)),
-            "filename": res_path.name,
-            "fps": target_fps,
-            "mode": mode,
-            "file_size_bytes": res_path.stat().st_size,
-            "message": f"Video başarıyla {target_fps} FPS hızına akıcılaştırıldı (FFmpeg {mode.upper()})."
-        })
+        self.send_json(_build_boost_res(res_path))
+
+    def handle_get_postprocess_status(self, query_str: str):
+        q = urllib.parse.parse_qs(query_str or "")
+        task_id = (q.get("task_id") or [""])[0].strip()
+        if not task_id:
+            self.send_error_json("task_id parametresi gereklidir", 400)
+            return
+        with _postprocess_lock:
+            task = _postprocess_tasks.get(task_id)
+            if not task:
+                self.send_error_json("İşlem bulunamadı", 404)
+                return
+            payload = dict(task)
+        self.send_json({"success": True, **payload})
 
     # -----------------------------------------------------------------------
     # API: Auto-Chain Film Handlers
@@ -3622,6 +4282,129 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             return
 
         self.send_json({"success": True, "message": "Film durdurma sinyali iletildi"})
+
+    # -----------------------------------------------------------------------
+    # API: Qwen 2.5 7B Prompt Enhance & Auto-Film AI Script Writer
+    # -----------------------------------------------------------------------
+    def handle_post_prompt_enhance(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > 500000:
+            self.send_error_json("Geçersiz istek boyutu", 400)
+            return
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception as e:
+            self.send_error_json(f"JSON çözümlenemedi: {e}", 400)
+            return
+
+        prompt = str(body.get("prompt") or "").strip()
+        if not prompt:
+            self.send_error_json("İstem metni boş olamaz", 400)
+            return
+        if len(prompt) > 20000:
+            self.send_error_json("İstem metni 20.000 karakteri aşamaz", 400)
+            return
+
+        mode = str(body.get("mode") or "cinematic").strip()
+        frame_ref = str(body.get("frame_ref") or "none").strip()
+        visual_style = str(body.get("visual_style") or "auto").strip()
+        model_variant = str(body.get("model_variant") or "censored").strip()
+        if mode not in ALLOWED_PROMPT_MODES:
+            self.send_error_json(f"Geçersiz mod: {mode}", 400)
+            return
+        if frame_ref not in ALLOWED_FRAME_REFS:
+            self.send_error_json(f"Geçersiz kare referansı: {frame_ref}", 400)
+            return
+        if visual_style not in ALLOWED_VISUAL_STYLES:
+            self.send_error_json(f"Geçersiz görsel stil: {visual_style}", 400)
+            return
+        if model_variant not in ALLOWED_MODEL_VARIANTS:
+            self.send_error_json(f"Geçersiz model türü: {model_variant}", 400)
+            return
+
+        if _is_gpu_busy_for_llm():
+            self.send_error_json("GPU meşgul: Video üretimi sırasında LLM çalıştırılamaz", 409)
+            return
+
+        res = enhance_prompt_with_qwen(
+            prompt=prompt,
+            mode=mode,
+            frames=int(body.get("frames") or 209),
+            frame_ref=frame_ref,
+            visual_style=visual_style,
+            include_audio=bool(body.get("include_audio", True)),
+            model_variant=model_variant,
+            character_context=str(body.get("character_context") or ""),
+        )
+        if not res.get("success"):
+            code = 409 if res.get("error_code") == "VRAM_BUSY" else 500
+            self.send_error_json(res.get("error") or "İstem zenginleştirilemedi", code)
+            return
+        self.send_json(res)
+
+    def handle_post_film_generate_script(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > 500000:
+            self.send_error_json("Geçersiz istek boyutu", 400)
+            return
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception as e:
+            self.send_error_json(f"JSON çözümlenemedi: {e}", 400)
+            return
+
+        story = str(body.get("story") or "").strip()
+        if not story:
+            self.send_error_json("Hikâye metni boş olamaz", 400)
+            return
+        if len(story) > 10000:
+            self.send_error_json("Hikâye metni 10.000 karakteri aşamaz", 400)
+            return
+
+        scene_count = int(body.get("scene_count") or 3)
+        if scene_count < 2 or scene_count > 8:
+            self.send_error_json("Sahne sayısı 2-8 arasında olmalıdır", 400)
+            return
+
+        conn_mode = str(body.get("connection_mode") or "zincir").strip()
+        if conn_mode not in ("zincir", "kesme", "karma"):
+            self.send_error_json(f"Geçersiz bağlantı modu: {conn_mode}", 400)
+            return
+
+        variant = str(body.get("model_variant") or "censored").strip()
+        if variant not in ALLOWED_MODEL_VARIANTS:
+            self.send_error_json(f"Geçersiz model türü: {variant}", 400)
+            return
+
+        vstyle = str(body.get("visual_style") or "auto").strip()
+        if vstyle not in ALLOWED_VISUAL_STYLES:
+            self.send_error_json(f"Geçersiz görsel stil: {vstyle}", 400)
+            return
+
+        if _is_gpu_busy_for_llm():
+            self.send_error_json("GPU meşgul: Video üretimi sırasında senaryo yazılamaz", 409)
+            return
+
+        include_audio = bool(body.get("include_audio", True))
+        sys_p = (
+            f"You are an expert MiniMax H3 film director. Break the story into exactly {scene_count} sequential scenes.\n"
+            f"Output strictly in blocks:\nTITLE: <title>\nCHARACTER: <consistent character look in English>\n"
+            f"---SCENE 1---\nNAME: <short name>\nLINK: <metin|zincir|kesme>\nFRAMES: <209|192>\nSUMMARY_TR: <1 Turkish sentence>\nPROMPT: <English MiniMax H3 prompt>\n"
+            f"Connection mode: {conn_mode}. Visual style: {vstyle}. Include audio: {include_audio}."
+        )
+        res = _run_qwen_cli(sys_p, story, model_variant=variant, max_tokens=1536)
+        if not res.get("success"):
+            self.send_error_json(res.get("error") or "Senaryo üretilemedi", 500)
+            return
+
+        parsed = parse_qwen_film_script(res["text"], scene_count=scene_count, connection_mode=conn_mode)
+        self.send_json({
+            "success": True,
+            "title": parsed["title"],
+            "character_note": parsed["character_note"],
+            "scenes": parsed["scenes"],
+            "model_variant": variant,
+        })
 
     # -----------------------------------------------------------------------
     # Media Serving (/media/<path>) with HTTP Range (RFC 7233)

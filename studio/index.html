@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VideoTurko Studio — 4GB GPU Video Üretim İstasyonu</title>
-  <link rel="stylesheet" href="style.css?v=20261123_0310">
+  <link rel="stylesheet" href="style.css?v=20261126_0612">
+  <link rel="stylesheet" href="series.css?v=20261126_0125">
 </head>
 <body>
   <!-- Floating Toast Notifications Container -->
@@ -105,36 +106,9 @@
             <span class="mode-icon">📸</span>
             <div class="mode-text">
               <span class="mode-title">Fotoğraf Modu</span>
-              <span class="mode-desc" id="modePhotoSubDesc">FLUX.1 Schnell • Fotogerçekçi</span>
+              <span class="mode-desc" id="modePhotoSubDesc">Z-Image-Turbo • Q8_0 Fotogerçekçi</span>
             </div>
           </button>
-        </div>
-
-        <!-- Photo Engine Selector (Visible only in Photo Mode) -->
-        <div id="photoEngineSelector" class="photo-engine-selector" style="display: none;">
-          <div class="engine-selector-header">
-            <div class="engine-header-left">
-              <span class="engine-label">Fotoğraf Motoru:</span>
-              <span class="engine-sublabel">Model tercihinizi belirleyin</span>
-            </div>
-            <span id="badgeEngineStatus" class="badge badge-success">💎 FLUX.1 Schnell Aktif</span>
-          </div>
-          <div class="engine-pills-row">
-            <button type="button" id="btnEngineFlux" class="btn-engine-pill active" data-engine="flux">
-              <span class="engine-pill-icon">💎</span>
-              <div class="engine-pill-info">
-                <span class="engine-pill-title">FLUX.1 Schnell <span class="tag-engine-rec">Önerilen</span></span>
-                <span class="engine-pill-desc">Fotogerçekçi • Cilt Dokusu • Sıfır Plastiklik</span>
-              </div>
-            </button>
-            <button type="button" id="btnEngineSdxl" class="btn-engine-pill" data-engine="sdxl">
-              <span class="engine-pill-icon">⚡</span>
-              <div class="engine-pill-info">
-                <span class="engine-pill-title">SDXL Lightning</span>
-                <span class="engine-pill-desc">Hızlı Üretim • ~4-6 Saniye</span>
-              </div>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -174,7 +148,7 @@
       <!-- Prompt Input Section -->
       <div class="card">
         <div class="card-header-compact">
-          <label for="promptInput" class="section-title">Video İstemi (Prompt)</label>
+          <label for="promptInput" id="promptSectionTitle" class="section-title">Video İstemi (Prompt)</label>
           <div class="counter-group">
             <span id="charCount" class="counter-badge">0 karakter</span>
             <span id="tokenApprox" class="counter-badge">~0 jeton</span>
@@ -183,6 +157,12 @@
         <textarea id="promptInput" class="studio-textarea" rows="5" placeholder="Tek kesintisiz çekim, 4 eşit zaman dilimi ve ses katmanı içeren isteminizi buraya yazın..."></textarea>
         
         <div class="prompt-tools">
+          <button type="button" id="btnAiEnhancePrompt" class="btn-tool btn-tool-ai-enhance" title="Qwen 2.5 7B istem dönüştürme ve çeviri modlarını açar (Sinematik, 4 Zaman Dilimi, Sıfır Efekt, Fotoğraf, Birebir Çeviri, İlk/Son Kare)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"></path>
+            </svg>
+            <span id="btnAiEnhanceText">✨ TR ➔ Sinematik EN ▾</span>
+          </button>
           <button type="button" id="btnOptimizeAndDistributePrompt" class="btn-tool btn-tool-optimize" title="Yapay zekâ çıktısını analiz eder; istemi temizler, kare sayısı, süre, 4 zaman dilimi ve ses katmanlarına otomatik dağıtır">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
@@ -221,9 +201,9 @@
             <strong>Yüzü Bozmadan Kaliteli Fotoğraf Üretme İpuçları:</strong>
           </div>
           <ul class="guide-list">
-            <li><strong>Dil:</strong> Görsel modelleri (FLUX.1 ve SDXL) en yüksek detayı İngilizce istemlerde verir. İstemlerinizi İngilizce yazın.</li>
-            <li><strong>Yüz Özelliklerini Tarif Edin:</strong> Referans fotoğraftaki kişinin ana hatlarını isteme ekleyin (Örn: <em>"woman with dark red hair and bangs, red lipstick, warm smile, detailed skin, 8k portrait"</em>).</li>
-            <li><strong>Dönüşüm Gücü:</strong> Yüzün birebir aynı kalması için aşağıdaki ayarı <strong>0.30 (Yüzü Koru)</strong> seviyesinde tutun.</li>
+            <li><strong>Betimlemeli İstem (Önemli):</strong> Z-Image-Turbo bir "şunu değiştir" komutu yerine <strong>oluşmasını istediğiniz final fotoğrafı İngilizce tarif ederek</strong> çalışır. (Örn: <em>"kıyafetini mavi yap"</em> yerine <em>"realistic portrait of the woman wearing a vibrant royal blue dress, natural light"</em> yazın veya <strong>✨ TR ➔ Sinematik EN</strong> menüsünden <em>Fotoğraf</em> modunu kullanın.)</li>
+            <li><strong>Yüz &amp; Kimlik Özellikleri:</strong> Referans fotoğraftaki kişinin ana hatlarını istemde koruyun.</li>
+            <li><strong>Dönüşüm Gücü:</strong> 8 adımlı modelde <code>0.25</code> altı 0–1 adım çalıştırdığı için alt sınır <strong>0.25</strong>'tir; kıyafet/renk/sahne değişimi için <strong>0.60 (5/8 adım)</strong> önerilir.</li>
           </ul>
         </div>
       </div>
@@ -270,7 +250,7 @@
       </div>
 
       <!-- Duration & Frame Count Selector (17k+5) -->
-      <div class="card">
+      <div class="card" id="cardFrameDuration">
         <div class="card-header-compact">
           <label class="section-title">Kare Sayısı & Süre (17k + 5 Kuralı)</label>
           <span class="frame-live-indicator">
@@ -339,21 +319,21 @@
       </div>
 
       <!-- First & Last Frame (FLF) Section -->
-      <div class="card">
+      <div class="card" id="cardReferenceImages">
         <div class="card-header-compact">
           <div class="flf-header-title-group">
-            <label class="section-title">İlk & Son Kare Referansları (Görselden Videoya)</label>
+            <label class="section-title" id="flfSectionTitle">İlk & Son Kare Referansları (Görselden Videoya)</label>
             <span class="badge badge-subtle">Opsiyonel</span>
           </div>
           <button type="button" id="btnOpenCollageModal" class="btn-tool btn-tool-accent" title="2-4 resmi birleştirerek tek bir referans karesi oluştur">
             🖼️ Resimleri Birleştir (Kolaj)
           </button>
         </div>
-        <p class="card-hint">Yüklenen ilk ve son kareler arasında akıcı ve tutarlı hareket üretilir.</p>
+        <p class="card-hint" id="flfSectionHint">Yüklenen ilk ve son kareler arasında akıcı ve tutarlı hareket üretilir.</p>
 
-        <div class="flf-grid">
+        <div class="flf-grid" id="flfGrid">
           <!-- First Frame (InitImg) -->
-          <div class="flf-dropzone" id="initDropzone">
+          <div class="flf-dropzone vt-paste-zone" id="initDropzone" tabindex="0">
             <input type="file" id="initFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
             <div class="flf-placeholder" id="initPlaceholder">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -362,7 +342,8 @@
                 <polyline points="21 15 16 10 5 21"></polyline>
               </svg>
               <span>İlk Kare (`-InitImg`)</span>
-              <small>Sürükle veya Seç</small>
+              <small>Sürükle, Seç veya Ctrl+V</small>
+              <button type="button" id="btnPasteInitFrame" class="btn-paste-mini" title="Panodaki resmi ilk kareye yapıştır (Ctrl+V)">📋 Panodan</button>
             </div>
             <div class="flf-preview-box" id="initPreviewBox" style="display: none;">
               <img id="initPreviewImg" src="" alt="İlk Kare">
@@ -372,7 +353,7 @@
           </div>
 
           <!-- Last Frame (EndImg) -->
-          <div class="flf-dropzone" id="endDropzone">
+          <div class="flf-dropzone vt-paste-zone" id="endDropzone" tabindex="0">
             <input type="file" id="endFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
             <div class="flf-placeholder" id="endPlaceholder">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -381,7 +362,8 @@
                 <polyline points="21 15 16 10 5 21"></polyline>
               </svg>
               <span>Son Kare (`-EndImg`)</span>
-              <small>Sürükle veya Seç</small>
+              <small>Sürükle, Seç veya Ctrl+V</small>
+              <button type="button" id="btnPasteEndFrame" class="btn-paste-mini" title="Panodaki resmi son kareye yapıştır (Ctrl+V)">📋 Panodan</button>
             </div>
             <div class="flf-preview-box" id="endPreviewBox" style="display: none;">
               <img id="endPreviewImg" src="" alt="Son Kare">
@@ -405,45 +387,90 @@
       <div class="card card-photo-strength" id="photoStrengthCard" style="display: none;">
         <div class="card-header-compact">
           <div class="strength-title-group">
-            <span class="section-title">🎭 Yüz Koruma & Dönüşüm Gücü (Strength)</span>
-            <span class="strength-val-badge" id="valStrengthBadge">0.30</span>
+            <span class="section-title">🎭 Dönüşüm Gücü &amp; Kimlik Koruma (Strength)</span>
+            <span class="strength-val-badge" id="valStrengthBadge">0.60 • 4/8 adım</span>
           </div>
           <span class="badge badge-accent">I2I Kontrolü</span>
         </div>
         <p class="card-hint">
-          Referans görselin ne kadar korunacağını belirler. <strong>Yüzün bozulmaması için 0.25 - 0.35 önerilir.</strong>
+          8 adımlı Z-Image-Turbo'da aktif difüzyon adım sayısını belirler. <strong>Kıyafet/renk/sahne değişimi için 0.60–0.75 önerilir.</strong>
         </p>
 
         <div class="strength-slider-container">
-          <input type="range" id="strengthSlider" min="0.10" max="0.80" step="0.05" value="0.30" class="studio-slider">
+          <input type="range" id="strengthSlider" min="0.25" max="0.95" step="0.05" value="0.60" class="studio-slider">
           <div class="strength-ticks-row">
-            <span>0.10 (Minimum Değişim)</span>
-            <span class="tick-rec">0.30 (🛡️ Yüz Koruma)</span>
-            <span>0.45 (Dengeli)</span>
-            <span>0.65 (🎨 Yaratıcı)</span>
+            <span>0.25 (2 adım)</span>
+            <span>0.50 (4 adım)</span>
+            <span class="tick-rec">0.65 (5 adım • Önerilen)</span>
+            <span>0.85 (6 adım)</span>
           </div>
         </div>
 
         <div class="strength-preset-buttons">
-          <button type="button" class="btn-strength-pill active" data-val="0.30">
-            <strong>🛡️ Yüzü Koru (%100 Kimlik - 0.30)</strong>
-            <small>Yüz hatları, gözler ve gülüş tamamen korunur; stil, ışık ve doku yenilenir.</small>
+          <button type="button" class="btn-strength-pill" data-val="0.40">
+            <strong>🛡️ Hafif Düzenleme (0.40 • 3 adım)</strong>
+            <small>Yüz ve kompozisyon neredeyse sabit kalır; ışık, ton ve ufak dokular tazelenir.</small>
           </button>
-          <button type="button" class="btn-strength-pill" data-val="0.45">
-            <strong>⚖️ Dengeli Dönüşüm (0.45)</strong>
-            <small>Kişi tanınır kalır; saç stili, kıyafet ve ortam isteme göre değişir.</small>
+          <button type="button" class="btn-strength-pill active" data-val="0.60">
+            <strong>⚖️ Dengeli Değişim (0.60 • 4 adım)</strong>
+            <small>Kişi/poz korunur; kıyafet rengi, stil ve detaylar isteme göre değişir.</small>
           </button>
-          <button type="button" class="btn-strength-pill" data-val="0.65">
-            <strong>🎨 Yaratıcı Değişim (0.65)</strong>
-            <small>Yalnızca kaba silüet ve poz korunur; yüz yeni baştan çizilir.</small>
+          <button type="button" class="btn-strength-pill" data-val="0.75">
+            <strong>🎨 Güçlü Dönüşüm (0.75 • 6 adım)</strong>
+            <small>Ana silüet korunarak kıyafet, ortam ve sahne güçlü biçimde yeniden çizilir.</small>
           </button>
         </div>
       </div>
 
-      <!-- Audio Controls -->
-      <div class="card">
+      <!-- Z-Image-Turbo Model Settings (Visible ONLY in Photo Mode) -->
+      <div class="card card-zimage-settings" id="cardZImageSettings" style="display: none;">
         <div class="card-header-compact">
-          <label class="section-title">Ses ve Dublaj Ayarları</label>
+          <div class="zimage-title-group">
+            <span class="section-title">💎 Z-Image-Turbo Model Özellikleri</span>
+            <span class="badge badge-success">Q8_0 GGUF + Qwen3-4B</span>
+          </div>
+        </div>
+        <p class="card-hint">Z-Image-Turbo (<code>alexturkey/z-image-turbo-pascal-4gb</code>) tüm yerel çıkarım parametreleri.</p>
+
+        <div class="zimage-options-grid">
+          <div class="zimage-opt-block">
+            <div class="zimage-opt-header">
+              <label class="sub-label">Varyasyon Sayısı (Batch <code>-b</code>):</label>
+              <span class="badge badge-subtle" id="zImageBatchBadge">1 Adet</span>
+            </div>
+            <div class="batch-pills-row" id="zImageBatchRow">
+              <button type="button" class="btn-batch-pill active" data-batch="1">1×</button>
+              <button type="button" class="btn-batch-pill" data-batch="2">2×</button>
+              <button type="button" class="btn-batch-pill" data-batch="3">3×</button>
+              <button type="button" class="btn-batch-pill" data-batch="4">4×</button>
+            </div>
+          </div>
+
+          <div class="zimage-opt-block">
+            <div class="zimage-opt-header">
+              <label class="sub-label" for="zImageVramSelect">VRAM &amp; Bellek Modu:</label>
+            </div>
+            <select id="zImageVramSelect" class="studio-select">
+              <option value="offload" selected>🛡️ Dengeli Offload (4-8GB GPU — Önerilen)</option>
+              <option value="full">🚀 Tam VRAM (12GB+ GPU — En Hızlı)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="zimage-tiling-toggle" for="chkZImageVaeTiling">
+          <input type="checkbox" id="chkZImageVaeTiling">
+          <span><strong>🧩 VAE Tiling (<code>--vae-tiling</code>):</strong> 1024px+ büyük boyutlarda veya düşük VRAM'de bellek taşmasını önler.</span>
+        </label>
+
+        <div class="zimage-recipe-note">
+          <span>⚙️ <strong>Sabit Model Reçetesi:</strong> 8 Adım • CFG 1.0 • Euler + Simple • Flash-Attn • Negatif İstem Kullanılmaz</span>
+        </div>
+      </div>
+
+      <!-- Audio Controls -->
+      <div class="card card-audio-hub" id="cardAudioHub">
+        <div class="card-header-compact">
+          <label class="section-title">Ses, Dublaj & Efekt Merkezi</label>
           <div class="toggle-wrapper">
             <input type="checkbox" id="audioToggle" class="toggle-input" checked>
             <label for="audioToggle" class="toggle-label"></label>
@@ -453,47 +480,133 @@
 
         <div id="audioFieldsContainer" class="audio-fields">
           <div class="audio-tip-banner" style="font-size: 11px; color: var(--accent-cyan, #00f2fe); opacity: 0.95; margin: 0 0 10px; line-height: 1.45; background: rgba(0, 242, 254, 0.05); border: 1px solid rgba(0, 242, 254, 0.2); border-radius: 8px; padding: 8px 10px;">
-            💡 <strong>Evet, çok daha iyi sonuç verir:</strong> MiniMax H3 ses motoru akustik sesleri 3 derinlik katmanında (Ön Plan, Hareket, Arka Plan) öğrenmiştir. Sesleri bu kutulara yazdığınızda konuşma ile ortam sesleri birbirine karışmaz ve yapay müzik halüsinasyonu engellenir.
+            💡 <strong>2'si 1 Arada Seslendirme & Dublaj:</strong> Buraya yazdığınız metinleri ister MiniMax H3'ün dahili ses modeline gönderebilir, isterseniz video üretimi bitince <strong>Chatterbox AI Türkçe/İngilizce seslendirme & Foley ses efekti</strong> üreterek videoyla otomatik birleştirebilirsiniz.
           </div>
           <div class="audio-input-row">
-            <label class="sub-label">Konuşma / Replik:</label>
-            <input type="text" id="audioVoice" class="studio-input" placeholder='Örn: clear voice saying "Great job!" followed by a warm chuckle'>
+            <div class="audio-voice-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+              <label class="sub-label">Konuşma / Replik (TTS & Çoklu Diyalog):</label>
+              <div class="dialogue-chips-group" style="display: flex; gap: 4px;">
+                <button type="button" id="btnAddMaleTag" class="btn-chip-tag" title="Erkek konuşmacı etiketi ekle">+ Erkek</button>
+                <button type="button" id="btnAddFemaleTag" class="btn-chip-tag" title="Kadın konuşmacı etiketi ekle">+ Kadın</button>
+                <button type="button" id="btnSampleDialogue" class="btn-chip-tag btn-chip-accent" title="Örnek karşılıklı diyalog yapıştır">💬 Örnek Diyalog</button>
+              </div>
+            </div>
+            <textarea id="audioVoice" class="studio-input studio-textarea-voice" rows="2" placeholder="Tekil ses: Sakin ol, güvendeyiz.&#10;Veya Çoklu Diyalog:&#10;[Erkek]: Kapıyı kilitledin mi?&#10;[Kadın]: Evet, her yer kilitli."></textarea>
           </div>
           <div class="audio-input-row">
-            <label class="sub-label">Aksiyon / Hareket Sesi:</label>
+            <label class="sub-label">Aksiyon / Hareket Sesi (Foley SFX):</label>
             <input type="text" id="audioAction" class="studio-input" placeholder="Örn: soft footsteps on wooden floor and rustling fabric">
           </div>
           <div class="audio-input-row">
             <label class="sub-label">Oda Akustiği / Arka Plan:</label>
             <input type="text" id="audioAmbience" class="studio-input" placeholder="Örn: quiet cozy room tone (no music)">
           </div>
-          <button type="button" id="btnApplyAudio" class="btn-tool" style="width: 100%; justify-content: center;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-            </svg>
-            Ses Katmanını İsteme Ekle
-          </button>
+
+          <!-- Quick AI Voice Options Panel -->
+          <div class="quick-voice-options-panel">
+            <div class="quick-voice-row">
+              <div class="quick-voice-col">
+                <label class="sub-label-mini">Ses Tonu:</label>
+                <select id="quickVoiceTone" class="studio-input studio-select-sm">
+                  <option value="natural" selected>Doğal Ton</option>
+                  <option value="male">Erkek (Tok / Kalın)</option>
+                  <option value="female">Kadın (İnce / Tiz)</option>
+                </select>
+              </div>
+              <div class="quick-voice-col">
+                <label class="sub-label-mini">Duygu Şiddeti:</label>
+                <select id="quickVoiceEmotion" class="studio-input studio-select-sm">
+                  <option value="0.35">Sakin (0.35)</option>
+                  <option value="0.65" selected>Doğal / Vurgulu (0.65)</option>
+                  <option value="0.85">Güçlü / Heyecanlı (0.85)</option>
+                </select>
+              </div>
+              <div class="quick-voice-col">
+                <label class="sub-label-mini">Birleştirme:</label>
+                <select id="quickVoiceMixMode" class="studio-input studio-select-sm">
+                  <option value="mix" selected>Üstüne Ekle (Mix)</option>
+                  <option value="replace">Orijinal Sesi Değiştir</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Auto-Mux Toggle -->
+            <label class="quick-auto-voice-toggle" title="İşaretliyse, video üretimi tamamlandığı anda buradaki konuşma ve efektler otomatik üretilip videoyla birleştirilir.">
+              <input type="checkbox" id="chkAutoVoiceAfterGen" checked>
+              <span><strong>🎬 Otomatik Dublaj:</strong> Video bitince buradaki metinle AI sesi üret & videoyla birleştir</span>
+            </label>
+          </div>
+
+          <!-- Action Buttons Row -->
+          <div class="quick-audio-btn-row">
+            <button type="button" id="btnApplyAudio" class="btn-tool" title="MiniMax H3 video çıkarım istemine audio: katmanı olarak ekler">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              </svg>
+              <span>📝 İsteme Ekle</span>
+            </button>
+            <button type="button" id="btnQuickVoiceVideo" class="btn-action-primary" title="Şu an aktif olan videoya buradaki konuşma ve ses efektlerini hemen uygulayıp birleştirir">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+              <span>🎙️ AI Sesi Videoya Ekle</span>
+            </button>
+          </div>
+
+          <!-- Quick Audio Progress Area -->
+          <div id="quickAudioStatusArea" class="quick-audio-status-box" style="display: none;">
+            <div class="quick-audio-status-header">
+              <span id="quickAudioStatusText" class="quick-audio-msg">AI seslendirme hazırlanıyor...</span>
+              <span id="quickAudioPercentBadge" class="badge badge-accent">10%</span>
+            </div>
+            <div class="progress-bar-track">
+              <div id="quickAudioProgressBar" class="progress-bar-fill" style="width: 10%;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Resolution & Aspect Ratio -->
-      <div class="card">
+      <div class="card" id="cardResolution">
         <div class="card-header-compact">
           <label class="section-title">Çözünürlük & En-Boy Oranı</label>
           <span class="badge badge-success" id="resValidBadge">32 Katı Doğrulandı</span>
         </div>
 
         <div class="res-preset-group">
-          <button type="button" class="btn-res active" data-w="640" data-h="384">
+          <button type="button" class="btn-res res-video-only active" data-w="640" data-h="384">
             <span class="res-name">16:9 Yatay</span>
             <span class="res-val">640 × 384</span>
             <small class="res-desc">Standart & Kalibre</small>
           </button>
-          <button type="button" class="btn-res" data-w="384" data-h="640">
+          <button type="button" class="btn-res res-video-only" data-w="384" data-h="640">
             <span class="res-name">9:16 Dikey</span>
             <span class="res-val">384 × 640</span>
             <small class="res-desc">Shorts / Reels</small>
+          </button>
+          <button type="button" class="btn-res res-photo-only" data-w="768" data-h="1344" style="display: none;">
+            <span class="res-name">9:16 Dikey Portre</span>
+            <span class="res-val">768 × 1344</span>
+            <small class="res-desc">Z-Image Test Edildi</small>
+          </button>
+          <button type="button" class="btn-res res-photo-only" data-w="1344" data-h="768" style="display: none;">
+            <span class="res-name">16:9 Yatay Sinema</span>
+            <span class="res-val">1344 × 768</span>
+            <small class="res-desc">Z-Image Test Edildi</small>
+          </button>
+          <button type="button" class="btn-res res-photo-only" data-w="1024" data-h="1024" style="display: none;">
+            <span class="res-name">1:1 Kare (HD)</span>
+            <span class="res-val">1024 × 1024</span>
+            <small class="res-desc">Z-Image Test Edildi</small>
+          </button>
+          <button type="button" class="btn-res res-photo-only" data-w="512" data-h="512" style="display: none;">
+            <span class="res-name">1:1 Hızlı Önizleme</span>
+            <span class="res-val">512 × 512</span>
+            <small class="res-desc">~9 Sn Hızlı Çizim</small>
           </button>
           <button type="button" class="btn-res" id="btnResCustom" data-custom="true">
             <span class="res-name">Özel Boyut</span>
@@ -505,11 +618,11 @@
         <div id="customResInputs" class="custom-res-row" style="display: none;">
           <div class="custom-input-item">
             <label>Genişlik (W):</label>
-            <input type="number" id="inputCustomW" class="studio-input" value="640" step="32" min="384">
+            <input type="number" id="inputCustomW" class="studio-input" value="640" step="32" min="256" max="2048">
           </div>
           <div class="custom-input-item">
             <label>Yükseklik (H):</label>
-            <input type="number" id="inputCustomH" class="studio-input" value="384" step="32" min="384">
+            <input type="number" id="inputCustomH" class="studio-input" value="384" step="32" min="256" max="2048">
           </div>
         </div>
       </div>
@@ -530,11 +643,17 @@
           </div>
         </div>
 
-        <div class="rules-summary">
+        <div class="rules-summary" id="videoRulesSummary">
           <div class="rule-chip" title="Sabit Kalite">6 Adım (Euler A.)</div>
           <div class="rule-chip" title="Sabit CFG">CFG 1.0</div>
           <div class="rule-chip" id="fpsChip" title="Kare Hızı">24 FPS</div>
           <div class="rule-chip chip-safe" title="Kalite Koruması">Tiled VAE Kapalı</div>
+        </div>
+        <div class="rules-summary" id="photoRulesSummary" style="display: none;">
+          <div class="rule-chip" title="Z-Image-Turbo Sabit Adım">8 Adım (Euler + Simple)</div>
+          <div class="rule-chip" title="Sabit CFG">CFG 1.0</div>
+          <div class="rule-chip" title="Metin Kodlayıcı">Qwen3-4B Q8_0</div>
+          <div class="rule-chip chip-safe" title="Model Ağırlığı">Z-Image-Turbo Q8_0</div>
         </div>
       </div>
 
@@ -801,11 +920,14 @@
                   </svg>
                   <span>MP4'e Çevir</span>
                 </button>
-                <button type="button" id="btnOpenEnhanceModal" class="btn-media btn-media-enhance" style="display: none;" title="Videoyu 1080p/4K Lanczos netleştirmesi ve 60 FPS akıcılıkla yükselt">
+                <button type="button" id="btnOpenEnhanceModal" class="btn-media btn-media-enhance" style="display: none;" title="Hazır paketler, AI netleştirme ve 60 FPS yükseltme">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
                   </svg>
-                  <span>Kaliteyi Yükselt (1080p/60 FPS)</span>
+                  <span>Kaliteyi Yükselt (AI / 60 FPS)</span>
+                </button>
+                <button type="button" id="btnOpenMediaEditor" class="btn-media" style="display: none;" title="Videoyu kes, formatla (9:16/1:1), hızlandır veya ses ekle">
+                  <span>✂️ Kes / Kırp / Ses</span>
                 </button>
               </div>
             </div>
@@ -886,9 +1008,18 @@
                   <polyline points="21 15 16 10 5 21"></polyline>
                 </svg>
                 <p style="font-size: 0.95rem; font-weight: 500; margin-bottom: 4px;">Üretilen fotoğraf burada görüntülenecektir.</p>
-                <small style="opacity: 0.7;">Format: SDXL Lightning (PNG, 1024px)</small>
+                <small style="opacity: 0.7;">Format: Z-Image-Turbo Q8_0 (PNG)</small>
               </div>
               <img id="photoShowcaseImg" src="" alt="Üretilen Fotoğraf" style="display: none;">
+            </div>
+
+            <!-- Batch Variations Strip (Visible when batch_count > 1) -->
+            <div class="photo-batch-wrap" id="photoBatchWrap" style="display: none;">
+              <div class="photo-batch-header">
+                <span class="sub-label">🖼️ Üretilen Varyasyonlar</span>
+                <span class="badge badge-accent" id="photoBatchCountBadge">4 Fotoğraf</span>
+              </div>
+              <div id="photoBatchStrip" class="photo-batch-strip"></div>
             </div>
 
             <!-- Action buttons under the generated photo -->
@@ -1098,6 +1229,13 @@
             </svg>
             <span>🎞️ Manuel Galeri Montajı</span>
           </button>
+          <button type="button" class="btn-submode" id="btnSubmodeMiniSeries">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect>
+              <polyline points="17 2 12 7 7 2"></polyline>
+            </svg>
+            <span>📺 Mini Dizi Stüdyosu</span>
+          </button>
         </div>
 
         <!-- 1. OTONOM: Otomatik Film Zinciri (Storyboard) Bölümü -->
@@ -1127,11 +1265,23 @@
               </div>
             </div>
 
+            <div class="auto-film-char-row">
+              <label for="autoFilmCharacterNote">🎭 Sabit Karakter / Ortam Notu <small>(Opsiyonel — AI sahne çevirilerinde korunur)</small>:</label>
+              <input type="text" id="autoFilmCharacterNote" class="studio-input" placeholder="Örn: 30s Turkish man in dark wool coat, rainy cobblestone Istanbul alley, 35mm realistic grain">
+            </div>
+
             <div class="auto-film-actions-row">
               <div class="actions-left">
                 <button type="button" class="btn-tool" id="btnAutoFilmAddScene">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                   <span>+ Sahne Ekle</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-ai-enhance" id="btnAutoFilmAiWriter" title="Kısa Türkçe hikâyenizden Qwen 2.5 7B ile tutarlı çok sahneli senaryo üretir">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"></path></svg>
+                  <span>✨ AI Senaryo Yazarı</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-ai-film" id="btnAutoFilmBatchEnhance" title="Tüm sahne kutularındaki Türkçe metinleri sırayla (VRAM güvenli) İngilizceye çevirir">
+                  <span>🌐 Tüm Sahneleri Çevir</span>
                 </button>
                 <button type="button" class="btn-tool" id="btnAutoFilmImport" style="border: 1px solid rgba(0, 242, 254, 0.4); color: var(--accent-cyan, #00f2fe);" title="Yapay zekanın verdiği çok sahneli çıktıyı tek seferde yapıştırın">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
@@ -1349,8 +1499,13 @@
                   </p>
 
                   <div class="approval-prompt-box">
-                    <label for="approvalPromptInput" class="approval-label">İstem Metnini Revize Et (Opsiyonel):</label>
-                    <textarea id="approvalPromptInput" class="studio-input approval-textarea" rows="3" placeholder="Yeniden çekerken promptu değiştirmek isterseniz buraya yazın..."></textarea>
+                    <div class="approval-prompt-header">
+                      <label for="approvalPromptInput" class="approval-label">İstem Metnini Revize Et (Opsiyonel):</label>
+                      <button type="button" class="btn-tool btn-tool-ai-enhance btn-tool-scene-ai" id="btnApprovalAiEnhance" title="Türkçe revizyon notunuzu Qwen 2.5 7B ile İngilizceye çevirir">
+                        <span id="btnApprovalAiEnhanceText">✨ Revizeyi AI ile Çevir</span>
+                      </button>
+                    </div>
+                    <textarea id="approvalPromptInput" class="studio-input approval-textarea" rows="3" placeholder="Yeniden çekerken promptu değiştirmek isterseniz buraya Türkçe veya İngilizce yazın..."></textarea>
                   </div>
 
                   <div class="approval-btn-group">
@@ -1449,6 +1604,173 @@
           </div>
         </div>
 
+        <!-- 2b. MİNİ DİZİ STÜDYOSU (Dizi İncili + Cast + Storyboard + Bölüm Yönetimi) -->
+        <div class="mini-series-container" id="miniSeriesContainer" style="display: none;">
+          <div class="series-card">
+            <div class="series-top-bar">
+              <div class="series-picker-group">
+                <select id="seriesSelect" class="studio-select series-select" aria-label="Mini Dizi Seç"></select>
+                <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesAutoSetup">🧠 Hikâyemden Tüm Diziyi Kur</button>
+                <button type="button" class="btn-tool" id="btnSeriesNew">➕ Boş Dizi</button>
+                <button type="button" class="btn-tool btn-tool-danger" id="btnSeriesDelete">🗑️ Sil</button>
+              </div>
+              <button type="button" class="btn-tool" id="btnSeriesSaveDraft">💾 Değişiklikleri Kaydet</button>
+            </div>
+
+            <div id="seriesEmptyHint" class="sb-frame-empty" style="margin-top:0.75rem;">
+              <p>Karakter ve mekân sürekliliğine sahip çok bölümlü diziler kurun: ister fikrinizi yazın Qwen 2.5 tüm taslağı kursun, ister sıfırdan başlatın.</p>
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; justify-content:center; margin-top:0.5rem;">
+                <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesAutoSetupEmpty">🧠 Hikâyemden Tüm Diziyi Otomatik Kur</button>
+                <button type="button" class="btn-tool" id="btnSeriesNewEmpty">✨ Boş Mini Dizi Başlat</button>
+              </div>
+            </div>
+
+            <div id="seriesWorkspaceBody" style="display:none; flex-direction:column; gap:0.9rem; margin-top:0.85rem;">
+              <div class="series-meta-grid">
+                <div class="series-field">
+                  <label for="seriesMetaTitle">Dizi Başlığı</label>
+                  <input type="text" id="seriesMetaTitle" class="studio-input">
+                </div>
+                <div class="series-field">
+                  <label for="seriesMetaStyle">Görsel Stil</label>
+                  <select id="seriesMetaStyle" class="studio-select">
+                    <option value="cinema_35mm">🎞️ 35mm Sinema</option>
+                    <option value="zero_fx">📷 Sıfır Efekt Gerçekçi</option>
+                    <option value="cyberpunk">🌃 Siberpunk Neon</option>
+                    <option value="animation_3d">🎨 3D Animasyon</option>
+                    <option value="documentary">🎥 Belgesel</option>
+                    <option value="auto">✨ Dengeli Otomatik</option>
+                  </select>
+                </div>
+                <div class="series-field">
+                  <label for="seriesMetaAspect">Format</label>
+                  <select id="seriesMetaAspect" class="studio-select">
+                    <option value="landscape">🎬 Yatay (640×384)</option>
+                    <option value="portrait">📱 Dikey Reels (384×640)</option>
+                  </select>
+                </div>
+                <div class="series-field">
+                  <label for="seriesMetaVariant">Qwen Senarist Modu</label>
+                  <select id="seriesMetaVariant" class="studio-select">
+                    <option value="censored">🛡️ Standart</option>
+                    <option value="uncensored">🔓 Sansürsüz</option>
+                  </select>
+                </div>
+                <div class="series-field">
+                  <label for="seriesMetaEngine">Storyboard Motoru</label>
+                  <select id="seriesMetaEngine" class="studio-select">
+                    <option value="z_image_turbo" selected>⚡ Z-Image-Turbo (Q8_0 PNG)</option>
+                  </select>
+                </div>
+                <div class="series-field series-field-wide">
+                  <label for="seriesMetaLogline">Dizi Evreni & Logline</label>
+                  <input type="text" id="seriesMetaLogline" class="studio-input" placeholder="Tüm sezon boyunca geçerli ana hikâye özeti...">
+                </div>
+              </div>
+              <label class="checkbox-inline" style="font-size:0.8rem;">
+                <input type="checkbox" id="chkSeriesTitleCard" checked>
+                <span>Bölüm başına sinematik "Bölüm N — Başlık" açılış kartı (1.5 sn FFmpeg) ekle</span>
+              </label>
+
+              <!-- Cast & Mekan Kasasi -->
+              <div class="series-card" style="background:rgba(10,13,20,0.65);">
+                <div class="series-section-head">
+                  <h4 class="series-section-title">🎭 Cast & Mekân Kasası <span class="series-badge" id="seriesCastCountBadge">0 Varlık</span></h4>
+                </div>
+                <div class="series-cast-grid" id="seriesCastGrid"></div>
+                <div class="series-cast-form">
+                  <input type="hidden" id="seriesCastEditId">
+                  <select id="seriesCastKind" class="studio-select" aria-label="Varlık Türü">
+                    <option value="character">👤 Karakter</option>
+                    <option value="location">🏛️ Mekân</option>
+                    <option value="prop">🗝️ Nesne</option>
+                  </select>
+                  <input type="text" id="seriesCastName" class="studio-input" placeholder="Adı (Örn: Dedektif Kerem)">
+                  <input type="text" id="seriesCastDescTr" class="studio-input" placeholder="Türkçe rol / mekân açıklaması (taslak notu)">
+                  <input type="text" id="seriesCastIdentity" class="studio-input" placeholder="Sabit İngilizce görünüm (Türkçe yazarsanız otomatik çevrilir)...">
+                  <div class="series-cast-form-btns vt-paste-zone" id="seriesCastDropzone" tabindex="0">
+                    <label class="btn-tool" style="cursor:pointer;">
+                      <span>📷 Fotoğraf Yükle</span>
+                      <input type="file" id="seriesCastUploadInput" accept="image/*" style="display:none;">
+                    </label>
+                    <button type="button" class="btn-tool btn-paste-clipboard" id="btnSeriesCastPaste" title="Panodaki resmi yapıştır (Ctrl+V)">📋 Panodan (Ctrl+V)</button>
+                    <img id="seriesCastPreviewImg" class="upload-mini-thumb" style="display:none;" alt="Cast Önizleme">
+                    <span id="seriesCastRefStatus" style="font-size:0.75rem; color:#94a3b8;">Görsel seçin, sürükleyin veya Ctrl+V</span>
+                    <button type="button" class="btn-tool" id="btnSeriesCastSave">💾 Metin Olarak Kaydet</button>
+                    <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesCastGenPortrait">🎨 Hero Kare Çiz & Kaydet</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bolumler ve Storyboard -->
+              <div class="series-card" style="background:rgba(10,13,20,0.65);">
+                <div class="series-episode-tabs" id="seriesEpisodeTabs"></div>
+                <div class="series-continuity-banner" id="seriesContinuityBanner" style="display:none;"></div>
+
+                <div class="series-field" style="margin-bottom:0.55rem;">
+                  <label for="seriesEpisodeTitle">Bölüm Başlığı (Türkçe)</label>
+                  <div class="series-ep-title-row">
+                    <input type="text" id="seriesEpisodeTitle" class="studio-input" placeholder="Bölüm başlığı...">
+                    <button type="button" class="btn-tool btn-tool-danger" id="btnSeriesDeleteEpisode">🗑️ Bu Bölümü Sil</button>
+                  </div>
+                </div>
+                <div class="series-script-bar">
+                  <div class="series-field">
+                    <label for="seriesEpisodePremise">Bu Bölümün Hikâye Özeti (Türkçe)</label>
+                    <textarea id="seriesEpisodePremise" class="studio-textarea" rows="2" placeholder="Bu bölümde karakterler ne yapacak? (Örn: Kerem yağmur altında depoya girip kilitli sandığı açar...)"></textarea>
+                  </div>
+                  <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesWriteScript">✨ AI Bölüm Senaryosu Yaz</button>
+                </div>
+                <div class="series-script-controls">
+                  <select id="seriesEpSceneCount" class="studio-select" aria-label="Sahne Sayısı">
+                    <option value="2">2 Sahne (~16s)</option>
+                    <option value="3">3 Sahne (~24s)</option>
+                    <option value="4" selected>4 Sahne (~32s)</option>
+                    <option value="5">5 Sahne (~40s)</option>
+                    <option value="6">6 Sahne (~48s)</option>
+                  </select>
+                  <select id="seriesEpConnMode" class="studio-select" aria-label="Bağlantı Stratejisi">
+                    <option value="storyboard" selected>🖼️ Storyboard Hero (-InitImg • 192f)</option>
+                    <option value="karma">⚖️ Karma (Hero + Zincir)</option>
+                    <option value="zincir">🔗 Tam Zincir</option>
+                    <option value="kesme">✂️ Bağımsız Kesme (209f)</option>
+                  </select>
+                  <label class="checkbox-inline" style="font-size:0.78rem;">
+                    <input type="checkbox" id="chkSeriesIncludeAudio" checked>
+                    <span>Doğal Ses</span>
+                  </label>
+                  <span class="series-badge series-badge-pink" id="seriesEpisodeStatsBadge">0 Sahne</span>
+                </div>
+
+                <div class="series-storyboard-grid" id="seriesScenesBoard" style="margin-top:0.85rem;"></div>
+
+                <div class="series-ep-video-box" id="seriesEpisodeVideoBox" style="display:none; margin-top:0.9rem;">
+                  <div class="series-section-head">
+                    <h4 class="series-section-title">🎉 Tamamlanmış Bölüm Çıktısı</h4>
+                    <a id="btnDownloadEpisodeMp4" class="btn-media btn-media-mp4" href="#" download="bolum.mp4">İndir (MP4)</a>
+                  </div>
+                  <video id="seriesEpisodeVideoPlayer" controls playsinline></video>
+                </div>
+
+                <div class="series-render-bar" style="margin-top:0.85rem;">
+                  <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesDrawAllStoryboards">🎨 Tüm Eksik Kareleri Çiz (Sıralı)</button>
+                  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.6rem;">
+                    <label class="checkbox-inline" style="font-size:0.78rem;">
+                      <input type="checkbox" id="chkSeriesSingleProcess" checked>
+                      <span>Turbo Tek Aşama (8GB+)</span>
+                    </label>
+                    <label class="checkbox-inline" style="font-size:0.78rem;">
+                      <input type="checkbox" id="chkSeriesApprovalMode" checked>
+                      <span>Onay Kokpitli Üretim</span>
+                    </label>
+                    <button type="button" class="btn-primary-generate" id="btnSeriesRenderEpisode">🎬 Storyboard'dan Bölümü Canlandır</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- 3. ORTAK: Stitched Film Result Box -->
         <div class="stitched-result-box" id="stitchedResultBox" style="display: none;">
           <div class="media-header">
@@ -1463,6 +1785,8 @@
                 <span>Filmi İndir (MP4)</span>
               </a>
               <button type="button" class="btn-media" id="btnPlayStitchedInMain">Ana Oynatıcıya Al</button>
+              <button type="button" class="btn-media btn-media-enhance" id="btnEnhanceStitched" title="Hazır paketler, AI Net Büyütme, Bulanıklık Giderme ve 60 FPS">✨ Kaliteyi Yükselt (AI)</button>
+              <button type="button" class="btn-media" id="btnOpenStitchedMediaEditor" title="Kesme, 9:16 kırpma, hız ve ses düzenleme">✂️ Kes / Kırp / Ses</button>
               <button type="button" class="btn-media" id="btnBoostStitchedFps" title="Montaj filmi FFmpeg hareket vektörleriyle akıcı 60 FPS'e yükseltir">🚀 60 FPS Akıcılaştır</button>
             </div>
           </div>
@@ -1521,10 +1845,12 @@
           </div>
           <div class="form-group">
             <label class="form-label">Yüz/Aktör Görseli (Opsiyonel):</label>
-            <div class="char-face-uploader">
+            <div class="char-face-uploader vt-paste-zone" id="charFaceDropzone" tabindex="0">
               <input type="file" id="charFaceFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
               <button type="button" class="btn-secondary" id="btnSelectCharFace">Görsel Seç</button>
-              <span id="charFaceName" class="file-name-hint">Görsel seçilmedi</span>
+              <button type="button" class="btn-tool btn-paste-clipboard" id="btnPasteCharFace" title="Panodaki resmi yapıştır (Ctrl+V)">📋 Panodan (Ctrl+V)</button>
+              <img id="charFacePreviewImg" class="upload-mini-thumb" style="display:none;" alt="Karakter Önizleme">
+              <span id="charFaceName" class="file-name-hint">Görsel seçin, sürükleyin veya Ctrl+V</span>
             </div>
           </div>
         </form>
@@ -1591,15 +1917,20 @@
               <div class="collage-slots-header">
                 <div class="slots-header-title">
                   <label class="form-label mb-0">Görselleri Yükleyin</label>
-                  <span class="sub-tip">(2 ila 4 Resim)</span>
+                  <span class="sub-tip">(2 ila 4 Resim • Ctrl+V)</span>
                 </div>
-                <button type="button" id="btnClearCollageSlots" class="btn-link-action" title="Tüm yuvalardaki görselleri kaldırır">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                  <span>Tümünü Temizle</span>
-                </button>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <button type="button" id="btnPasteCollageClipboard" class="btn-tool btn-paste-clipboard" title="Panodaki resmi sıradaki yuvaya yapıştır (Ctrl+V)">
+                    📋 Panodan Yapıştır
+                  </button>
+                  <button type="button" id="btnClearCollageSlots" class="btn-link-action" title="Tüm yuvalardaki görselleri kaldırır">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    <span>Tümünü Temizle</span>
+                  </button>
+                </div>
               </div>
               <div class="collage-slots-grid" id="collageSlotsGrid">
                 <!-- Slot 1 -->
@@ -1759,15 +2090,15 @@
                   <strong>384×640</strong>
                   <small>Dikey Shorts / Reels</small>
                 </button>
-                <button type="button" class="btn-collage-res" data-w="1024" data-h="768">
-                  <span class="res-aspect-pill">4:3</span>
-                  <strong>1024×768</strong>
-                  <small>FLUX Lightning Yatay</small>
+                <button type="button" class="btn-collage-res" data-w="1344" data-h="768">
+                  <span class="res-aspect-pill">16:9</span>
+                  <strong>1344×768</strong>
+                  <small>Z-Image-Turbo Yatay</small>
                 </button>
-                <button type="button" class="btn-collage-res" data-w="768" data-h="1024">
-                  <span class="res-aspect-pill">3:4</span>
-                  <strong>768×1024</strong>
-                  <small>FLUX Lightning Dikey</small>
+                <button type="button" class="btn-collage-res" data-w="768" data-h="1344">
+                  <span class="res-aspect-pill">9:16</span>
+                  <strong>768×1344</strong>
+                  <small>Z-Image-Turbo Dikey</small>
                 </button>
               </div>
             </div>
@@ -1863,7 +2194,29 @@
       <div class="modal-body">
         <div class="enhance-options">
           <div class="form-group">
-            <label class="form-label">Hedef Çözünürlük (Lanczos Algoritması):</label>
+            <label class="form-label">🎯 Acemi Dostu Hazır Paketler (Tek Tıkla Otomatik Ayar):</label>
+            <div class="enhance-preset-grid" id="enhancePresetGrid">
+              <button type="button" class="btn-enhance-preset" data-enhance-preset="cinema">
+                <strong>🎬 Sinema Filmi</strong>
+                <small>1080p • 60 FPS RIFE AI • Renk + 35mm Doku + Ses</small>
+              </button>
+              <button type="button" class="btn-enhance-preset" data-enhance-preset="social">
+                <strong>📱 Sosyal Medya / Reels</strong>
+                <small>1080p • 60 FPS NVENC Hızlı • Canlı Renk + Ses</small>
+              </button>
+              <button type="button" class="btn-enhance-preset" data-enhance-preset="restore">
+                <strong>🔍 Bulanıklık Kurtarma</strong>
+                <small>1080p • AI Net Büyütme + Titreme & Gürültü Silme</small>
+              </button>
+              <button type="button" class="btn-enhance-preset" data-enhance-preset="archive4k">
+                <strong>🚀 Ultra 4K Arşiv</strong>
+                <small>4K • 60 FPS RIFE AI • Maksimum Detay (CRF 15)</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Hedef Çözünürlük (Lanczos veya AI):</label>
             <div class="enhance-pill-group">
               <button type="button" class="btn-enhance-pill active" data-scale="1080p">
                 <strong>1080p</strong>
@@ -1891,6 +2244,10 @@
                 <strong>60 FPS</strong>
                 <small>Süper Akıcı</small>
               </button>
+              <button type="button" class="btn-fps-pill" data-fps="30">
+                <strong>30 FPS</strong>
+                <small>Hızlı Akıcı</small>
+              </button>
               <button type="button" class="btn-fps-pill" data-fps="0">
                 <strong>24 FPS</strong>
                 <small>Orijinal Sinematik</small>
@@ -1899,10 +2256,108 @@
           </div>
 
           <div class="form-group">
+            <label class="form-label">Akıcılık Modu & Çıktı Kalitesi:</label>
+            <div class="enhance-pill-group">
+              <button type="button" class="btn-enhance-pill btn-mimode-pill" data-mimode="rife" title="RTX GPU üzerinde RIFE v4.6 derin öğrenme ile en yüksek kalite ve hızlı kare sentezi">
+                <strong>🤖 RIFE AI (GPU)</strong>
+                <small>En Yüksek Kalite</small>
+              </button>
+              <button type="button" class="btn-enhance-pill btn-mimode-pill active" data-mimode="mci" title="8 paralel CPU çekirdeği ile hareket vektörlü blok eşleme">
+                <strong>💎 Kaliteli (MCI)</strong>
+                <small>8x Paralel CPU</small>
+              </button>
+              <button type="button" class="btn-enhance-pill btn-mimode-pill" data-mimode="framerate" title="NVIDIA NVENC donanım kodlaması + hızlı kare geçişi">
+                <strong>⚡ NVENC Hızlı</strong>
+                <small>GPU Kodlama</small>
+              </button>
+              <button type="button" class="btn-enhance-pill btn-mimode-pill" data-mimode="blend" title="Saniyeler içinde hafif kare harmanlama">
+                <strong>🌀 Hızlı (Blend)</strong>
+                <small>Kare Harmanlama</small>
+              </button>
+              <button type="button" class="btn-enhance-pill btn-crf-pill" data-crf="15">
+                <strong>CRF 15</strong>
+                <small>Yüksek Kalite</small>
+              </button>
+              <button type="button" class="btn-enhance-pill btn-crf-pill active" data-crf="17">
+                <strong>CRF 17</strong>
+                <small>Dengeli</small>
+              </button>
+              <button type="button" class="btn-enhance-pill btn-crf-pill" data-crf="22">
+                <strong>CRF 22</strong>
+                <small>Küçük Boyut</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
             <div class="toggle-wrapper">
-              <input type="checkbox" id="chkSharpen" class="toggle-input" checked>
+              <input type="checkbox" id="chkEnhanceAiUpscale" class="toggle-input">
+              <label for="chkEnhanceAiUpscale" class="toggle-label"></label>
+              <span class="toggle-text">🤖 Yapay Zekâ ile Net Büyütme (Real-ESRGAN GPU) <small class="toggle-hint">— Bulanık yüz ve nesneleri yapay zekâ ile yeniden çizip keskinleştirir (GPU kullanır).</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkEnhanceCas" class="toggle-input" checked>
+              <label for="chkEnhanceCas" class="toggle-label"></label>
+              <span class="toggle-text">🔍 Akıllı Bulanıklık Giderme (CAS) <small class="toggle-hint">— Görüntüyü karıncalandırmadan yalnızca bulanık detayları netleştirir.</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkSharpen" class="toggle-input">
               <label for="chkSharpen" class="toggle-label"></label>
-              <span class="toggle-text">Yapay Zeka Netleştirme Filtresi (Unsharp Mask)</span>
+              <span class="toggle-text">✨ Klasik Keskinleştirme (Unsharp) <small class="toggle-hint">— Kenar çizgilerini ekstra belirginleştirir (CAS ile birlikte açılabilir).</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkEnhanceDenoise" class="toggle-input">
+              <label for="chkEnhanceDenoise" class="toggle-label"></label>
+              <span class="toggle-text">🧹 Kumlanma / Gürültü Temizleme <small class="toggle-hint">— Karanlık sahnelerdeki karıncalanmayı ve dijital gürültüyü siler.</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkEnhanceDeband" class="toggle-input">
+              <label for="chkEnhanceDeband" class="toggle-label"></label>
+              <span class="toggle-text">🎨 Renk Şeridi Temizleme (Deband) <small class="toggle-hint">— Gökyüzü veya karanlık alanlardaki basamaklı renk izlerini pürüzsüzleştirir.</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkEnhanceDeshake" class="toggle-input">
+              <label for="chkEnhanceDeshake" class="toggle-label"></label>
+              <span class="toggle-text">🎥 Kamera Titreme Giderme <small class="toggle-hint">— Sallantılı veya elde çekilmiş gibi duran sahneleri sabitler.</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkEnhanceColor" class="toggle-input">
+              <label for="chkEnhanceColor" class="toggle-label"></label>
+              <span class="toggle-text">🎬 Sinematik Renk & Kontrast <small class="toggle-hint">— Renkleri biraz daha canlı, kontrastı daha derin yapar.</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkEnhanceGrain" class="toggle-input">
+              <label for="chkEnhanceGrain" class="toggle-label"></label>
+              <span class="toggle-text">🎞️ Doğal 35mm Film Dokusu <small class="toggle-hint">— Yapay zekâ plastikliğini kırıp gerçek sinema kamerası dokusu ekler.</small></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="toggle-wrapper">
+              <input type="checkbox" id="chkEnhanceAudioNorm" class="toggle-input">
+              <label for="chkEnhanceAudioNorm" class="toggle-label"></label>
+              <span class="toggle-text">🔊 Ses Düzeyi Dengeleme <small class="toggle-hint">— Çok kısık veya patlayan sesleri ideal izleme seviyesine sabitler.</small></span>
             </div>
           </div>
 
@@ -1951,6 +2406,138 @@
         <button type="button" class="btn-secondary" id="btnCancelEnhanceModal">Vazgeç</button>
         <button type="button" class="btn-primary-generate" id="btnRunEnhance">
           <span>Yükseltmeyi Başlat</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Qwen 2.5 AI Prompt Mode Selector -->
+  <div class="modal-overlay" id="aiPromptModal" style="display: none;">
+    <div class="modal-content modal-content-md">
+      <div class="modal-header">
+        <h3>✨ Qwen 2.5 AI İstem Modları</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseAiPromptModal" title="Kapat">✕</button>
+      </div>
+      <div class="modal-body ai-prompt-modal-body">
+        <div class="form-group">
+          <div class="ai-label-row">
+            <label class="form-label">Model Türü (Sansürlü / Sansürsüz):</label>
+            <span class="ai-sub-hint" id="aiModelVariantHint">İstediğiniz modeli tek tıkla seçebilirsiniz</span>
+          </div>
+          <div class="ai-pill-grid ai-variant-grid" id="aiModelVariantGrid">
+            <button type="button" class="btn-ai-pill active" data-ai-variant="censored">
+              <strong>🛡️ Sansürlü (Resmi Qwen 2.5)</strong>
+              <small>Q4_K_M • En yüksek format ve kural uyumu</small>
+            </button>
+            <button type="button" class="btn-ai-pill btn-ai-pill-uncensored" data-ai-variant="uncensored">
+              <strong>🔓 Sansürsüz (Abliterated v2)</strong>
+              <small>i1-Q5_K_M • Kısıtlamasız özgür çeviri</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="aiModalSourceInput" class="form-label">Türkçe İstem / Sahne Fikri:</label>
+          <textarea id="aiModalSourceInput" class="studio-textarea ai-modal-source-textarea" rows="3" placeholder="Çevirmek veya zenginleştirmek istediğiniz sahne fikrini yazın..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">1. Dönüştürme Modu:</label>
+          <div class="ai-pill-grid ai-mode-grid" id="aiModeGrid">
+            <button type="button" class="btn-ai-pill active" data-ai-mode="cinematic">
+              <strong>🎬 Sinematik Video</strong>
+              <small>Tek kesintisiz çekim, kamera ve ışık</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-mode="slices">
+              <strong>🎞️ 4 Zaman Dilimi</strong>
+              <small>MiniMax H3 Pro [0..s] yönetmen formatı</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-mode="realistic_raw">
+              <strong>📷 Gerçekçi / Sıfır Efekt</strong>
+              <small>Ham doğal gerçeklik, sıfır CGI/filtre</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-mode="photo">
+              <strong>📸 Fotoğraf / Görsel</strong>
+              <small>Z-Image-Turbo sabit kare (hareket/ses yok)</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-mode="translate_only">
+              <strong>🌐 Sadece Çeviri (Birebir)</strong>
+              <small>Ekstra süsleme eklemeden TR ➔ EN</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-mode="short">
+              <strong>⚡ Kısa &amp; Net Taslak</strong>
+              <small>Öz, kompakt ve hızlı İngilizce</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group" id="aiFrameRefGroup">
+          <div class="ai-label-row">
+            <label class="form-label">2. Referans Kare Uyumu:</label>
+            <span class="ai-sub-hint" id="aiFrameRefHint">Birebir Çeviri dahil tüm video modlarıyla çalışır</span>
+          </div>
+          <div class="ai-pill-grid ai-ref-grid" id="aiFrameRefGrid">
+            <button type="button" class="btn-ai-pill active" data-ai-ref="none">
+              <strong>🚫 Yok (Metinden)</strong>
+              <small>Görsel referans yok</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-ref="init_only">
+              <strong>▶️ Sadece İlk Kare</strong>
+              <small>-InitImg başlangıç akışı</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-ref="end_only">
+              <strong>⏹️ Sadece Son Kare</strong>
+              <small>-EndImg hedef bitiş akışı</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-ref="flf_both">
+              <strong>🔄 İlk &amp; Son Kare</strong>
+              <small>FLF iki kare arası geçiş</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">3. Görsel Stil / Efekt Düzeyi:</label>
+          <div class="ai-pill-grid ai-style-grid" id="aiVisualStyleGrid">
+            <button type="button" class="btn-ai-pill active" data-ai-style="auto">
+              <strong>✨ Otomatik</strong>
+              <small>Moda uygun</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-style="zero_fx">
+              <strong>📷 Sıfır Efekt</strong>
+              <small>Ham doğal kamera</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-style="cinema_35mm">
+              <strong>🎞️ 35mm Sinema</strong>
+              <small>Film dokusu</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-style="cyberpunk">
+              <strong>🌆 Siberpunk</strong>
+              <small>Neon atmosfer</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-style="animation_3d">
+              <strong>🎨 3D Animasyon</strong>
+              <small>Stüdyo animasyon</small>
+            </button>
+            <button type="button" class="btn-ai-pill" data-ai-style="documentary">
+              <strong>📹 Belgesel</strong>
+              <small>Doğal gün ışığı</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group" id="aiAudioToggleRow">
+          <div class="toggle-wrapper">
+            <input type="checkbox" id="chkAiIncludeAudio" class="toggle-input" checked>
+            <label for="chkAiIncludeAudio" class="toggle-label"></label>
+            <span class="toggle-text">🔊 Ses Katmanı (<code>audio:</code>) Ekle</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelAiPromptModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmAiEnhance">
+          <span id="btnConfirmAiEnhanceText">✨ Dönüştür ve Uygula</span>
         </button>
       </div>
     </div>
@@ -2407,6 +2994,85 @@ Enclose your final screenplay in a SINGLE valid, copyable code block (json or ma
     </div>
   </div>
 
+  <!-- Auto Film AI Screenplay Writer Modal (Qwen 2.5 7B) -->
+  <div class="modal-overlay" id="autoFilmAiWriterModal" style="display: none;">
+    <div class="modal-content modal-content-md">
+      <div class="modal-header">
+        <h3>✨ AI Çoklu Sahne Senaryo Yazarı</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseAutoFilmAiWriterModal" title="Kapat">✕</button>
+      </div>
+      <div class="modal-body ai-prompt-modal-body">
+        <div class="form-group">
+          <div class="ai-label-row">
+            <label class="form-label">Model Türü (Sansürlü / Sansürsüz):</label>
+            <span class="ai-sub-hint">Yerel Qwen 2.5 7B ile otomatik çoklu sahne üretimi</span>
+          </div>
+          <div class="ai-pill-grid ai-variant-grid" id="aiFilmVariantGrid">
+            <button type="button" class="btn-ai-pill active" data-ai-film-variant="censored">
+              <strong>🛡️ Sansürlü (Resmi Qwen 2.5)</strong>
+              <small>Q4_K_M • En yüksek format uyumu</small>
+            </button>
+            <button type="button" class="btn-ai-pill btn-ai-pill-uncensored" data-ai-film-variant="uncensored">
+              <strong>🔓 Sansürsüz (Abliterated v2)</strong>
+              <small>i1-Q5_K_M • Kısıtlamasız hikâye üretimi</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="aiFilmStoryInput" class="form-label">Türkçe Hikâye Özeti:</label>
+          <textarea id="aiFilmStoryInput" class="studio-textarea ai-modal-source-textarea" rows="4" placeholder="Örn: Yağmurlu gecede yalnız bir dedektif sokak lambasının altında eski bir mektubu okur, ardından ara sokağa girip gizemli bir kapıyı açar..."></textarea>
+        </div>
+
+        <div class="ai-film-config-grid">
+          <div class="form-group">
+            <label for="aiFilmSceneCount" class="form-label">Sahne Sayısı:</label>
+            <select id="aiFilmSceneCount" class="studio-input">
+              <option value="2">2 Sahne (~16.7 sn)</option>
+              <option value="3" selected>3 Sahne (~24.6 sn)</option>
+              <option value="4">4 Sahne (~32.6 sn)</option>
+              <option value="5">5 Sahne (~40.5 sn)</option>
+              <option value="6">6 Sahne (~48.5 sn)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="aiFilmConnectionMode" class="form-label">Sahne Bağlantı Türü:</label>
+            <select id="aiFilmConnectionMode" class="studio-input">
+              <option value="zincir" selected>🔗 Kesintisiz Devam (FLF Zincir)</option>
+              <option value="karma">🎬 Karma (Zincir + Sinematik Kesme)</option>
+              <option value="kesme">✂️ Her Sahne Bağımsız Kesme</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="aiFilmVisualStyle" class="form-label">Görsel Stil:</label>
+            <select id="aiFilmVisualStyle" class="studio-input">
+              <option value="auto" selected>✨ Otomatik</option>
+              <option value="zero_fx">📷 Gerçekçi / Sıfır Efekt</option>
+              <option value="cinema_35mm">🎞️ 35mm Sinema</option>
+              <option value="cyberpunk">🌆 Siberpunk / Neon</option>
+              <option value="animation_3d">🎨 3D Animasyon</option>
+              <option value="documentary">📹 Belgesel / Doğal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="toggle-wrapper">
+            <input type="checkbox" id="chkAiFilmIncludeAudio" class="toggle-input" checked>
+            <label for="chkAiFilmIncludeAudio" class="toggle-label"></label>
+            <span class="toggle-text">🔊 Her Sahneye Katmanlı Ses (<code>audio:</code>) Ekle</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelAutoFilmAiWriterModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmAutoFilmAiWriter">
+          <span id="btnConfirmAutoFilmAiWriterText">✨ Senaryoyu Üret ve Sahnelere Doldur</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Auto Film Second-by-Second Turkish Screenplay Preview Modal -->
   <div class="modal-overlay" id="autoFilmScriptPreviewModal" style="display: none;">
     <div class="modal-content modal-content-lg script-preview-modal-content">
@@ -2590,14 +3256,36 @@ Enclose your final screenplay in a SINGLE valid, copyable code block (json or ma
           <label class="modal-label">Enterpolasyon Algoritması</label>
           <div class="fps-algo-cards" id="fpsAlgoCards">
             <label class="algo-card active">
-              <input type="radio" name="fpsAlgo" value="mci" checked>
+              <input type="radio" name="fpsAlgo" value="rife" checked>
               <div class="algo-radio-circle"></div>
               <div class="algo-info">
                 <div class="algo-top-row">
-                  <strong>Vektörel Enterpolasyon (MCI)</strong>
-                  <span class="badge badge-brand">💎 Maksimum Pürüzsüzlük</span>
+                  <strong>🤖 RIFE v4.6 AI (GPU • Önerilen)</strong>
+                  <span class="badge badge-brand">⚡ Hızlı & En Net</span>
                 </div>
-                <small>Kayıpsız çift yönlü hareket tahmini ve blok eşleme ile en yüksek sinematik akıcılık.</small>
+                <small>RTX GPU Vulkan yapay zekâsı ile sıfır hayalet izli sinematik ara kareler + NVENC kodlama (~35-70 sn). Not: Video üretimi varken çalışmaz.</small>
+              </div>
+            </label>
+            <label class="algo-card">
+              <input type="radio" name="fpsAlgo" value="mci">
+              <div class="algo-radio-circle"></div>
+              <div class="algo-info">
+                <div class="algo-top-row">
+                  <strong>💎 Vektörel Enterpolasyon (8x Paralel MCI)</strong>
+                  <span class="badge badge-subtle">🖥️ Çok Çekirdekli CPU</span>
+                </div>
+                <small>Çift yönlü hareket tahmini ve blok eşlemeyi 8 paralel CPU işçisine böler (~4-5 dk). GPU üretim yaparken de çalışır.</small>
+              </div>
+            </label>
+            <label class="algo-card">
+              <input type="radio" name="fpsAlgo" value="framerate">
+              <div class="algo-radio-circle"></div>
+              <div class="algo-info">
+                <div class="algo-top-row">
+                  <strong>⚡ NVENC Akıllı Geçiş (GPU Kodlama)</strong>
+                  <span class="badge badge-subtle">🚀 Ultra Hızlı</span>
+                </div>
+                <small>NVIDIA h264_nvenc donanım kodlaması + akıllı kare geçişi ile saniyeler içinde çıktı üretir (düşük CPU yükü).</small>
               </div>
             </label>
             <label class="algo-card">
@@ -2605,10 +3293,10 @@ Enclose your final screenplay in a SINGLE valid, copyable code block (json or ma
               <div class="algo-radio-circle"></div>
               <div class="algo-info">
                 <div class="algo-top-row">
-                  <strong>Hızlı Karışım (Blend)</strong>
-                  <span class="badge badge-subtle">⚡ Süper Hızlı</span>
+                  <strong>🌀 Hızlı Karışım (Blend)</strong>
+                  <span class="badge badge-subtle">⏱️ En Kısa Süre</span>
                 </div>
-                <small>Hafif kare geçişleri, saniyeler içinde tamamlanır ve düşük CPU yükü oluşturur.</small>
+                <small>Ardışık kareleri yarı saydam harmanlar; hızlı önizleme için idealdir, hızlı sahnelerde hafif iz bırakabilir.</small>
               </div>
             </label>
           </div>
@@ -2638,6 +3326,276 @@ Enclose your final screenplay in a SINGLE valid, copyable code block (json or ma
     </div>
   </div>
 
-  <script src="app.js?v=20261123_0310"></script>
+  <!-- Modal: New Mini Series -->
+  <div class="modal-overlay" id="seriesNewModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3>📺 Yeni Mini Dizi Başlat</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseSeriesNewModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="newSeriesTitleInput">Dizi Adı:</label>
+          <input type="text" id="newSeriesTitleInput" class="studio-input" placeholder="Örn: Sisli Liman Dosyası">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="newSeriesLoglineInput">Genel Evren / Hikâye Özeti:</label>
+          <textarea id="newSeriesLoglineInput" class="studio-textarea" rows="3" placeholder="Karakterler, mekân ve ana gizem..."></textarea>
+        </div>
+        <div class="series-meta-grid">
+          <div class="series-field">
+            <label for="newSeriesStyleSelect">Görsel Stil</label>
+            <select id="newSeriesStyleSelect" class="studio-select">
+              <option value="cinema_35mm">35mm Sinema</option>
+              <option value="zero_fx">Sıfır Efekt</option>
+              <option value="cyberpunk">Siberpunk</option>
+              <option value="animation_3d">3D Animasyon</option>
+              <option value="documentary">Belgesel</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="newSeriesAspectSelect">Format</label>
+            <select id="newSeriesAspectSelect" class="studio-select">
+              <option value="landscape">Yatay 640×384</option>
+              <option value="portrait">Dikey 384×640</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="newSeriesEngineSelect">Storyboard Motoru</label>
+            <select id="newSeriesEngineSelect" class="studio-select">
+              <option value="z_image_turbo" selected>Z-Image-Turbo (Q8_0)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-tool" id="btnCancelSeriesNewModal">İptal</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmSeriesCreate">✨ Diziyi Oluştur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Auto Showrunner Series Blueprint -->
+  <div class="modal-overlay" id="seriesAutoSetupModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3>🧠 Tek Hikâyeden Oto-Showrunner Dizi Kurucu</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseAutoSetupModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="autoSetupStoryInput">Dizi Fikriniz / Hikâyeniz (Türkçe):</label>
+          <textarea id="autoSetupStoryInput" class="studio-textarea" rows="5" placeholder="Örn: Emekli komiser Kemal, kayıp kızını bulmak için sisli bir Karadeniz liman kasabasına döner. Eski ortağı Sibel ve karanlık armatör Selim ile yüzleşir..."></textarea>
+          <p class="series-auto-hint">Qwen 2.5 7B karakterleri, mekânları ve tüm bölümleri Türkçe taslak olarak çıkarır; PNG/video çizmeden önce her şeyi düzenleyip silebilirsiniz.</p>
+        </div>
+        <div class="series-meta-grid">
+          <div class="series-field">
+            <label for="autoSetupEpCount">İlk Taslak Bölüm Sayısı (0 = Otomatik)</label>
+            <input type="number" id="autoSetupEpCount" class="studio-input" min="0" value="0" placeholder="0 = Otomatik">
+            <span class="series-auto-hint">Taslak açıldıktan sonra "+ Yeni Bölüm" ile sınırsız bölüm ekleyebilirsiniz.</span>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupStyleSelect">Görsel Stil</label>
+            <select id="autoSetupStyleSelect" class="studio-select">
+              <option value="auto" selected>✨ Yapay Zekâ Seçsin</option>
+              <option value="cinema_35mm">35mm Sinema</option>
+              <option value="zero_fx">Sıfır Efekt</option>
+              <option value="cyberpunk">Siberpunk</option>
+              <option value="animation_3d">3D Animasyon</option>
+              <option value="documentary">Belgesel</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupAspectSelect">Format</label>
+            <select id="autoSetupAspectSelect" class="studio-select">
+              <option value="landscape" selected>Yatay 640×384</option>
+              <option value="portrait">Dikey 384×640</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupVariantSelect">Qwen Modu</label>
+            <select id="autoSetupVariantSelect" class="studio-select">
+              <option value="censored" selected>🛡️ Standart</option>
+              <option value="uncensored">🔓 Sansürsüz</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupEngineSelect">Storyboard Motoru</label>
+            <select id="autoSetupEngineSelect" class="studio-select">
+              <option value="z_image_turbo" selected>Z-Image-Turbo (Q8_0)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-tool" id="btnCancelAutoSetupModal">İptal</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmAutoSetup">🧠 Taslak Diziyi Kur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Storyboard Lightbox -->
+  <div class="modal-overlay" id="seriesLightboxModal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="seriesLightboxTitle">Storyboard Önizleme</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseSeriesLightbox">✕</button>
+      </div>
+      <div class="modal-body">
+        <img id="seriesLightboxImg" class="series-lightbox-img" alt="Storyboard Önizleme">
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Central Media Editor (Trim, Crop, Speed, Reverse, Audio) -->
+  <div class="modal-overlay" id="mediaEditorModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3>✂️ Video Düzenleme Merkezi (Kes / Format / Ses)</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseMediaEditor">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="media-editor-preview-wrap">
+          <video id="mediaEditorPreview" controls playsinline style="width:100%; max-height:240px; border-radius:10px; background:#05070c;"></video>
+        </div>
+        <div class="media-editor-trim-row">
+          <div class="form-group mb-0" style="flex:1;">
+            <label class="form-label" for="meTrimStart">Başlangıç (sn)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" id="meTrimStart" class="studio-input" step="0.1" min="0" value="0">
+              <button type="button" id="btnMeSetStart" class="btn-tool" title="Oynatıcıdaki şu anki saniyeyi başlangıç yap">📍 Başlat</button>
+            </div>
+          </div>
+          <div class="form-group mb-0" style="flex:1;">
+            <label class="form-label" for="meTrimEnd">Bitiş (sn)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" id="meTrimEnd" class="studio-input" step="0.1" min="0" placeholder="Son">
+              <button type="button" id="btnMeSetEnd" class="btn-tool" title="Oynatıcıdaki şu anki saniyeyi bitiş yap">📍 Bitir</button>
+            </div>
+          </div>
+        </div>
+        <div class="media-editor-trim-row">
+          <div class="form-group mb-0" style="flex:1;">
+            <label class="form-label" for="meCropAspect">Ekran Formatı (Kırpma)</label>
+            <select id="meCropAspect" class="studio-select">
+              <option value="original" selected>Orijinal Boyutu Koru</option>
+              <option value="9:16">📱 9:16 Dikey (Reels / Shorts / TikTok)</option>
+              <option value="1:1">⬛ 1:1 Kare (Instagram Gönderi)</option>
+              <option value="16:9">🖥️ 16:9 Geniş Ekran (YouTube)</option>
+            </select>
+          </div>
+          <div class="form-group mb-0" style="flex:1;">
+            <label class="form-label" for="meSpeed">Oynatma Hızı</label>
+            <select id="meSpeed" class="studio-select">
+              <option value="0.5">0.5x (Yavaş Çekim)</option>
+              <option value="1" selected>1.0x (Normal Hız)</option>
+              <option value="1.5">1.5x (Hızlı)</option>
+              <option value="2">2.0x (Çok Hızlı)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group mb-0">
+          <div class="toggle-wrapper">
+            <input type="checkbox" id="chkMeReverse" class="toggle-input">
+            <label for="chkMeReverse" class="toggle-label"></label>
+            <span class="toggle-text">⏪ Videoyu Tersten Oynat (Reverse) <small class="toggle-hint">— Görüntü ve sesi sondan başa çevirir.</small></span>
+          </div>
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="meAudioMode">Ses Ayarı</label>
+          <select id="meAudioMode" class="studio-select">
+            <option value="keep" selected>🔊 Orijinal Sesi Koru</option>
+            <option value="mute">🔇 Sesi Tamamen Kapat (Sessiz)</option>
+            <option value="replace">🎵 Dışarıdan Müzik / Ses Ekle (.mp3 / .wav)</option>
+            <option value="ai_audio">🎙️ Yapay Zekâ ile Ses & Efekt Üret (TTS + Foley)</option>
+          </select>
+        </div>
+        <div id="meAudioUploadRow" style="display:none; align-items:center; gap:10px;">
+          <input type="file" id="meAudioFileInput" accept=".mp3,.wav,.aac,.m4a,.ogg" class="studio-input" style="flex:1;">
+          <span id="meAudioFileStatus" class="file-name-hint">Dosya seçilmedi</span>
+        </div>
+        <div id="meAiAudioPanel" style="display:none; flex-direction:column; gap:10px; padding:12px; border-radius:10px; background:rgba(0,242,254,0.05); border:1px solid rgba(0,242,254,0.2);">
+          <div class="media-editor-trim-row">
+            <div class="form-group mb-0" style="flex:2;">
+              <label class="form-label" for="meTtsText">🎙️ Konuşma / Anlatıcı Metni (TTS)</label>
+              <input type="text" id="meTtsText" class="studio-input" placeholder="Örn: Yağmurlu gecede gizemli bir yolculuk başlıyor...">
+            </div>
+            <div class="form-group mb-0" style="flex:1;">
+              <label class="form-label" for="meTtsLang">Dil</label>
+              <select id="meTtsLang" class="studio-select">
+                <option value="tr" selected>🇹🇷 Türkçe</option>
+                <option value="en">🇬🇧 İngilizce</option>
+              </select>
+            </div>
+          </div>
+          <div class="media-editor-trim-row">
+            <div class="form-group mb-0" style="flex:1;">
+              <label class="form-label" for="meTtsEngine">Seslendirme Motoru</label>
+              <select id="meTtsEngine" class="studio-select">
+                <option value="chatterbox" selected>🎭 Stüdyo Kalite (Chatterbox AI • Duygulu)</option>
+                <option value="mms">⚡ Hızlı (MMS-TTS • Sabit)</option>
+              </select>
+            </div>
+            <div class="form-group mb-0" style="flex:1;">
+              <label class="form-label" for="meExaggeration">Duygu & Vurgu Şiddeti</label>
+              <select id="meExaggeration" class="studio-select">
+                <option value="0.3">😌 Sakin / Anlatıcı (0.3)</option>
+                <option value="0.5" selected>🙂 Doğal Konuşma (0.5)</option>
+                <option value="0.85">🔥 Güçlü / Sinirli / Heyecanlı (0.85)</option>
+              </select>
+            </div>
+          </div>
+          <div class="media-editor-trim-row">
+            <div class="form-group mb-0" style="flex:1;">
+              <label class="form-label" for="meVoicePitch">Ses Tonu (Kadın / Erkek)</label>
+              <select id="meVoicePitch" class="studio-select">
+                <option value="natural" selected>Doğal Ton</option>
+                <option value="male">👨 Erkek (Kalın Ton)</option>
+                <option value="female">👩 Kadın (İnce Ton)</option>
+              </select>
+            </div>
+            <div class="form-group mb-0" style="flex:1;">
+              <label class="form-label" for="meRefAudioInput">Ses Klonlama Örneği (İsteğe Bağlı .wav/.mp3)</label>
+              <input type="file" id="meRefAudioInput" accept=".wav,.mp3,.m4a,.ogg" class="studio-input">
+              <span id="meRefAudioStatus" class="file-name-hint">Örnek ses yok (varsayılan ses)</span>
+            </div>
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="meSfxPrompt">🔊 Ortam / Ses Efekti Tarifi (Foley AI — İngilizce önerilir)</label>
+            <input type="text" id="meSfxPrompt" class="studio-input" placeholder="Örn: heavy rain falling on wet street, footsteps, distant thunder">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="meAiMixMode">MiniMax Sesi ile Karışım</label>
+            <select id="meAiMixMode" class="studio-select">
+              <option value="replace" selected>🧹 MiniMax Sesini Sil, Yerine Yeni AI Sesini Koy</option>
+              <option value="mix">🎛️ Mevcut Videonun Sesiyle Karıştır</option>
+            </select>
+          </div>
+          <button type="button" id="btnRunAiAudioGen" class="btn-modal-primary" style="width:100%;">🎙️ Yapay Zekâ ile Ses Üret ve Videoya Ekle</button>
+        </div>
+        <div id="meProgressBox" class="fps-boost-progress" style="display:none;">
+          <div class="fps-progress-head">
+            <div class="fps-pulse-spinner"></div>
+            <span id="meStatusText">Hazırlanıyor...</span>
+            <span id="mePctText" class="fps-pct-badge">0%</span>
+          </div>
+          <div class="fps-track"><div class="fps-track-fill" id="meBarFill" style="width:0%;"></div></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="btn-tool" id="btnMeSwitchToEnhance">✨ Kalite & AI Netleştirmeye Geç</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-modal-cancel" id="btnCancelMediaEditor">Vazgeç</button>
+          <button type="button" class="btn-modal-primary" id="btnRunMediaEdit">✂️ Uygula ve Kaydet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="clipboard_upload.js?v=20261126_0125"></script>
+  <script src="app.js?v=20261126_0630"></script>
+  <script src="media_editor.js?v=20261127_2035"></script>
+  <script src="series.js?v=20261126_0125"></script>
+  <script src="series_auto.js?v=20261126_0125"></script>
 </body>
 </html>
