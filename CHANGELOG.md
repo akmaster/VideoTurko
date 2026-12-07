@@ -2,6 +2,12 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-102 | 2026-12-07 05:22 | [FEAT/UI] Upstream v0.1.4 Senkronizasyonu ve Studio Arayüz Güncellemesi
+- **Donanım & Paket Kontrolü (`scripts/kur.ps1 -HizPaketi -Kuru`):**
+  - RTX 3070 Ti (`8192 MiB`, Ampere `sm_86`) üzerinde `stock_cuda12` motorunun, 4 model dosyasının (`29,31 GiB`) ve `.venv` (OpenCV + NumPy) ortamının hazır olduğu doğrulandı (`0 HATA`).
+- **Studio Arayüz Güncellemesi (`studio/index.html`):**
+  - Ana video üretim formuna upstream `v0.1.4` yüksek çözünürlük önayarları (`832 × 480` HD Geniş ve `896 × 512` HD+ Geniş) hızlı seçim butonları olarak eklendi; çoklu sahne önizleme modalına (`#spSettingResolution`) `896x512` seçeneği eklendi ve üst başlık `v0.1.4 Motor` etiketiyle güncellendi.
+
 ### [v0.1.4] - CHG-101 | 2026-12-03 08:46 | [FEAT/COLAB] Colab Not Defterine Birleşik Studio + LTX-2.5 Offload Düzeltmesi
 - **`colab/VideoTurko_Colab.ipynb` (15. ve 16. hücreler):**
   - 15. hücre (`vt_birlesik_studio.py` + `ltx_worker.py`) VideoTurko + LTX-2.5 Birleşik Web Studio ile güncellendi; `ltx_worker.py` içinde `text_encoder`, `connectors`, `vae`, `audio_vae`, `vocoder` için `accelerate.cpu_offload` ve `transformer` için `block_level` (`num_blocks_per_group=1, use_stream=True`) hibrit bellek yönetimi uygulandı.
