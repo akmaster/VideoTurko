@@ -10,6 +10,8 @@ Tərcümələr bu ingilis dilindəki README-ni izləyir. Tərcümə fərqlənər
 
 > **30 saniyədə:** 4 GB-lıq video kart MiniMax H3 ilə 209 kadrlıq (8,7 san) videonu tək keçidlə hazırlaya bilir: bir kompüterdə yoxlanılıb (GTX 1050 Ti 4 GB; boş qovluqda `kur.ps1` ilə tam quraşdırma hələ başdan sona yoxlanılmayıb) [ölçülüb: `uret.ps1` vasitəsilə buraxılış (release) binarı ilə 209 kadr, U209 işə salınması; latent inkişaf (development) build işə salınması ilə bayt-bayt eynidir; videoda kadrlar və səs eynidir, fayl sha-sı konteynerə görə fərqlənir; sübutu müəlliflər saxlayır, bu repoda yoxdur]; `-InitImg` ilə (şəkildən video) ən çox 192 kadr (8,0 san) [ölçülüb: B192 işə salınması]; 209 kadr təxminən 57 dəq çəkir, standart vaxt həddi 80 dəq [ölçülüb: U209 işə salınması]; aşağıdakı 3 addım onu necə işə salmaq lazım olduğunu göstərir.
 
+> **Süni intellekt kodlaşdırma agentindən (Codex, Claude Code, Gemini, Cursor) istifadə edirsiniz?** Ona bu bir cümləni verin: “`AGENTS_HIZLI.md` faylını sonuna qədər oxu, əvvəlcə `scripts\tani.ps1` işlət, irəliləyişini `DURUM.md` faylında saxla və bir şeyi silməzdən və ya köçürməzdən, sistem Python-unu və ya PATH-ı dəyişməzdən, keyfiyyət ayarını endirməzdən və ya model lisenziyasını mənim əvəzimə qəbul etməzdən əvvəl məndən soruş.” Agent bu kompüteri diaqnoz edəcək, yoxlama siyahısı yazacaq və hər qərarda sizdən soruşacaq; model lisenziyası yenə də sizin qərarınızdır.
+
 VideoTurko: 4 GB-lıq GTX 1050 Ti üzərində MiniMax H3 mətndən-videoya modelini tək keçidlə 209 kadra (8,7 san) qədər işlətmək üçün stable-diffusion.cpp yaddaş yamaqları və resept toplusu; şəkildən video (`-InitImg`) 192 kadra (8,0 san) qədər (209 kadr bayt zənciri ilə yoxlanılıb; 56 və 141 kadrlıq yoxlamalarda yamaqsız işə salınma ilə bayt-bayt eynidir).
 
 ## Sürətli başlanğıc (Windows, 3 addım)
@@ -31,7 +33,7 @@ VideoTurko: 4 GB-lıq GTX 1050 Ti üzərində MiniMax H3 mətndən-videoya model
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` 17k+5 şəbəkəsinə uyğundur (56, 73, ... 192, 209); standart 209 (8,7 san), əhatə etdiyimiz ən uzun müddətdir. VAE ayrı prosesdə işləyir, heç vaxt plitələrə (tiling) bölünmür [`uret.ps1` vasitəsilə buraxılış binarı ilə real mühərrik işə salınması, ayrı proses VAE ilə, U209 işə salınmasında keçdi].
+   `-Kare` 17k+5 şəbəkəsinə uyğundur (39, 56, 73, ... 192, 209); standart 209 (8,7 san), əhatə etdiyimiz ən uzun müddətdir. VAE ayrı prosesdə işləyir, heç vaxt plitələrə (tiling) bölünmür [`uret.ps1` vasitəsilə buraxılış binarı ilə real mühərrik işə salınması, ayrı proses VAE ilə, U209 işə salınmasında keçdi].
 
    İstəm yazma bələdçisi: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (fasiləsiz tək plan nümunəsi, bərabər zaman dilimləri, iki tam nümunə).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## İstəyə bağlı sürət profilləri (sürət paketi; standart olaraq söndürülüb)
+Aşağıdakıların heç biri standart işə salmanı dəyişmir (640x384, 209 kadr, kartımızda 3414 s). Bunlar ondan kənarda ölçülmüş üç xanadır, hər biri `uret.ps1`-in adlandırılmış profilidir; sürət paketi mühərrikini tələb edirlər (release mühərriki üstəgəl 0021, 0023, 0024 yamaları, hamısı standart olaraq söndürülüb: `docs/YAMALAR.md`). Onu `scripts\kur.ps1 -HizPaketi` ilə quraşdırın (lokal zip `-MotorZip` ilə işləyir), sonra `-Profil <name>` əlavə edin; `-Kuru` nəyin işləyəcəyini göstərir. Sürət paketi v0.1.4 buraxılışı ilə yayımlanır.
+
+| Profil | Ölçü, uzunluq | GTX 1050 Ti 4 GB üzərində ümumi vaxt | Status |
+|---|---|---|---|
+| (yoxdur, standart) | 640x384, 209 kadra qədər (8,7 s) | 209 kadr: 3414 s | yoxlanılıb, dəyişməyib |
+| `yuksek832` | 832x480, 141 kadr (5,9 s) | təxminən 55-56 dəq | istifadə oluna bilər, iki prompt [ölçülüb] |
+| `yuksek832 -Kare 124` | 832x480, 124 kadr (5,2 s) | təxminən 45-46 dəq, sürət bayrağı lazım deyil | istifadə oluna bilər, iki prompt [ölçülüb] |
+| `yuksek896` | 896x512, 124 kadr (5,2 s) | təxminən 56-57,5 dəq | istifadə oluna bilər, iki prompt [ölçülüb] |
+| `uzun260` | 640x384, 260 kadr (10,8 s) | təxminən 71 dəq [ölçülüb: `uret.ps1` vasitəsilə başdan sona 70,7 dəq, erkən çıxışla; onsuz 78 dəq] | yaddaş həddinə yaxın işləyir; prompt təxminən 2000 simvola qədər ölçülüb |
+
+- **Dar ehtiyat:** 832x480 x 141-də yaddaş qapısı yalnız təkrəqəmli MB ehtiyat saxlayır (iki tam işə salmada 5,7 və 6,8 MB). İki uzun prompt (1520 və 2041 simvol) yalnız 1-ci addım və 2-ci addımın bir hissəsi üçün qapını oxumaqla yoxlanıb, tam işə salınmayıb: ehtiyat 10,9 və 4,0 MB. Kartın yaddaşını tutan hər hansı başqa proses (brauzer, ikinci ekran) onu uğursuz edə bilər; onda `-Kare 124` və ya standart ölçüdən istifadə edin [ölçülüb, GTX 1050 Ti 4 GB].
+- **`uzun260` yaddaş həddinə yaxın işləyir:** VRAM zirvəsi 4096 MiB-dən 3861-3903. Üç tam işə salma (iki səhnə); paylaşılan yaddaş istifadəsi 68 MiB həddə qarşı 28 ilə 61 MiB arasında artıb. Promptlar tam işə salmalarda 1403 simvola, qapı oxuması ilə 2009 simvola qədər ölçülüb; 2527 simvolda paylaşılan yaddaş həddi aşılıb. Bu uzunluqda bayt bərabərliyi üçün bayraqsız istinad yoxdur. GPU istifadə edən digər proqramları bağlayın; işə salma alınmasa, defolt 209 kadrdan istifadə edin. 0023 yaması yalnız bu bir xana üçün qəbul edilib.
+- **Təklif olunmur:** 832x480 158 kadrda göndərilən yamalarla yerləşmir (2-ci addımın qapısında təxminən 280 MB çatışmır); 175 kadra isə yalnız qapı oxunuşu ilə baxıldı (ilk blokda təxminən 275 MB çatışmadı, tam icra yoxdur). Profil yalnız 141 kadr təklif edir. Digər ölçüləri və kadr saylarını `-Profil` rədd edir (standart yoldan istifadə edin).
+- Standart keyfiyyət toxunulmazdır: 6 addım, cfg 1, kafelsiz VAE, 17k+5 kadr. Bayraqların açıq olduğu yerlərdə çıxış, bayraqsız işə salmanın yerləşdiyi ölçülərdə bayraqsız videoyla bayt-bayt müqayisə edilib (`docs/YAMALAR.md`); 832x480 x 141 və 896x512 x 124-də bayraqsız işə salma yerləşmir, ona görə orada bərabərlik birbaşa müqayisəyə yox, ən yaxın xanalara əsaslanır [ölçülüb, oxunub].
+- İki mərhələli işə salmanın 1-ci mərhələsi indi latent fayl tamamlanan kimi bitir (`VT_ERKEN_CIKIS=0` bunu söndürür).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Bu keçid hərəkət ardıcıllığını (obyektin ölçüsündə və ya mövqey
 3. Teksturaya görə normallaşdırılmış küy, `scripts/doku_norm.py` (bu repozitoriyanın versiyası): N = median qalıq / Sobel teksturası, hər 6-cı kadr. **Şkala qeydi:** bu versiyada ölçülmüş 10 klip N = 0,034-0,052 verir (cədvəl `docs/KAPILAR.md` faylındadır; F192/F209V2-nin son rübü 0,062-yə çatır) və əlavə keçid həddi N <= 0,065-dir. Başqa bir implementasiya eyni kliplərdə 0,028-0,036 ölçdü, ona görə hədlər versiyalar arasında dəyişdirilə BİLMƏZ. Çox incə teksturalarda (ot cərgələri) təmiz N 0,075 idi, yəni hədd səhnə ailəsinə görə təyin olunur. Möhkəm yüksək tezlikli qiymətləndirici (sigma-HH <= 1,5; təmiz 0,74-1,19, s=2 əlavə küy 2,2-3,0 verir) tövsiyə olunan əlavə keçiddir.
 
 Əhatə: VideoTurko TƏK bir keçidlə bağlıdır (209 kadra qədər, təxminən 8,7 san). Öz zəncirləmə sınağımızda görünən tikişlər çıxdı (səhnə təmiz davam etmir); buna görə daha uzun filmlər yoxladığımız işə daxil deyil. Zəncirləmək üçün icma bələdçisi `docs/KLIP_ZINCIRI.md` və yalnız CPU işlədən köməkçimiz `scripts/zincir.py` var (`plan`, `son-kare`, `bagla`; mühərriki heç vaxt işə salmır); zəncirlənmiş filmlərin keyfiyyətini ölçməmişik [sınanmayıb], ona görə hər tikişi gözlə və `scripts/dikis_denetim.py` ilə yoxlayın.
-Ayarlar sizindir: 209 kadr 4 GB-lıq kartda sınanmış standartımızdır, məcburi olduğunuz hədd deyil. 17k+5 şəbəkəsindən istənilən kadr sayını seçin (56, 73, ... 192, 209; bax: `docs/KURULUM.md`), istəyi (prompt), seed-i, ayırdetməni və ya istənilən bayrağı öz istəyinizə görə dəyişin. Daha qısa kliplər daha az yaddaş və vaxt tələb edir; daha böyük GPU-lar daha çoxunu götürə bilər.
+Ayarlar sizindir: 209 kadr 4 GB-lıq kartda sınanmış standartımızdır, məcburi olduğunuz hədd deyil. 17k+5 şəbəkəsindən istənilən kadr sayını seçin (39, 56, 73, ... 192, 209; bax: `docs/KURULUM.md`), istəyi (prompt), seed-i, ayırdetməni və ya istənilən bayrağı öz istəyinizə görə dəyişin. Daha qısa kliplər daha az yaddaş və vaxt tələb edir; daha böyük GPU-lar daha çoxunu götürə bilər.
 
 ## Model lisenziyası xəbərdarlığı
 **VideoTurko yalnız yamaqlardan və skriptlərdən ibarətdir (MIT); modeldən və onun çıxışlarından istifadə edən hər kəs MiniMax lisenziyasına görə özü məsuliyyət daşıyır.** Hüquqi məsləhət deyil. Aşağıda MiniMax H3 Community License (2 avqust 2026) bəndləri nömrələri ilə xülasə olunub; məcburi olan lisenziyanın özüdür: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Mötərizələrdə istifadə olunan işə salınma adları (öz adlarımızdır,
 - **Təmiz-kök testi gözlənilir:** quraşdırma və işə salma skriptləri yalnız bu təlimatlarla boş qovluqdan hələ yoxlanılmayıb; bu test (istinada qarşı 56 kadrlıq bayt müqayisəsi daxil) qeyd olunduqda bu bölmə yenilənəcək.
 - Burada heç bir yaradılmış video verilmir.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

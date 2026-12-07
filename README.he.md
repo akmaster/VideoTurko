@@ -10,6 +10,8 @@
 
 > **לפני שמתחילים (רישיון, טריטוריה):** המאגר הזה ברישיון MIT ומכיל רק תיקונים וסקריפטים. מודל MiniMax H3 שהוא מוריד כפוף ל-MiniMax H3 Community License: הטריטוריה שלו אינה כוללת את האיחוד האירופי, בריטניה, דרום קוריאה וארצות הברית, ואין להשתמש במודל, בנגזרות **ובפלטים (הסרטונים שאתם מייצרים)** שם, להפיץ או להציג אותם (V.4). שימוש מסחרי מותר במסגרת תנאי הרישיון. קראו את [`docs/LISANS_UYARISI.md`](docs/LISANS_UYARISI.md) לפני ההתקנה; זו אינה ייעוץ משפטי.
 
+> **משתמשים בסוכן תכנות מבוסס בינה מלאכותית (Codex, Claude Code, Gemini, Cursor)?** תנו לו את המשפט האחד הזה: ״קרא את `AGENTS_HIZLI.md` עד הסוף, הרץ קודם את `scripts\tani.ps1`, שמור את ההתקדמות שלך ב-`DURUM.md`, ושאל אותי לפני שאתה מוחק או מעביר משהו, משנה את Python של המערכת או את PATH, מוריד הגדרת איכות, או מקבל את רישיון המודל במקומי.״ הסוכן יאבחן את המחשב הזה, יכתוב רשימת בדיקה וישאל אתכם בכל החלטה; רישיון המודל נשאר החלטה שלכם.
+
 > **ב-30 שניות:** כרטיס מסך עם 4 GB יכול להפיק סרטון MiniMax H3 של 209 פריימים (8.7 שניות) במעבר אחד: אומת על מכונה אחת (GTX 1050 Ti עם 4 GB; התקנה מלאה עם `kur.ps1` בתיקייה ריקה עדיין לא אומתה מקצה לקצה) [נמדד: 209 פריימים עם הקובץ הבינארי של גרסת ההפצה (release) דרך `uret.ps1`, הרצה U209; ה-latent זהה בייט-בייט להרצת גרסת הפיתוח; הפריימים והאודיו בסרטון זהים, וה-sha של הקובץ שונה בגלל המכל (container); הראיות נשמרות אצל המחברים ואינן במאגר הזה]; עם ‎`-InitImg`‎ (מתמונה לסרטון) עד 192 פריימים (8.0 שניות) [נמדד: הרצה B192]; הפקה של 209 פריימים נמשכת כ-57 דקות, ותקרת הזמן ברירת המחדל היא 80 דקות [נמדד: הרצה U209]; 3 הצעדים שלהלן הם דרך ההרצה.
 
 VideoTurko: טלאי זיכרון ל-stable-diffusion.cpp ומתכוני הרצה להפקת וידאו מטקסט עם MiniMax H3 על GTX 1050 Ti עם 4 GB, עד 209 פריימים (8.7 שניות) במעבר אחד; מתמונה לסרטון (‎`-InitImg`‎) עד 192 פריימים (8.0 שניות) (209 פריימים אומתו בשרשרת בייטים; זהה בייט-בייט להרצה ללא טלאים בבדיקות של 56 ו-141 פריימים).
@@ -33,7 +35,7 @@ VideoTurko: טלאי זיכרון ל-stable-diffusion.cpp ומתכוני הרצ�
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   הערך ‎`-Kare`‎ עוקב אחרי הרשת 17k+5 (56, 73, ... 192, 209); ברירת המחדל 209 (8.7 שניות), האורך הארוך ביותר שאנו מכסים. ה-VAE רץ בתהליך נפרד ולעולם אינו מחולק לאריחים (tiling) [הרצת מנוע אמיתית דרך `uret.ps1` עם הבינארי של ההפצה, עם VAE בתהליך נפרד, עברה בהרצה U209].
+   הערך ‎`-Kare`‎ עוקב אחרי הרשת 17k+5 (39, 56, 73, ... 192, 209); ברירת המחדל 209 (8.7 שניות), האורך הארוך ביותר שאנו מכסים. ה-VAE רץ בתהליך נפרד ולעולם אינו מחולק לאריחים (tiling) [הרצת מנוע אמיתית דרך `uret.ps1` עם הבינארי של ההפצה, עם VAE בתהליך נפרד, עברה בהרצה U209].
 
    מדריך לכתיבת פרומפט: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (תבנית של צילום רציף אחד, פרקי זמן שווים, שתי דוגמאות מלאות).
 
@@ -82,6 +84,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## פרופילי מהירות אופציונליים (חבילת מהירות; כבויה כברירת מחדל)
+דבר מהאמור להלן אינו משנה את ההרצה ברירת המחדל (640x384, 209 פריימים, 3414 שניות בכרטיס שלנו). אלה שלושה תאים שנמדדו מעבר לה, כל אחד פרופיל בעל שם של ‎`uret.ps1`‎; הם דורשים את מנוע חבילת המהירות (מנוע הגרסה בתוספת התיקונים 0021, 0023, 0024, כולם כבויים כברירת מחדל: ‎`docs/YAMALAR.md`‎). התקינו אותו עם ‎`scripts\kur.ps1 -HizPaketi`‎ (קובץ zip מקומי עובד עם ‎`-MotorZip`‎), ואז הוסיפו ‎`-Profil <name>`‎; ‎`-Kuru`‎ מדפיס מה היה רץ. חבילת המהירות תפורסם עם גרסה v0.1.4.
+
+| פרופיל | גודל, אורך | זמן כולל על GTX 1050 Ti 4 GB | מצב |
+|---|---|---|---|
+| (אין, ברירת מחדל) | 640x384, עד 209 פריימים (8.7 שניות) | 209 פריימים: 3414 שניות | מאומת, ללא שינוי |
+| ‎`yuksek832`‎ | 832x480, 141 פריימים (5.9 שניות) | בערך 55-56 דקות | שמיש, שני פרומפטים [נמדד] |
+| ‎`yuksek832 -Kare 124`‎ | 832x480, 124 פריימים (5.2 שניות) | בערך 45-46 דקות, בלי דגל מהירות | שמיש, שני פרומפטים [נמדד] |
+| ‎`yuksek896`‎ | 896x512, 124 פריימים (5.2 שניות) | בערך 56-57.5 דקות | שמיש, שני פרומפטים [נמדד] |
+| ‎`uzun260`‎ | 640x384, 260 פריימים (10.8 שניות) | בערך 71 דקות [נמדד: 70.7 דקות מקצה לקצה דרך ‎`uret.ps1`‎, עם היציאה המוקדמת; 78 דקות בלעדיה] | רץ קרוב למגבלת הזיכרון; הפרומפט נמדד עד בערך 2000 תווים |
+
+- **מרווח צר:** ב-832x480 x 141 שער הזיכרון משאיר מרווח חד-ספרתי ב-MB (5.7 ו-6.8 MB בשתי ההרצות המלאות). שני פרומפטים ארוכים (1520 ו-2041 תווים) נבדקו רק בקריאת השער לשלב 1 ולחלק משלב 2, בלי הרצה מלאה: מרווח של 10.9 ו-4.0 MB. כל תהליך אחר שמחזיק זיכרון של הכרטיס (דפדפן, מסך שני) עלול לגרום לכישלון; אז השתמשו ב-‎`-Kare 124`‎ או בגודל ברירת המחדל [נמדד, GTX 1050 Ti 4 GB].
+- **‎`uzun260`‎ רץ קרוב למגבלת הזיכרון:** שיא VRAM 3861-3903 מתוך 4096 MiB. שלוש ריצות מלאות (שתי סצנות); השימוש בזיכרון משותף גדל ב-28 עד 61 MiB מול גבול של 68 MiB. פרומפטים נמדדו עד 1403 תווים בריצות מלאות ועד 2009 תווים בקריאת השער; ב-2527 תווים חרגו מגבול הזיכרון המשותף. אין הפניה בלי דגלים לשוויון בייט-בייט באורך הזה. סגרו תוכנות אחרות שמשתמשות ב-GPU; אם ריצה נכשלת, השתמשו בברירת המחדל של 209 פריימים. תיקון 0023 מתקבל רק לתא האחד הזה.
+- **לא מוצע:** 832x480 ב-158 פריימים לא נכנס עם הטלאים שנשלחו (בשער של שלב 2 חסרים כ-280 MB); 175 פריימים נבדק רק בקריאת השער (בבלוק הראשון חסרו כ-275 MB, בלי הרצה מלאה). הפרופיל מציע רק 141 פריימים. גדלים ומספרי פריימים אחרים נדחים על ידי ‎`-Profil`‎ (השתמשו בנתיב ברירת המחדל).
+- איכות ברירת המחדל לא נגעה: 6 שלבים, cfg 1, VAE בלי אריחים, 17k+5 פריימים. היכן שהדגלים פעילים, הפלט הושווה בייט אחר בייט לסרטון בלי דגלים בגדלים שבהם ההרצה בלי דגלים נכנסת (‎`docs/YAMALAR.md`‎); ב-832x480 x 141 וב-896x512 x 124 ההרצה בלי דגלים לא נכנסת, ולכן השוויון שם נשען על התאים הקרובים ביותר ולא על השוואה ישירה [נמדד, נקרא].
+- שלב 1 של הרצה דו-שלבית מסתיים עכשיו ברגע שקובץ ה-latent שלם (‎`VT_ERKEN_CIKIS=0`‎ מכבה זאת).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -127,7 +146,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -177,7 +196,7 @@ Needs: an NVIDIA driver (`nvidia-smi` works; 4 GB of VRAM or more), the CUDA Too
 3. רעש מנורמל לפי מרקם, `scripts/doku_norm.py` (הגרסה של המאגר הזה): N = שארית חציונית / מרקם Sobel, כל 6 פריימים. **הערת סקאלה:** בגרסה הזו 10 הקליפים שנמדדו נותנים N = 0.034-0.052 (הטבלה ב-`docs/KAPILAR.md`; הרבע האחרון של F192/F209V2 מגיע ל-0.062) וסף השער הנוסף הוא N קטן או שווה ל-0.065. מימוש אחר מדד 0.028-0.036 על אותם קליפים, ולכן הספים אינם ניתנים להחלפה בין גרסאות. על מרקמים עדינים מאוד (שורות דשא) ה-N הנקי היה 0.075, כך שהסף נקבע לפי משפחת סצנות. אומד עמיד לתדרים גבוהים (sigma-HH קטן או שווה ל-1.5; נקי 0.74-1.19, רעש מוסף s=2 נותן 2.2-3.0) הוא השער הנוסף המומלץ.
 
 היקף: VideoTurko עוסק במעבר יחיד אחד (עד 209 פריימים, כ-8.7 שניות). בבדיקת השרשור שלנו עצמנו נראו תפרים גלויים (הסצנה לא ממשיכה נקי), ולכן סרטים ארוכים יותר אינם חלק ממה שאנחנו מאמתים. לשרשור יש את מדריך הקהילה `docs/KLIP_ZINCIRI.md` ואת כלי העזר שלנו שעובד על המעבד בלבד `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; הוא אינו מפעיל את המנוע לעולם); את איכות הסרטים המשורשרים לא מדדנו [לא נוסה], ולכן בדקו כל תפר בעין וב-`scripts/dikis_denetim.py`.
-ההגדרות שלכם: 209 פריימים הוא ברירת המחדל שנבדקה אצלנו על כרטיס 4 GB, לא מגבלה שאתם חייבים לעמוד בה. בחרו כל מספר פריימים מהרשת 17k+5 (56, 73, ... 192, 209; ראו `docs/KURULUM.md`), ושנו את הפרומפט (prompt), ה-seed, הרזולוציה או כל דגל כרצונכם. קליפים קצרים יותר דורשים פחות זיכרון וזמן; ייתכן ש-GPU גדולים יותר יכילו יותר.
+ההגדרות שלכם: 209 פריימים הוא ברירת המחדל שנבדקה אצלנו על כרטיס 4 GB, לא מגבלה שאתם חייבים לעמוד בה. בחרו כל מספר פריימים מהרשת 17k+5 (39, 56, 73, ... 192, 209; ראו `docs/KURULUM.md`), ושנו את הפרומפט (prompt), ה-seed, הרזולוציה או כל דגל כרצונכם. קליפים קצרים יותר דורשים פחות זיכרון וזמן; ייתכן ש-GPU גדולים יותר יכילו יותר.
 
 ## אזהרת רישיון המודל
 **VideoTurko מכיל רק טלאים וסקריפטים (MIT); מי שמשתמש במודל ובפלטים שלו אחראי בעצמו לרישיון של MiniMax.** זה אינו ייעוץ משפטי. להלן סיכום סעיפי MiniMax H3 Community License (2 באוגוסט 2026) עם מספריהם; הרישיון עצמו הוא המחייב: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -253,4 +272,4 @@ Needs: an NVIDIA driver (`nvidia-smi` works; 4 GB of VRAM or more), the CUDA Too
 
 </div>
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

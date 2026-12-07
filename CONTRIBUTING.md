@@ -33,6 +33,9 @@ A decline is about the rule, never about you.
 
 Do not write "works" about something you did not run. A labelled guess is welcome; an unlabelled one is not.
 
+### Reporting a run on your card (local PC, Colab, rented server)
+State the environment (own PC, Colab, rented server) and the card exactly as `nvidia-smi` prints it, with its memory size (a 40 GB and an 80 GB A100 are different cards). If you changed nothing (640x384, up to 209 frames, 6 steps, cfg 1, seed 42, the repo's scripts), add a row to the table in `docs/KART_PROFILLERI.md`. If you changed anything (resolution, more frames, steps, cfg, flags, code), add an entry under "Community experiments" there, starting with a "What changed" line. No Drive paths, notebook links or tokens. The PR template has fields for both.
+
 ### Two kinds of change
 - **Docs and scripts** (`README*`, `docs/`, `scripts/`, templates): no GPU needed. Run the checks above. If you change `scripts/kur.ps1` or `scripts/uret.ps1`, compare the `-Kuru` (dry run) output before and after; the default command line and the quality settings must not change.
 - **Patches and engine behaviour** (`patches/`): a 56-frame run must be byte-identical to the reference (`docs/KANITLAR.md`, `scripts/bayt_kiyas.py`), or the patch is clearly marked experimental and default-off. Patch files stay LF. This needs a GPU; if you have none, open an issue and describe the idea.
@@ -48,7 +51,7 @@ Commits keep their e-mail in history for good. To keep your address private use 
 
 ### Also
 - Security problems: do not open a public issue; see `SECURITY.md`.
-- Working with an AI coding agent: read `AGENTS.md`; the agent must never accept the model license for you.
+- Working with an AI coding agent: read `AGENTS.md`; the agent must never accept the model license for you. Ask it to run `scripts\tani.ps1` first and to keep its progress in `DURUM.md`.
 - Contributions are accepted under the repository's MIT license (the same license as the code). The model and its outputs stay under the MiniMax license (`docs/LISANS_UYARISI.md`).
 - Be kind: `CODE_OF_CONDUCT.md`.
 - No package dependencies exist, so no dependency bot is configured.
@@ -80,6 +83,9 @@ Ret kurala dairdir, size değil.
 ### Kanıt etiketleri (PR'da ve belgelerde kullanın)
 **[ölçtüm]** çalıştırdınız, günlük/sayı elinizde; **[okudum]** dosya ya da belgede okudunuz (yolunu yazın); **[hesap]** ölçülen sayılardan türetildi; **[kullanıcı bildirdi]** başkası bildirdi, tekrarlanmadı; **[tahmin]** denenmedi. Çalıştırmadığınız şey için "çalışır" yazmayın; etiketli tahmin makbuldür.
 
+### Kartınızdaki koşuyu bildirmek (kendi bilgisayar, Colab, kiralık sunucu)
+Ortamı (kendi bilgisayar, Colab, kiralık sunucu) ve kartı `nvidia-smi`'nin yazdığı gibi, bellek boyutuyla yazın (40 GB ve 80 GB A100 ayrı karttır). Hiçbir şeyi değiştirmediyseniz (640x384, en çok 209 kare, 6 adım, cfg 1, tohum 42, reponun betikleri) `docs/KART_PROFILLERI.md` tablosuna satır ekleyin. Bir şeyi değiştirdiyseniz (çözünürlük, daha çok kare, adım, cfg, bayrak, kod) aynı dosyada "Topluluk deneyleri" altına, "Neyi değiştirdim" satırıyla başlayan bir kayıt ekleyin. Drive yolu, defter bağlantısı ya da token yazmayın. PR şablonunda ikisi için de alan var.
+
 ### İki tür değişiklik
 - **Belge ve betik** (`README*`, `docs/`, `scripts/`, şablonlar): GPU gerekmez; yukarıdaki kontrolü çalıştırın. `scripts/kur.ps1` ya da `scripts/uret.ps1` değişirse `-Kuru` (kuru çalışma) çıktısını önce/sonra kıyaslayın; varsayılan komut satırı ve kalite ayarları değişmez.
 - **Yama ve motor davranışı** (`patches/`): 56 karede referansla bayt-aynı olmalı (`docs/KANITLAR.md`, `scripts/bayt_kiyas.py`) ya da açıkça deneysel ve varsayılan kapalı işaretlenmeli; yama dosyaları LF kalır. GPU gerekir; kartınız yoksa fikri issue olarak yazın.
@@ -94,4 +100,4 @@ PR'ınızı İngilizce ya da Türkçe yazın (elinizdeki dil neyse o da olur). �
 Commit'teki e-posta geçmişte kalıcıdır. Gizli kalması için GitHub no-reply adresini kullanın: **GitHub > Settings > Emails > "Keep my email addresses private"**, sonra `git config user.email "<ID>+<kullanici>@users.noreply.github.com"` (ID aynı sayfada yazar). Başka adresli commit de kabul edilir; kontrollerimiz yalnız uyarır.
 
 ### Ayrıca
-Güvenlik sorunu: herkese açık issue açmayın, `SECURITY.md`. Yapay zeka ajanıyla çalışıyorsanız `AGENTS.md`: ajan sizin yerinize model lisansını asla kabul etmez. Katkılar deponun MIT lisansı (kodla aynı) altında kabul edilir; model ve çıktıları MiniMax lisansında kalır (`docs/LISANS_UYARISI.md`). Nazik olun: `CODE_OF_CONDUCT.md`.
+Güvenlik sorunu: herkese açık issue açmayın, `SECURITY.md`. Yapay zeka ajanıyla çalışıyorsanız `AGENTS.md`: ajan sizin yerinize model lisansını asla kabul etmez. Ajanınıza önce `scripts\tani.ps1` çalıştırmasını ve ilerlemesini `DURUM.md` dosyasında tutmasını söyleyin. Katkılar deponun MIT lisansı (kodla aynı) altında kabul edilir; model ve çıktıları MiniMax lisansında kalır (`docs/LISANS_UYARISI.md`). Nazik olun: `CODE_OF_CONDUCT.md`.

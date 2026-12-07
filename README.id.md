@@ -10,6 +10,8 @@ Terjemahan mengikuti README bahasa Inggris ini. Jika terjemahan berbeda atau ter
 
 > **Dalam 30 detik:** kartu grafis 4 GB bisa membuat video MiniMax H3 sepanjang 209 frame (8,7 dtk) dalam satu kali proses: terverifikasi pada satu mesin (GTX 1050 Ti 4 GB; instalasi `kur.ps1` lengkap pada folder kosong belum diverifikasi dari awal sampai akhir) [terukur: 209 frame dengan binary rilis melalui `uret.ps1`, run U209; latent identik byte demi byte dengan run dengan build pengembangan; frame dan audio pada video identik, sha file berbeda karena kontainer; bukti disimpan oleh penulis, tidak ada di repo ini]; dengan `-InitImg` (gambar ke video) paling banyak 192 frame (8,0 dtk) [terukur: run B192]; 209 frame memakan waktu sekitar 57 menit, batas waktu bawaan 80 menit [terukur: run U209]; 3 langkah di bawah adalah cara menjalankannya.
 
+> **Memakai agen pemrograman AI (Codex, Claude Code, Gemini, Cursor)?** Berikan satu kalimat ini kepadanya: “Baca `AGENTS_HIZLI.md` sampai habis, jalankan `scripts\tani.ps1` lebih dulu, catat kemajuanmu di `DURUM.md`, dan tanyakan kepada saya sebelum menghapus atau memindahkan apa pun, mengubah Python sistem atau PATH, menurunkan pengaturan kualitas, atau menerima lisensi model atas nama saya.” Agen akan mendiagnosis PC ini, menulis daftar periksa, dan bertanya kepada Anda pada setiap keputusan; lisensi model tetap menjadi keputusan Anda.
+
 VideoTurko: patch memori stable-diffusion.cpp beserta resep menjalankan MiniMax H3 text-to-video di GTX 1050 Ti 4 GB, hingga 209 frame (8,7 dtk) dalam satu kali proses; image-to-video (`-InitImg`) hingga 192 frame (8,0 dtk) (209 frame diverifikasi dengan rantai byte; identik byte dengan proses tanpa patch pada pemeriksaan 56 dan 141 frame).
 
 ## Mulai cepat (Windows, 3 langkah)
@@ -31,7 +33,7 @@ VideoTurko: patch memori stable-diffusion.cpp beserta resep menjalankan MiniMax 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` mengikuti kisi 17k+5 (56, 73, ... 192, 209); bawaan 209 (8,7 dtk), panjang terpanjang yang kami cakup. VAE berjalan di proses terpisah, tidak pernah dipecah menjadi tile [run engine nyata melalui `uret.ps1` dengan binary rilis, VAE proses terpisah, lulus pada run U209].
+   `-Kare` mengikuti kisi 17k+5 (39, 56, 73, ... 192, 209); bawaan 209 (8,7 dtk), panjang terpanjang yang kami cakup. VAE berjalan di proses terpisah, tidak pernah dipecah menjadi tile [run engine nyata melalui `uret.ps1` dengan binary rilis, VAE proses terpisah, lulus pada run U209].
 
    Panduan menulis prompt: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (pola satu pengambilan gambar tanpa putus, potongan waktu yang sama panjang, dua contoh lengkap).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Profil kecepatan opsional (paket kecepatan; mati secara bawaan)
+Tidak satu pun di bawah ini mengubah proses bawaan (640x384, 209 frame, 3414 s pada kartu kami). Ini tiga sel terukur di luarnya, masing-masing profil bernama dari `uret.ps1`; semuanya membutuhkan mesin paket kecepatan (mesin rilis ditambah patch 0021, 0023, 0024, semuanya mati secara bawaan: `docs/YAMALAR.md`). Pasang dengan `scripts\kur.ps1 -HizPaketi` (zip lokal berfungsi dengan `-MotorZip`), lalu tambahkan `-Profil <name>`; `-Kuru` menampilkan apa yang akan dijalankan. Paket kecepatan dirilis bersama versi v0.1.4.
+
+| Profil | Ukuran, panjang | Total waktu pada GTX 1050 Ti 4 GB | Status |
+|---|---|---|---|
+| (tanpa, bawaan) | 640x384, hingga 209 frame (8,7 s) | 209 frame: 3414 s | terverifikasi, tidak berubah |
+| `yuksek832` | 832x480, 141 frame (5,9 s) | sekitar 55-56 mnt | dapat dipakai, dua prompt [terukur] |
+| `yuksek832 -Kare 124` | 832x480, 124 frame (5,2 s) | sekitar 45-46 mnt, tanpa flag kecepatan | dapat dipakai, dua prompt [terukur] |
+| `yuksek896` | 896x512, 124 frame (5,2 s) | sekitar 56-57,5 mnt | dapat dipakai, dua prompt [terukur] |
+| `uzun260` | 640x384, 260 frame (10,8 s) | sekitar 71 mnt [terukur: 70,7 mnt dari ujung ke ujung lewat `uret.ps1`, dengan keluar dini; 78 mnt tanpanya] | berjalan dekat batas memori; prompt terukur hingga sekitar 2000 karakter |
+
+- **Margin sempit:** pada 832x480 x 141 gerbang memori hanya menyisakan ruang satu digit MB (5,7 dan 6,8 MB pada dua proses penuh). Dua prompt panjang (1520 dan 2041 karakter) hanya diperiksa dengan membaca gerbang untuk langkah 1 dan sebagian langkah 2, tidak dijalankan penuh: ruang 10,9 dan 4,0 MB. Proses lain mana pun yang memakai memori kartu (peramban, layar kedua) bisa membuatnya gagal; kalau begitu gunakan `-Kare 124` atau ukuran bawaan [terukur, GTX 1050 Ti 4 GB].
+- **`uzun260` berjalan dekat batas memori:** puncak VRAM 3861-3903 dari 4096 MiB. Tiga kali jalan penuh (dua adegan); pemakaian memori bersama naik 28 sampai 61 MiB terhadap batas 68 MiB. Prompt terukur hingga 1403 karakter pada jalan penuh dan hingga 2009 karakter lewat pembacaan gerbang; pada 2527 karakter batas memori bersama terlampaui. Tidak ada acuan tanpa flag untuk kesamaan byte pada panjang ini. Tutup program lain yang memakai GPU; jika sebuah proses gagal, gunakan 209 frame bawaan. Patch 0023 diterima hanya untuk sel ini.
+- **Tidak ditawarkan:** 832x480 pada 158 frame tidak muat dengan patch yang disertakan (di gerbang langkah 2 kurang sekitar 280 MB); 175 frame hanya diperiksa lewat pembacaan gerbang (blok pertama kurang sekitar 275 MB, tanpa uji penuh). Profil hanya menawarkan 141 frame. Ukuran dan jumlah frame lain ditolak oleh `-Profil` (gunakan jalur bawaan).
+- Kualitas bawaan tidak disentuh: 6 langkah, cfg 1, VAE tanpa tile, 17k+5 frame. Di mana flag aktif, keluaran dibandingkan byte demi byte dengan video tanpa flag pada ukuran yang muat untuk proses tanpa flag (`docs/YAMALAR.md`); pada 832x480 x 141 dan 896x512 x 124 proses tanpa flag tidak muat, sehingga kesamaan di sana bertumpu pada sel terdekat, bukan perbandingan langsung [terukur, dibaca].
+- Tahap 1 dari proses dua tahap kini berakhir begitu berkas laten lengkap (`VT_ERKEN_CIKIS=0` mematikannya).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Gerbang ini tidak memeriksa konsistensi gerak (lompatan skala atau posisi objek)
 3. Noise ternormalisasi tekstur, `scripts/doku_norm.py` (versi repo ini): N = residu median / tekstur Sobel, setiap frame ke-6. **Catatan skala:** pada versi ini 10 klip terukur menghasilkan N = 0,034-0,052 (tabel di `docs/KAPILAR.md`; seperempat terakhir F192/F209V2 mencapai 0,062) dan ambang gerbang tambahan adalah N <= 0,065. Implementasi lain mengukur 0,028-0,036 pada klip yang sama, sehingga ambang TIDAK dapat dipertukarkan antarversi. Pada tekstur yang sangat halus (barisan rumput) N bersih adalah 0,075, jadi ambang berlaku per keluarga adegan. Estimator frekuensi tinggi yang kokoh (sigma-HH <= 1,5; bersih 0,74-1,19, noise tambahan s=2 menghasilkan 2,2-3,0) adalah gerbang tambahan yang direkomendasikan.
 
 Cakupan: VideoTurko membahas SATU kali jalan saja (hingga 209 bingkai, sekitar 8,7 dtk). Uji perangkaian kami sendiri menunjukkan sambungan yang terlihat (adegan tidak berlanjut mulus), jadi film yang lebih panjang tidak termasuk yang kami verifikasi. Untuk merangkai ada panduan komunitas `docs/KLIP_ZINCIRI.md` dan alat bantu kami khusus CPU `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; tidak pernah menjalankan mesin); kualitas film yang dirangkai tidak kami ukur [belum dicoba], jadi periksa setiap sambungan dengan mata dan dengan `scripts/dikis_denetim.py`.
-Pengaturan adalah milik Anda: 209 frame adalah bawaan yang kami uji pada kartu 4 GB, bukan batas yang harus Anda pakai. Pilih jumlah frame mana pun pada kisi 17k+5 (56, 73, ... 192, 209; lihat `docs/KURULUM.md`), ubah prompt, seed, resolusi, atau flag apa pun sesuka Anda. Klip yang lebih pendek butuh lebih sedikit memori dan waktu; GPU yang lebih besar mungkin muat lebih banyak.
+Pengaturan adalah milik Anda: 209 frame adalah bawaan yang kami uji pada kartu 4 GB, bukan batas yang harus Anda pakai. Pilih jumlah frame mana pun pada kisi 17k+5 (39, 56, 73, ... 192, 209; lihat `docs/KURULUM.md`), ubah prompt, seed, resolusi, atau flag apa pun sesuka Anda. Klip yang lebih pendek butuh lebih sedikit memori dan waktu; GPU yang lebih besar mungkin muat lebih banyak.
 
 ## Peringatan lisensi model
 **VideoTurko hanya berisi patch dan skrip (MIT); siapa pun yang memakai model dan keluarannya bertanggung jawab sendiri atas lisensi MiniMax.** Bukan nasihat hukum. Berikut klausul MiniMax H3 Community License (2 Agustus 2026) diringkas beserta nomornya; lisensi itu sendiri yang mengikat: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Nama run yang dipakai dalam tanda kurung (nama run internal kami, bukan file di 
 - **Uji clean-root tertunda:** skrip instalasi dan penggunaan belum diverifikasi dari folder kosong hanya dengan petunjuk ini; bagian ini akan diperbarui saat uji itu (termasuk perbandingan byte 56 frame dengan referensi) dicatat.
 - Tidak ada video hasil generasi yang disertakan di sini.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

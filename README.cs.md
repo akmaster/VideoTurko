@@ -10,6 +10,8 @@ Překlady následují tento anglický README. Pokud se překlad liší nebo zaos
 
 > **Ve 30 sekundách:** grafická karta se 4 GB paměti dokáže na jeden průchod vytvořit video MiniMax H3 o 209 snímcích (8.7 s): ověřeno na jednom počítači (GTX 1050 Ti 4 GB; úplná instalace `kur.ps1` do prázdné složky zatím není ověřena od začátku do konce) [změřeno: 209 snímků s vydanou binárkou přes `uret.ps1`, běh U209; latent shodný bajt po bajtu s během na vývojovém sestavení; snímky a zvuk ve videu shodné, sha souboru se liší kvůli kontejneru; důkazy uchovávají autoři, v tomto repozitáři nejsou]; s `-InitImg` (obrázek na video) nejvýše 192 snímků (8.0 s) [změřeno: běh B192]; 209 snímků se počítá asi 57 min, výchozí časový limit je 80 min [změřeno: běh U209]; jak to spustit, ukazují 3 kroky níže.
 
+> **Používáte AI programovacího agenta (Codex, Claude Code, Gemini, Cursor)?** Dejte mu tuto jedinou větu: „Přečti `AGENTS_HIZLI.md` až do konce, nejdřív spusť `scripts\tani.ps1`, svůj postup veď v `DURUM.md` a zeptej se mě, než cokoli smažeš nebo přesuneš, změníš systémový Python či PATH, snížíš nastavení kvality nebo za mě přijmeš licenci modelu.“ Agent tento počítač zdiagnostikuje, sepíše kontrolní seznam a u každého rozhodnutí se vás zeptá; licence modelu zůstává vaším rozhodnutím.
+
 VideoTurko: záplaty paměti pro stable-diffusion.cpp a postupy ke spuštění MiniMax H3 (text na video) na 4GB GTX 1050 Ti, až 209 snímků (8.7 s) na jeden průchod; obrázek na video (`-InitImg`) až 192 snímků (8.0 s) (209 snímků potvrzeno řetězcem bajtových kontrol; při kontrolách na 56 a 141 snímcích byl výsledek shodný bajt po bajtu s během bez záplat).
 
 ## Rychlý start (Windows, 3 kroky)
@@ -31,7 +33,7 @@ VideoTurko: záplaty paměti pro stable-diffusion.cpp a postupy ke spuštění M
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` se řídí mřížkou 17k+5 (56, 73, ... 192, 209); výchozí je 209 (8.7 s), nejdelší délka, kterou pokrýváme. VAE běží v samostatném procesu a nikdy nepoužívá dlaždicování (tiling) [skutečný běh enginu přes `uret.ps1` s vydanou binárkou, VAE v samostatném procesu, prošel v běhu U209].
+   `-Kare` se řídí mřížkou 17k+5 (39, 56, 73, ... 192, 209); výchozí je 209 (8.7 s), nejdelší délka, kterou pokrýváme. VAE běží v samostatném procesu a nikdy nepoužívá dlaždicování (tiling) [skutečný běh enginu přes `uret.ps1` s vydanou binárkou, VAE v samostatném procesu, prošel v běhu U209].
 
    Průvodce psaním promptu: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (vzor jednoho nepřerušeného záběru, stejně dlouhé časové úseky, dva úplné příklady).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Volitelné rychlostní profily (rychlostní balíček; ve výchozím stavu vypnuté)
+Nic z následujícího nemění výchozí běh (640x384, 209 snímků, 3414 s na naší kartě). Jsou to tři změřené buňky nad ním, každá jako pojmenovaný profil `uret.ps1`; vyžadují engine rychlostního balíčku (release engine plus záplaty 0021, 0023, 0024, všechny ve výchozím stavu vypnuté: `docs/YAMALAR.md`). Nainstalujete ho příkazem `scripts\kur.ps1 -HizPaketi` (lokální zip funguje s `-MotorZip`) a poté přidáte `-Profil <name>`; `-Kuru` vypíše, co by se spustilo. Balíček rychlosti vychází s vydáním v0.1.4.
+
+| Profil | Velikost, délka | Celkový čas na GTX 1050 Ti 4 GB | Stav |
+|---|---|---|---|
+| (žádný, výchozí) | 640x384, až 209 snímků (8,7 s) | 209 snímků: 3414 s | ověřeno, beze změny |
+| `yuksek832` | 832x480, 141 snímků (5,9 s) | přibližně 55-56 min | použitelné, dva prompty [změřeno] |
+| `yuksek832 -Kare 124` | 832x480, 124 snímků (5,2 s) | přibližně 45-46 min, rychlostní příznak není potřeba | použitelné, dva prompty [změřeno] |
+| `yuksek896` | 896x512, 124 snímků (5,2 s) | přibližně 56-57,5 min | použitelné, dva prompty [změřeno] |
+| `uzun260` | 640x384, 260 snímků (10,8 s) | přibližně 71 min [změřeno: 70,7 min od začátku do konce přes `uret.ps1`, s předčasným ukončením; 78 min bez něj] | běží blízko paměťového limitu; prompt změřen do přibližně 2000 znaků |
+
+- **Úzká rezerva:** při 832x480 x 141 nechává paměťová brána jen jednocifernou rezervu v MB (5,7 a 6,8 MB ve dvou úplných bězích). Dva dlouhé prompty (1520 a 2041 znaků) byly ověřeny jen čtením brány pro krok 1 a část kroku 2, ne úplným během: rezerva 10,9 a 4,0 MB. Jakýkoli jiný proces, který drží paměť karty (prohlížeč, druhý monitor), může běh shodit; pak použijte `-Kare 124` nebo výchozí velikost [změřeno, GTX 1050 Ti 4 GB].
+- **`uzun260` běží blízko paměťového limitu:** špička VRAM 3861-3903 ze 4096 MiB. Tři úplné běhy (dvě scény); využití sdílené paměti vzrostlo o 28 až 61 MiB při limitu 68 MiB. Prompty byly změřeny do 1403 znaků v úplných během a do 2009 znaků čtením brány; při 2527 znacích byl limit sdílené paměti překročen. Pro bajtovou shodu při této délce neexistuje reference bez příznaků. Zavřete ostatní programy využívající GPU; pokud běh selže, použijte výchozích 209 snímků. Záplata 0023 se přijímá jen pro tuto jednu buňku.
+- **Nenabízeno:** 832x480 při 158 snímcích se s dodanými záplatami nevejde (na bráně kroku 2 chybí asi 280 MB); 175 snímků bylo ověřeno jen čtením brány (v prvním bloku chybělo asi 275 MB, plný běh neproběhl). Profil nabízí pouze 141 snímků. Jiné velikosti a počty snímků `-Profil` odmítne (použijte výchozí cestu).
+- Výchozí kvalita zůstává nedotčena: 6 kroků, cfg 1, VAE bez dlaždic, 17k+5 snímků. Kde jsou příznaky zapnuty, výstup byl porovnán bajt po bajtu s videem bez příznaků v těch velikostech, kde se běh bez příznaků vejde (`docs/YAMALAR.md`); u 832x480 x 141 a 896x512 x 124 se běh bez příznaků nevejde, takže tam shoda stojí na nejbližších buňkách, ne na přímém srovnání [změřeno, přečteno].
+- Fáze 1 dvoufázového běhu nyní končí, jakmile je latentní soubor kompletní (`VT_ERKEN_CIKIS=0` to vypne).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Tato kontrola nehlídá konzistenci pohybu (skoky měřítka nebo polohy objekt�
 3. Šum normalizovaný vůči textuře, `scripts/doku_norm.py` (verze z tohoto repozitáře): N = mediánový zbytek / Sobelova textura, každý 6. snímek. **Poznámka o škále:** v této verzi dává 10 změřených klipů N = 0.034-0.052 (tabulka v `docs/KAPILAR.md`; v poslední čtvrtině F192/F209V2 dosahuje 0.062) a práh dodatečné kontroly je N <= 0.065. Jiná implementace naměřila na stejných klipech 0.028-0.036, takže prahy mezi verzemi NEJSOU zaměnitelné. U velmi jemných textur (řady trávy) bylo čisté N 0.075, práh se proto volí podle rodiny scén. Doporučená dodatečná kontrola: robustní odhad vysokých frekvencí (sigma-HH <= 1.5; čisté klipy 0.74-1.19, přidaný šum s=2 dává 2.2-3.0).
 
 Rozsah: VideoTurko se týká JEDNOHO průchodu (až 209 snímků, asi 8,7 s). Náš vlastní test zřetězení ukázal viditelné spoje (scéna nepokračuje čistě), takže delší filmy nepatří mezi to, co ověřujeme. Ke zřetězení slouží komunitní průvodce `docs/KLIP_ZINCIRI.md` a náš pomocník jen pro CPU `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; motor nikdy nespouští); kvalitu zřetězených filmů jsme neměřili [nezkoušeno], proto každý spoj zkontrolujte okem a pomocí `scripts/dikis_denetim.py`.
-Nastavení je vaše: 209 snímků je naše ověřená výchozí hodnota na kartě se 4 GB, ne limit, který musíte dodržet. Zvolte libovolný počet snímků z mřížky 17k+5 (56, 73, ... 192, 209; viz `docs/KURULUM.md`), měňte prompt, seed, rozlišení nebo jakýkoli přepínač podle potřeby. Kratší klipy potřebují méně paměti a času; větší GPU jich mohou pojmout více.
+Nastavení je vaše: 209 snímků je naše ověřená výchozí hodnota na kartě se 4 GB, ne limit, který musíte dodržet. Zvolte libovolný počet snímků z mřížky 17k+5 (39, 56, 73, ... 192, 209; viz `docs/KURULUM.md`), měňte prompt, seed, rozlišení nebo jakýkoli přepínač podle potřeby. Kratší klipy potřebují méně paměti a času; větší GPU jich mohou pojmout více.
 
 ## Upozornění k licenci modelu
 **VideoTurko obsahuje jen záplaty a skripty (MIT); kdo používá model a jeho výstupy, odpovídá za licenci MiniMax sám.** Nejde o právní poradenství. Níže jsou body MiniMax H3 Community License (2. srpna 2026) ve shrnutí s čísly; závazná je samotná licence: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Názvy běhů použité v hranatých závorkách (naše vlastní názvy, nejsou 
 - **Test v čisté složce teprve čeká:** instalační a spouštěcí skripty zatím nebyly ověřeny z prázdné složky jen podle těchto pokynů; oddíl bude aktualizován, až bude tento test (včetně bajtového porovnání 56 snímků s referencí) zaznamenán.
 - Vygenerovaná videa zde nejsou dodávána.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

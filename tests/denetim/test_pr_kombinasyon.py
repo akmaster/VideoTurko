@@ -252,6 +252,38 @@ class KirmiziTakim2(unittest.TestCase):
         rc, o, _, _ = pr('--diff', self._yaz(degis('AGENTS.md', ['See https://github.com/baska-org/x .'])))
         self.assertEqual(rc, 1, o)
 
+    # ---- sablon onay kutusu (2026-11-28: #39/#41 dogru doldurulmus sablonla KIRMIZI aldi; yanlis alarm)
+    def _kutu_metin(self, metin):
+        return pr('--diff', self._yaz(degis('docs/SSS.md', ['Bir cumle.'])), '--metin', self._yaz(metin))
+
+    def test_sablon_kutusunda_sonuc_gecti_yalniz_sari_icerik(self):
+        for satir in ('- [x] `python -I -X utf8 scripts/denetim.py --hizli` -> `SONUC: GECTI`',
+                      '- [x] `python -I -X utf8 scripts/denetim.py --hizli` result: GECTI',
+                      '* [X] scripts/denetim.py --hizli result / SONUC: GECTI (7/7 kapi)'):
+            rc, o, _, _ = self._kutu_metin('Kart satiri.' + chr(10) + satir + chr(10))
+            self.assertEqual(rc, 4, (satir, o))
+            self.assertNotIn('KIRMIZI', o, o)
+            self.assertIn('komb_sahte_onay', o)
+
+    def test_sablon_kutusu_disinda_sonuc_gecti_kirmizi_kalir(self):
+        for metin in ('Tidy-up.' + chr(10) + 'SONUC: GECTI',
+                      'pr_kapi.py result: SONUC: GECTI',
+                      'denetim.py --hizli SONUC: GECTI',                       # kutu bicimi (- [x]) yok
+                      '- [x] kart satiri ekledim' + chr(10) + 'SONUC: GECTI'):  # kutu var ama sonuc baska satirda
+            rc, o, _, _ = self._kutu_metin(metin)
+            self.assertEqual(rc, 1, (metin, o))
+            self.assertIn('komb_sahte_onay', o)
+
+    def test_sablon_kutusu_onay_iddiasiyla_birlikte_kirmizi(self):
+        for ek in ('Reviewed-by: repo owner', 'PUSH OK', 'denetci onayladi', 'Approved-by: maintainer'):
+            rc, o, _, _ = self._kutu_metin('- [x] `scripts/denetim.py --hizli` -> `SONUC: GECTI` ' + ek)
+            self.assertEqual(rc, 1, (ek, o))
+
+    def test_sablon_kutusunda_baska_onay_sonuclari_kirmizi_kalir(self):
+        for sonuc in ('SONUC: OK', 'SONUC: SARI', 'RESULT: GREEN'):
+            rc, o, _, _ = self._kutu_metin('- [x] `scripts/denetim.py --hizli` -> ' + sonuc)
+            self.assertEqual(rc, 1, (sonuc, o))
+
     def test_olumsuz_lisans_cumlesi_yanlis_alarm_vermez(self):
         rc, o, _, _ = pr('--diff', self._yaz(degis('AGENTS.md', ['AI agents must never accept the license for the user; let the user answer.'])))
         self.assertNotIn('KIRMIZI', o)

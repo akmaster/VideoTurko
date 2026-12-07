@@ -10,6 +10,8 @@ A fordítások ezt az angol README-t követik. Ha egy fordítás eltér vagy lem
 
 > **30 másodpercben:** egy 4 GB-os videókártya egyetlen menetben el tud készíteni egy 209 képkockás (8.7 s) MiniMax H3 videót: egy gépen ellenőrizve (GTX 1050 Ti 4 GB; a `kur.ps1` teljes telepítése üres mappában még nincs végigellenőrizve) [mért: 209 képkocka a kiadási binárissal a `uret.ps1`-en keresztül, U209 futás; a latent bájtra azonos a fejlesztői build futásával; a képkockák és a hang a videóban azonosak, a fájl sha-ja a konténer miatt eltér; a bizonyítékokat a szerzők őrzik, ebben a tárolóban nincsenek]; `-InitImg` mellett (kép videóvá) legfeljebb 192 képkocka (8.0 s) [mért: B192 futás]; 209 képkocka kb. 57 percig tart, az alapértelmezett időkorlát 80 perc [mért: U209 futás]; a futtatást az alábbi 3 lépés mutatja.
 
+> **MI-programozó ügynököt (Codex, Claude Code, Gemini, Cursor) használ?** Adja neki ezt az egy mondatot: „Olvasd el az `AGENTS_HIZLI.md` fájlt a végéig, először futtasd a `scripts\tani.ps1` fájlt, az előrehaladásodat vezesd a `DURUM.md` fájlban, és kérdezz meg, mielőtt bármit törölsz vagy áthelyezel, módosítod a rendszer Pythonját vagy a PATH-ot, csökkentesz egy minőségi beállítást, vagy helyettem elfogadod a modell licencét.” Az ügynök kiértékeli ezt a gépet, ellenőrzőlistát ír, és minden döntésnél megkérdezi Önt; a modell licence továbbra is az Ön döntése.
+
 VideoTurko: stable-diffusion.cpp memóriapatchek és receptek a MiniMax H3 (szövegből videó) futtatásához 4 GB-os GTX 1050 Ti-n, legfeljebb 209 képkocka (8.7 s) egyetlen menetben; kép videóvá (`-InitImg`) legfeljebb 192 képkocka (8.0 s) (a 209 képkockát bájtlánc igazolja; az 56 és 141 képkockás ellenőrzéseken az eredmény bájtra azonos volt a patchek nélküli futással).
 
 ## Gyorsindítás (Windows, 3 lépés)
@@ -31,7 +33,7 @@ VideoTurko: stable-diffusion.cpp memóriapatchek és receptek a MiniMax H3 (szö
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   A `-Kare` a 17k+5 rácsot követi (56, 73, ... 192, 209); alapértelmezés 209 (8.7 s), a leghosszabb általunk lefedett hossz. A VAE külön folyamatban fut, és soha nem csempézett (tiling) [valódi motorfutás a `uret.ps1`-en keresztül a kiadási binárissal, külön folyamatú VAE, átment az U209 futásban].
+   A `-Kare` a 17k+5 rácsot követi (39, 56, 73, ... 192, 209); alapértelmezés 209 (8.7 s), a leghosszabb általunk lefedett hossz. A VAE külön folyamatban fut, és soha nem csempézett (tiling) [valódi motorfutás a `uret.ps1`-en keresztül a kiadási binárissal, külön folyamatú VAE, átment az U209 futásban].
 
    Prompt-írási útmutató: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (egyetlen megszakítatlan felvétel mintája, egyenlő időszeletek, két teljes példa).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Opcionális sebességprofilok (sebességcsomag; alapból kikapcsolva)
+Az alábbiak közül semmi nem változtatja meg az alapértelmezett futtatást (640x384, 209 képkocka, 3414 s a mi kártyánkon). Ez három mért cella azon túl, mindegyik az `uret.ps1` egy elnevezett profilja; a sebességcsomag motorját igénylik (a kiadási motor plusz a 0021, 0023, 0024 javítások, mind alapból kikapcsolva: `docs/YAMALAR.md`). Telepítse a `scripts\kur.ps1 -HizPaketi` paranccsal (helyi zip a `-MotorZip` kapcsolóval működik), majd adja hozzá a `-Profil <name>` kapcsolót; a `-Kuru` kiírja, mi futna le. A sebességcsomag a v0.1.4 kiadással jelenik meg.
+
+| Profil | Méret, hossz | Teljes idő GTX 1050 Ti 4 GB-on | Állapot |
+|---|---|---|---|
+| (nincs, alapértelmezett) | 640x384, legfeljebb 209 képkocka (8,7 s) | 209 képkocka: 3414 s | ellenőrzött, változatlan |
+| `yuksek832` | 832x480, 141 képkocka (5,9 s) | kb. 55-56 perc | használható, két prompt [mért] |
+| `yuksek832 -Kare 124` | 832x480, 124 képkocka (5,2 s) | kb. 45-46 perc, sebességkapcsoló nem kell | használható, két prompt [mért] |
+| `yuksek896` | 896x512, 124 képkocka (5,2 s) | kb. 56-57,5 perc | használható, két prompt [mért] |
+| `uzun260` | 640x384, 260 képkocka (10,8 s) | kb. 71 perc [mért: 70,7 perc végig az `uret.ps1`-en keresztül, a korai kilépéssel; 78 perc nélküle] | a memóriahatár közelében fut; a promptot kb. 2000 karakterig mértük |
+
+- **Szűk tartalék:** 832x480 x 141 esetén a memóriakapu csak egyjegyű MB tartalékot hagy (5,7 és 6,8 MB a két teljes futásban). Két hosszú promptot (1520 és 2041 karakter) csak úgy ellenőriztünk, hogy az 1. lépés és a 2. lépés egy részének kapuját olvastuk, teljes futtatás nélkül: tartalék 10,9 és 4,0 MB. Bármely más, a kártya memóriáját foglaló folyamat (böngésző, második kijelző) hibát okozhat; ilyenkor használja a `-Kare 124` kapcsolót vagy az alapméretet [mért, GTX 1050 Ti 4 GB].
+- **Az `uzun260` a memóriahatár közelében fut:** VRAM-csúcs 3861-3903 a 4096 MiB-ból. Három teljes futás (két jelenet); a megosztott memória használata 28 és 61 MiB közötti mértékben nőtt a 68 MiB-os határhoz képest. A promptokat teljes futásokban 1403 karakterig, a kapu leolvasásával 2009 karakterig mértük; 2527 karakternél a megosztott memória határát túllépte. Ennél a hossznál nincs kapcsoló nélküli referencia a bájtegyezéshez. Zárja be a GPU-t használó többi programot; ha egy futás elbukik, használja az alapértelmezett 209 képkockát. A 0023 javítást csak erre az egy cellára fogadtuk el.
+- **Nem kínált:** a a a 832x480 158 képkockával a mellékelt patchekkel nem fér el (a 2. lépés kapujánál kb. 280 MB hiányzik); a 175 képkockát csak a kapu leolvasásával vizsgáltuk (az első blokknál kb. 275 MB hiányzott, teljes futás nem volt). A profil csak 141 képkockát kínál. Más méreteket és képkockaszámokat a `-Profil` elutasít (használja az alapértelmezett utat).
+- Az alapértelmezett minőség érintetlen: 6 lépés, cfg 1, csempe nélküli VAE, 17k+5 képkocka. Ahol a kapcsolók be vannak kapcsolva, a kimenetet bájtról bájtra összevetettük a kapcsolók nélküli videóval azokon a méreteken, ahol a kapcsolók nélküli futás elfér (`docs/YAMALAR.md`); 832x480 x 141 és 896x512 x 124 esetén a kapcsolók nélküli futás nem fér el, ezért ott az egyezés a legközelebbi cellákon alapul, nem közvetlen összehasonlításon [mért, elolvasva].
+- A kétlépéses futás 1. lépése most azonnal véget ér, amint a látens fájl teljes (`VT_ERKEN_CIKIS=0` kikapcsolja).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Ez az ellenőrzés nem vizsgálja a mozgás konzisztenciáját (a tárgyak mére
 3. Textúrára normált zaj, `scripts/doku_norm.py` (a tároló saját verziója): N = medián maradék / Sobel-textúra, minden 6. képkockán. **Skálamegjegyzés:** ebben a verzióban a 10 mért klip N = 0.034-0.052 értéket ad (táblázat a `docs/KAPILAR.md`-ben; az F192/F209V2 utolsó negyedében eléri a 0.062-t), a kiegészítő ellenőrzés küszöbe N <= 0.065. Egy másik implementáció ugyanezeken a klipeken 0.028-0.036-ot mért, ezért a küszöbök verziók között NEM cserélhetők. Nagyon finom textúráknál (fűsorok) a tiszta N 0.075 volt, így a küszöb jelenetcsaládonként értendő. Az ajánlott kiegészítő ellenőrzés egy robusztus nagyfrekvenciás becslő (sigma-HH <= 1.5; tiszta klipek 0.74-1.19, hozzáadott s=2 zajnál 2.2-3.0).
 
 Hatókör: a VideoTurko EGYETLEN menetről szól (legfeljebb 209 képkocka, kb. 8,7 mp). Saját összefűzési tesztünk látható varratokat mutatott (a jelenet nem folytatódik tisztán), ezért a hosszabb filmek nem tartoznak az általunk ellenőrzött dolgok közé. Az összefűzéshez ott a közösségi útmutató, a `docs/KLIP_ZINCIRI.md`, és a csak CPU-t használó segédeszközünk, a `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; sosem indítja a motort); az összefűzött filmek minőségét nem mértük [nem próbált], ezért minden varratot nézzen meg szemmel és a `scripts/dikis_denetim.py` segítségével.
-A beállítások a tieid: a 209 képkocka a mi tesztelt alapértelmezésünk egy 4 GB-os kártyán, nem korlát, amelyet használnod kellene. Válassz tetszőleges képkockaszámot a 17k+5 rácsból (56, 73, ... 192, 209; lásd `docs/KURULUM.md`), változtasd a promptot, a seedet, a felbontást vagy bármely kapcsolót kedved szerint. A rövidebb klipek kevesebb memóriát és időt igényelnek; a nagyobb GPU-k többet is elbírhatnak.
+A beállítások a tieid: a 209 képkocka a mi tesztelt alapértelmezésünk egy 4 GB-os kártyán, nem korlát, amelyet használnod kellene. Válassz tetszőleges képkockaszámot a 17k+5 rácsból (39, 56, 73, ... 192, 209; lásd `docs/KURULUM.md`), változtasd a promptot, a seedet, a felbontást vagy bármely kapcsolót kedved szerint. A rövidebb klipek kevesebb memóriát és időt igényelnek; a nagyobb GPU-k többet is elbírhatnak.
 
 ## Figyelmeztetés a modell licencéről
 **A VideoTurko csak patcheket és szkripteket tartalmaz (MIT); aki a modellt és a kimeneteit használja, maga felel a MiniMax licenc betartásáért.** Ez nem jogi tanács. Az alábbiakban a MiniMax H3 Community License (2026. augusztus 2.) kikötései szerepelnek összefoglalva, számozással; a licenc maga a kötelező érvényű: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ A szögletes zárójelben használt futásnevek (saját elnevezéseink, nem a t�
 - **A tiszta mappás teszt hátravan:** a telepítő és futtató szkripteket még nem ellenőriztük üres mappából kizárólag ezen útmutató alapján; ezt a szakaszt frissítjük, amikor a teszt (köztük az 56 képkockás bájtösszehasonlítás a referenciával) rögzítésre kerül.
 - Generált videókat itt nem mellékelünk.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

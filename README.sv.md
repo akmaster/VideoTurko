@@ -10,6 +10,8 @@
 
 > **Kort version (30 sekunder):** ett grafikkort med 4 GB kan göra en MiniMax H3-video på 209 bildrutor (8,7 s) i ett enda pass: verifierat på en dator (GTX 1050 Ti 4 GB; en fullständig `kur.ps1`-installation i en tom mapp är ännu inte verifierad från början till slut) [uppmätt: 209 bildrutor med release-binären via `uret.ps1`, körning U209; latenten är byte-identisk med körningen på utvecklingsbygget; bildrutor och ljud är identiska i videon, filens sha skiljer sig på grund av containern; underlaget förvaras av skaparna och finns inte i det här repot]; med `-InitImg` (image-to-video) högst 192 bildrutor (8,0 s) [uppmätt: körning B192]; 209 bildrutor tar ungefär 57 min, standardgräns för körtid 80 min [uppmätt: körning U209]; de 3 stegen nedan visar hur du kör det.
 
+> **Använder du en AI-kodagent (Codex, Claude Code, Gemini, Cursor)?** Ge den den här enda meningen: ”Läs `AGENTS_HIZLI.md` till slutet, kör `scripts\tani.ps1` först, för din framfart i `DURUM.md` och fråga mig innan du raderar eller flyttar något, ändrar systemets Python eller PATH, sänker en kvalitetsinställning eller godkänner modellicensen åt mig.” Agenten diagnostiserar den här datorn, skriver en checklista och frågar dig vid varje beslut; modellicensen förblir ditt beslut.
+
 VideoTurko: minnespatchar för stable-diffusion.cpp och recept för att köra MiniMax H3 text-to-video på ett GTX 1050 Ti med 4 GB, upp till 209 bildrutor (8,7 s) i ett enda pass; image-to-video (`-InitImg`) upp till 192 bildrutor (8,0 s) (209 bildrutor verifierade med en bytekedja; byte-identiska med den opatchade körningen i kontrollerna med 56 och 141 bildrutor).
 
 ## Snabbstart (Windows, 3 steg)
@@ -31,7 +33,7 @@ VideoTurko: minnespatchar för stable-diffusion.cpp och recept för att köra Mi
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` följer 17k+5-rastret (56, 73, ... 192, 209); standard 209 (8,7 s), den längsta längd vi täcker. VAE körs i en separat process, aldrig tiled [en riktig motorkörning via `uret.ps1` med release-binären, VAE i separat process, gick igenom i körning U209].
+   `-Kare` följer 17k+5-rastret (39, 56, 73, ... 192, 209); standard 209 (8,7 s), den längsta längd vi täcker. VAE körs i en separat process, aldrig tiled [en riktig motorkörning via `uret.ps1` med release-binären, VAE i separat process, gick igenom i körning U209].
 
    Guide för att skriva prompten: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (mönster för en enda obruten tagning, lika långa tidsavsnitt, två fullständiga exempel).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Valfria hastighetsprofiler (hastighetspaket; avstängda som standard)
+Inget nedan ändrar standardkörningen (640x384, 209 bildrutor, 3414 s på vårt kort). Det är tre uppmätta celler utöver den, var och en en namngiven profil i `uret.ps1`; de kräver hastighetspaketets motor (releasemotorn plus patcharna 0021, 0023 och 0024, alla avstängda som standard: `docs/YAMALAR.md`). Installera den med `scripts\kur.ps1 -HizPaketi` (ett lokalt zip fungerar med `-MotorZip`) och lägg sedan till `-Profil <name>`; `-Kuru` visar vad som skulle köras. Hastighetspaketet publiceras med utgåvan v0.1.4.
+
+| Profil | Storlek, längd | Total tid på ett GTX 1050 Ti 4 GB | Status |
+|---|---|---|---|
+| (ingen, standard) | 640x384, upp till 209 bildrutor (8,7 s) | 209 bildrutor: 3414 s | verifierad, oförändrad |
+| `yuksek832` | 832x480, 141 bildrutor (5,9 s) | cirka 55-56 min | användbar, två prompter [uppmätt] |
+| `yuksek832 -Kare 124` | 832x480, 124 bildrutor (5,2 s) | cirka 45-46 min, ingen hastighetsflagga behövs | användbar, två prompter [uppmätt] |
+| `yuksek896` | 896x512, 124 bildrutor (5,2 s) | cirka 56-57,5 min | användbar, två prompter [uppmätt] |
+| `uzun260` | 640x384, 260 bildrutor (10,8 s) | cirka 71 min [uppmätt: 70,7 min från början till slut via `uret.ps1`, med den tidiga avslutningen; 78 min utan den] | körs nära minnesgränsen; prompten uppmätt upp till cirka 2000 tecken |
+
+- **Smal marginal:** vid 832x480 x 141 lämnar minnesgrinden bara en ensiffrig marginal i MB (5,7 och 6,8 MB i de två fullständiga körningarna). Två långa prompter (1520 och 2041 tecken) kontrollerades endast genom att läsa grinden för steg 1 och en del av steg 2, de kördes inte fullt ut: marginal 10,9 och 4,0 MB. Varje annan process som håller kortets minne (webbläsare, andra skärm) kan få den att misslyckas; använd då `-Kare 124` eller standardstorleken [uppmätt, GTX 1050 Ti 4 GB].
+- **`uzun260` körs nära minnesgränsen:** VRAM-topp 3861-3903 av 4096 MiB. Tre fullständiga körningar (två scener); användningen av delat minne ökade med 28 till 61 MiB mot en gräns på 68 MiB. Prompter uppmättes upp till 1403 tecken i fullständiga körningar och upp till 2009 tecken genom grindavläsning; vid 2527 tecken överskreds gränsen för delat minne. Det finns ingen referens utan flaggor för bytelikhet vid den här längden. Stäng andra program som använder GPU:n; om en körning misslyckas, använd standardvärdet 209 bildrutor. Patch 0023 godtas bara för denna enda cell.
+- **Erbjuds inte:** 832x480 med 158 bildrutor ryms inte med de medföljande patcharna (vid grinden i steg 2 saknas ca 280 MB); 175 bildrutor granskades bara genom avläsning av grinden (i första blocket saknades ca 275 MB, ingen full körning). Profilen erbjuder bara 141 bildrutor. Andra storlekar och antal bildrutor avvisas av `-Profil` (använd standardvägen).
+- Standardkvaliteten är orörd: 6 steg, cfg 1, VAE utan rutor, 17k+5 bildrutor. Där flaggor är på har utdata jämförts byte för byte med videon utan flaggor vid de storlekar där körningen utan flaggor ryms (`docs/YAMALAR.md`); vid 832x480 x 141 och 896x512 x 124 ryms inte körningen utan flaggor, så likheten där vilar på de närmaste cellerna, inte på en direkt jämförelse [uppmätt, läst].
+- Steg 1 i en tvåstegskörning slutar nu så snart den latenta filen är komplett (`VT_ERKEN_CIKIS=0` stänger av det).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Grinden kontrollerar inte rörelsekonsekvens (hopp i objektets skala eller posit
 3. Texturnormaliserat brus, `scripts/doku_norm.py` (det här repots version): N = medianrest / Sobel-textur, var 6:e bildruta. **Skalanteckning:** i den här versionen ger de 10 uppmätta klippen N = 0,034-0,052 (tabell i `docs/KAPILAR.md`; sista kvartalet av F192/F209V2 når 0,062) och tröskeln för extragrinden är N <= 0,065. En annan implementation mätte 0,028-0,036 på samma klipp, så trösklar är INTE utbytbara mellan versioner. På mycket fina texturer (gräsrader) var rent N 0,075, så tröskeln gäller per scenfamilj. En robust högfrekvensskattare (sigma-HH <= 1,5; rent 0,74-1,19, tillagt brus s=2 ger 2,2-3,0) är den rekommenderade extragrinden.
 
 Omfattning: VideoTurko gäller ETT enda pass (upp till 209 bildrutor, cirka 8,7 s). Vårt eget test med hopkedjning visade synliga skarvar (scenen fortsätter inte rent), så längre filmer ingår inte i det vi verifierar. För hopkedjning finns communityguiden `docs/KLIP_ZINCIRI.md` och vårt CPU-hjälpverktyg `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; det startar aldrig motorn); kvaliteten på hopkedjade filmer har vi inte mätt [ej provat], så kontrollera varje skarv med ögat och med `scripts/dikis_denetim.py`.
-Dina inställningar är dina: 209 bildrutor är vår testade standard på ett 4 GB-kort, inte en gräns du måste följa. Välj valfritt antal bildrutor på 17k+5-rastret (56, 73, ... 192, 209; se `docs/KURULUM.md`), ändra prompt, seed, upplösning eller vilken flagga du vill. Kortare klipp kräver mindre minne och tid; större GPU:er kan rymma mer.
+Dina inställningar är dina: 209 bildrutor är vår testade standard på ett 4 GB-kort, inte en gräns du måste följa. Välj valfritt antal bildrutor på 17k+5-rastret (39, 56, 73, ... 192, 209; se `docs/KURULUM.md`), ändra prompt, seed, upplösning eller vilken flagga du vill. Kortare klipp kräver mindre minne och tid; större GPU:er kan rymma mer.
 
 ## Varning för modelllicensen
 **VideoTurko innehåller bara patchar och skript (MIT); den som använder modellen och dess utdata ansvarar själv för MiniMax-licensen.** Inte juridisk rådgivning. Nedan sammanfattas klausulerna i MiniMax H3 Community License (2 augusti 2026) med deras nummer; själva licensen är den bindande: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Körningsnamn som används inom hakparentes (våra egna körningsnamn, inte file
 - **Test i tom rotmapp återstår:** installations- och körskripten har ännu inte verifierats från en tom mapp med enbart de här instruktionerna; det här avsnittet uppdateras när det testet (inklusive en byte-jämförelse med 56 bildrutor mot referensen) är dokumenterat.
 - Inga genererade videor levereras här.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

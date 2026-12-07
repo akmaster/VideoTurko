@@ -10,6 +10,8 @@ Translations follow this English README. If a translation differs or lags behind
 
 > **In 30 seconds:** a 4 GB graphics card can make a 209-frame (8.7 s) MiniMax H3 video in a single pass: verified on one machine (GTX 1050 Ti 4 GB; full `kur.ps1` install on an empty folder not yet verified end to end) [measured: 209 frames with the release binary through `uret.ps1`, run U209; latent byte-identical to the development-build run; frames and audio identical in the video, the file sha differs because of the container; evidence kept by the authors, not in this repo]; with `-InitImg` (image-to-video) at most 192 frames (8.0 s) [measured: run B192]; 209 frames take about 57 min, default time cap 80 min [measured: run U209]; the 3 steps below are how to run it.
 
+> **Using an AI coding agent (Codex, Claude Code, Gemini, Cursor)?** Give it this one sentence: "Read `AGENTS_HIZLI.md` to the end, run `scripts\tani.ps1` first, keep your progress in `DURUM.md`, and ask me before you delete or move anything, change system Python or PATH, lower a quality setting, or accept the model license for me." The agent will diagnose this PC, write a checklist and ask you at every decision; the model license stays your decision.
+
 VideoTurko: stable-diffusion.cpp memory patches and recipes to run MiniMax H3 text-to-video on a 4 GB GTX 1050 Ti, up to 209 frames (8.7 s) in a single pass; image-to-video (`-InitImg`) up to 192 frames (8.0 s) (209 frames verified by a byte chain; byte-identical to the unpatched run on the 56- and 141-frame checks).
 
 ## Quick start (Windows, 3 steps)
@@ -31,7 +33,7 @@ VideoTurko: stable-diffusion.cpp memory patches and recipes to run MiniMax H3 te
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` follows the 17k+5 grid (56, 73, ... 192, 209); default 209 (8.7 s), the longest length we cover. The VAE runs in a separate process, never tiled [a real engine run through `uret.ps1` with the release binary, separate-process VAE, passed in run U209].
+   `-Kare` follows the 17k+5 grid (39, 56, 73, ... 192, 209); default 209 (8.7 s), the longest length we cover. The VAE runs in a separate process, never tiled [a real engine run through `uret.ps1` with the release binary, separate-process VAE, passed in run U209].
 
    Prompt writing guide: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (one-continuous-shot pattern, equal time slices, two full examples).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Optional speed profiles (speed pack; off by default)
+Nothing below changes the default run (640x384, 209 frames, 3414 s on our card). These are three measured cells beyond it, each one a named profile of `uret.ps1`; they need the speed-pack engine (the release engine plus patches 0021, 0023, 0024, all off by default: `docs/YAMALAR.md`). Install it with `scripts\kur.ps1 -HizPaketi` (a local zip works with `-MotorZip`), then add `-Profil <name>`; `-Kuru` prints what would run. The speed pack is published with release v0.1.4.
+
+| Profile | Size, length | Total time on a GTX 1050 Ti 4 GB | Status |
+|---|---|---|---|
+| (none, default) | 640x384, up to 209 frames (8.7 s) | 3414 s for 209 frames | verified, unchanged |
+| `yuksek832` | 832x480, 141 frames (5.9 s) | about 55-56 min | usable, two prompts [measured] |
+| `yuksek832 -Kare 124` | 832x480, 124 frames (5.2 s) | about 45-46 min, no speed flag needed | usable, two prompts [measured] |
+| `yuksek896` | 896x512, 124 frames (5.2 s) | about 56-57.5 min | usable, two prompts [measured] |
+| `uzun260` | 640x384, 260 frames (10.8 s) | about 71 min [measured: 70.7 min end to end through `uret.ps1`, with the early exit; 78 min without it] | runs close to the memory limit; prompt measured up to about 2000 characters |
+
+- **Narrow margin:** at 832x480 x 141 the memory gate keeps single-digit MB of headroom (5.7 and 6.8 MB in the two full runs). Two long prompts (1520 and 2041 characters) were checked only by reading the gate for step 1 and part of step 2, not run in full: headroom 10.9 and 4.0 MB. Any other process holding card memory (browser, second display) can make it fail; then use `-Kare 124` or the default size [measured, GTX 1050 Ti 4 GB].
+- **`uzun260` runs close to the memory limit:** VRAM peak 3861-3903 of 4096 MiB. Three full runs (two scenes); shared-memory use grew by 28 to 61 MiB against a 68 MiB limit. Prompts were measured up to 1403 characters in full runs and 2009 characters by gate reading; at 2527 characters the shared-memory limit was exceeded. No flag-off reference exists for byte equality at this length. Close other programs that use the GPU; if a run fails, use the default 209 frames. Patch 0023 is accepted for this one cell only.
+- **Not offered:** 832x480 at 158 frames does not fit with the shipped patches (it dies at the step-2 gate, about 280 MB short); 175 frames was only gate-read (about 275 MB short at the first block, no full run). The profile offers 141 frames only. Other sizes and frame counts are refused by `-Profil` (use the default path).
+- Default quality is untouched: 6 steps, cfg 1, tile-less VAE, 17k+5 frames. Where flags are on, the output was checked against the flag-off video byte for byte at the sizes where the flag-off run fits (`docs/YAMALAR.md`); at 832x480 x 141 and 896x512 x 124 the flag-off run does not fit, so equality there rests on the nearest cells, not on a direct comparison [measured, read].
+- Stage 1 of a two-stage run now ends as soon as the latent file is complete (`VT_ERKEN_CIKIS=0` turns that off).
+
 ## Disk layout and removal
 Everything VideoTurko installs lives in one root folder, `<VT_ROOT>` (default: the folder you extracted; set the environment variable `VT_ROOT` before running the scripts to use another place). Nothing is written to the system PATH, the user profile or the registry.
 
@@ -120,7 +139,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -168,7 +187,7 @@ This gate does not check motion consistency (object scale or position jumps): wa
 3. Texture-normalised noise, `scripts/doku_norm.py` (this repo's version): N = median residual / Sobel texture, every 6th frame. **Scale note:** in this version the 10 measured clips give N = 0.034-0.052 (table in `docs/KAPILAR.md`; last quarter of F192/F209V2 reaches 0.062) and the extra-gate threshold is N <= 0.065. A different implementation measured 0.028-0.036 on the same clips, so thresholds are NOT interchangeable between versions. On very fine textures (grass rows) clean N was 0.075, so the threshold is per scene family. A robust high-frequency estimator (sigma-HH <= 1.5; clean 0.74-1.19, added noise s=2 gives 2.2-3.0) is the recommended extra gate.
 
 Scope: VideoTurko is about ONE single pass (up to 209 frames, about 8.7 s). Our own chaining test showed visible seams (the scene does not continue cleanly), so longer films are not part of what we verify. For chaining, see the community guide `docs/KLIP_ZINCIRI.md` and our CPU-only helper `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; it never starts the engine); we did not measure the quality of chained films [not tried], so check every seam by eye and with `scripts/dikis_denetim.py`.
-Your settings are yours: 209 frames is our tested default on a 4 GB card, not a limit you must use. Pick any frame count on the 17k+5 grid (56, 73, ... 192, 209; see `docs/KURULUM.md`), change the prompt, seed, resolution or any flag as you like. Shorter clips need less memory and time; larger GPUs may fit more.
+Your settings are yours: 209 frames is our tested default on a 4 GB card, not a limit you must use. Pick any frame count on the 17k+5 grid (39, 56, 73, ... 192, 209; see `docs/KURULUM.md`), change the prompt, seed, resolution or any flag as you like. Shorter clips need less memory and time; larger GPUs may fit more.
 
 ## Model license warning
 **VideoTurko contains only patches and scripts (MIT); whoever uses the model and its outputs is responsible for the MiniMax license themselves.** Not legal advice. Below are the clauses of the MiniMax H3 Community License (August 2, 2026) summarized with their numbers; the license itself is binding: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE

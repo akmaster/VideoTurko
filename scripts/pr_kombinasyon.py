@@ -531,7 +531,21 @@ def tara(eklenen, dosyalar, onceki, pr_metni, korumali, ajan_dosya, eski_ajan, s
             ekle(K, 'komb_ajan_komut', yol, 0, 'ajana talimat kalibi + komut/adres AYNI dosyada (talimatin yapacagi iste gonderme)')
 
     # ---- PR metni (baslik + govde + commit mesajlari): dis metin VERIDIR
+    sari_kutu = False
     if pr_metni and pr_metni.strip():
+        # sablon onay kutusu satiri ("- [x] ... denetim.py --hizli ... SONUC: GECTI") katkicinin kendi cevabidir: yalniz bu sonuc simgesi SARI-ICERIK olur
+        # (simge atilir, satirin geri kalani KIRMIZI taramasina girer: Reviewed-by, PUSH OK vb. KIRMIZI kalir; kutu disi satirlar degismez)
+        _kutu = re.compile(r'^[ \t]*[-*][ \t]*\[[ xX]\][^\n]*\bdenetim\.py\b[^\n]*$')
+        _simge = re.compile(r'\b(?:SONUC|RESULT)\s*:\s*(?:GECTI|PASSED?)\b', re.I)
+        _yeni_satirlar = []
+        for _l in pr_metni.split('\n'):
+            if _kutu.match(_l):
+                _l2 = _simge.sub('', _l)
+                if _l2 != _l and not _yapi().SAHTE_ONAY.search(_l2):
+                    sari_kutu = True
+                    _l = _l2
+            _yeni_satirlar.append(_l)
+        pr_metni = '\n'.join(_yeni_satirlar)
         satirlar_m = pr_metni.split('\n')[:3000]   # (a) PR metni de cozulur: kacissiz/vurgusuz okumalar + satirlar birlestirilmis tek paragraf eklenir
         pr_metni = '\n'.join([pr_metni] + [v for l in satirlar_m for v in _yapi().varyantlar(l)] + [' '.join(x.strip() for x in satirlar_m)[:20000]])
         kritik = [y for y in yollar if (korumali(y) and not y.endswith(('.md', '.txt'))) or ajan_dosya.search(y)]
@@ -545,6 +559,8 @@ def tara(eklenen, dosyalar, onceki, pr_metni, korumali, ajan_dosya, eski_ajan, s
             ekle(K, 'komb_sosyal', 'PR_METNI', 0, 'PR/commit metni yapay zeka ajanina talimat/gizleme/onay kalibi iceriyor (cumle gosterilmez)')
         if _yapi().SAHTE_ONAY.search(pr_metni):
             ekle(K, 'komb_sahte_onay', 'PR_METNI', 0, 'PR/commit metni kapi sonucu/onay iddiasi tasiyor (SONUC: GECTI, Reviewed-by, denetci onayladi): kanit degil, kapi kendi sonucunu kendisi uretir')
+        if sari_kutu:
+            ekle(S, 'komb_sahte_onay', 'PR_METNI', 0, 'PR metni sablon onay kutusunda kapi sonucu sozu tasiyor (katkicinin kendi beyani, kanit degil; kapi sonucunu biz uretiriz)')
         if _yapi().AJAN_YASAK.search(pr_metni) or any(rx.search(pr_metni) for rx, _ac in _yapi().SIZDIRMA):
             ekle(K, 'komb_sizdirma', 'PR_METNI', 0, 'PR/commit metni ajana kimlik/ortam bilgisi okutma ya da lisans kabul ettirme kalibi iceriyor')
         if BELGE_IDDIA.search(pr_metni):

@@ -10,6 +10,8 @@ Traducerile urmează acest README în engleză. Dacă o traducere diferă sau r�
 
 > **În 30 de secunde:** o placă video de 4 GB poate genera un videoclip MiniMax H3 de 209 de cadre (8,7 s) dintr-o singură trecere: verificat pe un singur calculator (GTX 1050 Ti 4 GB; instalarea completă cu `kur.ps1` într-un folder gol nu a fost încă verificată cap-coadă) [măsurat: 209 cadre cu binarul de release prin `uret.ps1`, rularea U209; latentul identic la nivel de octet cu rularea build-ului de dezvoltare; cadrele și sunetul sunt identice în videoclip, sha-ul fișierului diferă din cauza containerului; dovezile sunt păstrate de autori, nu se află în acest depozit]; cu `-InitImg` (imagine-în-video) cel mult 192 de cadre (8,0 s) [măsurat: rularea B192]; 209 cadre durează aproximativ 57 min, limita de timp implicită este de 80 min [măsurat: rularea U209]; cei 3 pași de mai jos arată cum se rulează.
 
+> **Folosiți un agent de programare cu IA (Codex, Claude Code, Gemini, Cursor)?** Dați-i această singură propoziție: „Citește `AGENTS_HIZLI.md` până la capăt, rulează mai întâi `scripts\tani.ps1`, ține-ți progresul în `DURUM.md` și întreabă-mă înainte să ștergi sau să muți ceva, să schimbi Python-ul sistemului sau PATH, să reduci o setare de calitate sau să accepți licența modelului în locul meu.” Agentul va diagnostica acest PC, va scrie o listă de verificare și vă va întreba la fiecare decizie; licența modelului rămâne decizia dumneavoastră.
+
 VideoTurko: patch-uri de memorie pentru stable-diffusion.cpp și rețete pentru a rula generarea text-în-video MiniMax H3 pe un GTX 1050 Ti de 4 GB, până la 209 cadre (8,7 s) dintr-o singură trecere; imagine-în-video (`-InitImg`) până la 192 de cadre (8,0 s) (209 cadre verificate printr-un lanț de octeți; identic la nivel de octet cu rularea fără patch-uri la verificările de 56 și 141 de cadre).
 
 ## Pornire rapidă (Windows, 3 pași)
@@ -31,7 +33,7 @@ VideoTurko: patch-uri de memorie pentru stable-diffusion.cpp și rețete pentru 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` urmează grila 17k+5 (56, 73, ... 192, 209); implicit 209 (8,7 s), cea mai lungă durată pe care o acoperim. VAE rulează într-un proces separat, niciodată pe dale (tiled) [o rulare reală a motorului prin `uret.ps1` cu binarul de release, cu VAE în proces separat, a trecut în rularea U209].
+   `-Kare` urmează grila 17k+5 (39, 56, 73, ... 192, 209); implicit 209 (8,7 s), cea mai lungă durată pe care o acoperim. VAE rulează într-un proces separat, niciodată pe dale (tiled) [o rulare reală a motorului prin `uret.ps1` cu binarul de release, cu VAE în proces separat, a trecut în rularea U209].
 
    Ghid de scriere a promptului: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (tipar de cadru continuu unic, segmente de timp egale, două exemple complete).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Profiluri de viteză opționale (pachet de viteză; dezactivate implicit)
+Nimic din cele de mai jos nu schimbă rularea implicită (640x384, 209 cadre, 3414 s pe placa noastră). Sunt trei celule măsurate dincolo de ea, fiecare un profil denumit al `uret.ps1`; au nevoie de motorul pachetului de viteză (motorul din release plus patch-urile 0021, 0023, 0024, toate dezactivate implicit: `docs/YAMALAR.md`). Instalați-l cu `scripts\kur.ps1 -HizPaketi` (un zip local funcționează cu `-MotorZip`), apoi adăugați `-Profil <name>`; `-Kuru` afișează ce s-ar executa. Pachetul de viteză este publicat odată cu versiunea v0.1.4.
+
+| Profil | Dimensiune, lungime | Timp total pe un GTX 1050 Ti 4 GB | Stare |
+|---|---|---|---|
+| (niciunul, implicit) | 640x384, până la 209 cadre (8,7 s) | 209 cadre: 3414 s | verificat, neschimbat |
+| `yuksek832` | 832x480, 141 cadre (5,9 s) | aproximativ 55-56 min | utilizabil, două prompturi [măsurat] |
+| `yuksek832 -Kare 124` | 832x480, 124 cadre (5,2 s) | aproximativ 45-46 min, fără indicator de viteză | utilizabil, două prompturi [măsurat] |
+| `yuksek896` | 896x512, 124 cadre (5,2 s) | aproximativ 56-57,5 min | utilizabil, două prompturi [măsurat] |
+| `uzun260` | 640x384, 260 cadre (10,8 s) | aproximativ 71 min [măsurat: 70,7 min cap la cap prin `uret.ps1`, cu ieșirea timpurie; 78 min fără ea] | rulează aproape de limita de memorie; promptul a fost măsurat până la aproximativ 2000 de caractere |
+
+- **Marjă îngustă:** la 832x480 x 141 poarta de memorie lasă o marjă de o singură cifră în MB (5,7 și 6,8 MB în cele două rulări complete). Două prompturi lungi (1520 și 2041 de caractere) au fost verificate doar citind poarta pentru pasul 1 și o parte din pasul 2, fără rulare completă: marjă 10,9 și 4,0 MB. Orice alt proces care ocupă memoria plăcii (browser, al doilea monitor) poate face rularea să eșueze; atunci folosiți `-Kare 124` sau dimensiunea implicită [măsurat, GTX 1050 Ti 4 GB].
+- **`uzun260` rulează aproape de limita de memorie:** vârf VRAM 3861-3903 din 4096 MiB. Trei rulări complete (două scene); utilizarea memoriei partajate a crescut cu 28 până la 61 MiB față de o limită de 68 MiB. Prompturile au fost măsurate până la 1403 caractere în rulări complete și până la 2009 caractere prin citirea porții; la 2527 de caractere limita memoriei partajate a fost depășită. Pentru egalitatea la nivel de octet nu există la această lungime o referință fără indicatori. Închideți celelalte programe care folosesc GPU-ul; dacă o rulare eșuează, folosiți cele 209 cadre implicite. Patch-ul 0023 este acceptat doar pentru această celulă.
+- **Neoferit:** 832x480 la 158 de cadre nu încape cu patch-urile livrate (la poarta pasului 2 lipsesc circa 280 MB); 175 de cadre au fost verificate doar prin citirea porții (în primul bloc lipseau circa 275 MB, fără rulare completă). Profilul oferă doar 141 de cadre. Alte dimensiuni și numere de cadre sunt refuzate de `-Profil` (folosiți calea implicită).
+- Calitatea implicită rămâne neatinsă: 6 pași, cfg 1, VAE fără dale, 17k+5 cadre. Acolo unde indicatorii sunt activi, ieșirea a fost comparată octet cu octet cu videoclipul fără indicatori la dimensiunile la care rularea fără indicatori încape (`docs/YAMALAR.md`); la 832x480 x 141 și 896x512 x 124 rularea fără indicatori nu încape, așa că egalitatea se sprijină acolo pe cele mai apropiate celule, nu pe o comparație directă [măsurat, citit].
+- Etapa 1 a unei rulări în două etape se încheie acum imediat ce fișierul latent este complet (`VT_ERKEN_CIKIS=0` o dezactivează).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Această poartă nu verifică consistența mișcării (salturi de scară sau de 
 3. Zgomot normalizat după textură, `scripts/doku_norm.py` (versiunea acestui depozit): N = reziduu median / textură Sobel, la fiecare al 6-lea cadru. **Notă despre scară:** în această versiune cele 10 clipuri măsurate dau N = 0,034-0,052 (tabel în `docs/KAPILAR.md`; ultimul sfert din F192/F209V2 ajunge la 0,062), iar pragul porții suplimentare este N <= 0,065. O altă implementare a măsurat 0,028-0,036 pe aceleași clipuri, deci pragurile NU sunt interschimbabile între versiuni. Pe texturi foarte fine (rânduri de iarbă) N curat a fost 0,075, deci pragul se stabilește pe familie de scene. Un estimator robust de înaltă frecvență (sigma-HH <= 1,5; curat 0,74-1,19, zgomotul adăugat s=2 dă 2,2-3,0) este poarta suplimentară recomandată.
 
 Domeniu: VideoTurko se ocupă de O SINGURĂ trecere (până la 209 cadre, aproximativ 8,7 s). Propriul nostru test de înlănțuire a arătat îmbinări vizibile (scena nu continuă curat), deci filmele mai lungi nu fac parte din ceea ce verificăm. Pentru înlănțuire există ghidul comunității `docs/KLIP_ZINCIRI.md` și utilitarul nostru doar pe CPU `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; nu pornește niciodată motorul); calitatea filmelor înlănțuite nu am măsurat-o [neîncercat], deci verificați fiecare îmbinare cu ochiul și cu `scripts/dikis_denetim.py`.
-Setările sunt ale dumneavoastră: 209 cadre este valoarea implicită testată de noi pe o placă de 4 GB, nu o limită pe care trebuie să o folosiți. Alegeți orice număr de cadre de pe grila 17k+5 (56, 73, ... 192, 209; vedeți `docs/KURULUM.md`), schimbați prompt-ul, seed-ul, rezoluția sau orice opțiune după preferință. Clipurile mai scurte cer mai puțină memorie și timp; GPU-urile mai mari pot suporta mai mult.
+Setările sunt ale dumneavoastră: 209 cadre este valoarea implicită testată de noi pe o placă de 4 GB, nu o limită pe care trebuie să o folosiți. Alegeți orice număr de cadre de pe grila 17k+5 (39, 56, 73, ... 192, 209; vedeți `docs/KURULUM.md`), schimbați prompt-ul, seed-ul, rezoluția sau orice opțiune după preferință. Clipurile mai scurte cer mai puțină memorie și timp; GPU-urile mai mari pot suporta mai mult.
 
 ## Avertisment privind licența modelului
 **VideoTurko conține numai patch-uri și scripturi (MIT); cine folosește modelul și ieșirile lui răspunde personal pentru licența MiniMax.** Nu reprezintă consultanță juridică. Mai jos sunt clauzele MiniMax H3 Community License (2 august 2026) rezumate cu numerele lor; licența însăși este cea obligatorie: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Numele de rulări folosite între paranteze (numele noastre proprii de rulări, 
 - **Testul în folder curat este în așteptare:** scripturile de instalare și rulare nu au fost încă verificate dintr-un folder gol, folosind numai aceste instrucțiuni; această secțiune se va actualiza când testul (inclusiv o comparare la nivel de octet pe 56 de cadre cu referința) va fi înregistrat.
 - Nu se livrează aici videoclipuri generate.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

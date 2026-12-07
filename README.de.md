@@ -10,6 +10,8 @@
 
 > **In 30 Sekunden:** Eine Grafikkarte mit 4 GB kann ein MiniMax-H3-Video mit 209 Frames (8,7 s) in einem einzigen Durchlauf erzeugen: auf einem Rechner verifiziert (GTX 1050 Ti 4 GB; die vollständige Installation mit `kur.ps1` in einem leeren Ordner ist noch nicht durchgehend verifiziert) [gemessen: 209 Frames mit dem Release-Binary über `uret.ps1`, Lauf U209; Latent byte-identisch zum Lauf mit dem Entwicklungs-Build; Frames und Audio im Video identisch, die Datei-sha unterscheidet sich wegen des Containers; Belege liegen bei den Autoren, nicht in diesem Repo]; mit `-InitImg` (Image-to-Video) höchstens 192 Frames (8,0 s) [gemessen: Lauf B192]; 209 Frames dauern etwa 57 min, das Standard-Zeitlimit beträgt 80 min [gemessen: Lauf U209]; die 3 Schritte unten zeigen, wie man es ausführt.
 
+> **Nutzen Sie einen KI-Coding-Agenten (Codex, Claude Code, Gemini, Cursor)?** Geben Sie ihm diesen einen Satz: „Lies `AGENTS_HIZLI.md` bis zum Ende, führe zuerst `scripts\tani.ps1` aus, halte deinen Fortschritt in `DURUM.md` fest und frag mich, bevor du etwas löschst oder verschiebst, das System-Python oder PATH änderst, eine Qualitätseinstellung senkst oder die Modelllizenz für mich akzeptierst.“ Der Agent diagnostiziert diesen PC, schreibt eine Checkliste und fragt Sie bei jeder Entscheidung; die Modelllizenz bleibt Ihre Entscheidung.
+
 VideoTurko: Speicher-Patches für stable-diffusion.cpp und Rezepte, um MiniMax-H3-Text-to-Video auf einer GTX 1050 Ti mit 4 GB auszuführen, bis zu 209 Frames (8,7 s) in einem einzigen Durchlauf; Image-to-Video (`-InitImg`) bis zu 192 Frames (8,0 s) (209 Frames per Byte-Kette verifiziert; byte-identisch zum ungepatchten Lauf bei den Prüfungen mit 56 und 141 Frames).
 
 ## Schnellstart (Windows, 3 Schritte)
@@ -31,7 +33,7 @@ VideoTurko: Speicher-Patches für stable-diffusion.cpp und Rezepte, um MiniMax-H
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` folgt dem 17k+5-Raster (56, 73, ... 192, 209); Standard ist 209 (8,7 s), die längste Länge, die wir abdecken. Das VAE läuft in einem separaten Prozess, nie gekachelt [ein echter Engine-Lauf über `uret.ps1` mit dem Release-Binary, VAE im separaten Prozess, bestanden in Lauf U209].
+   `-Kare` folgt dem 17k+5-Raster (39, 56, 73, ... 192, 209); Standard ist 209 (8,7 s), die längste Länge, die wir abdecken. Das VAE läuft in einem separaten Prozess, nie gekachelt [ein echter Engine-Lauf über `uret.ps1` mit dem Release-Binary, VAE im separaten Prozess, bestanden in Lauf U209].
 
    Anleitung zum Schreiben von Prompts: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (Muster „eine durchgehende Einstellung“, gleich lange Zeitabschnitte, zwei vollständige Beispiele).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Optionale Geschwindigkeitsprofile (Speed-Pack; standardmäßig aus)
+Nichts davon ändert den Standardlauf (640x384, 209 Frames, 3414 s auf unserer Karte). Es sind drei gemessene Zellen darüber hinaus, jede ein benanntes Profil von `uret.ps1`; sie brauchen die Speed-Pack-Engine (die Release-Engine plus die Patches 0021, 0023, 0024, alle standardmäßig aus: `docs/YAMALAR.md`). Installieren Sie sie mit `scripts\kur.ps1 -HizPaketi` (ein lokales ZIP funktioniert mit `-MotorZip`) und hängen Sie dann `-Profil <name>` an; `-Kuru` zeigt, was laufen würde. Das Speed-Paket erscheint mit dem Release v0.1.4.
+
+| Profil | Größe, Länge | Gesamtzeit auf einer GTX 1050 Ti 4 GB | Status |
+|---|---|---|---|
+| (keins, Standard) | 640x384, bis zu 209 Frames (8,7 s) | 209 Frames: 3414 s | verifiziert, unverändert |
+| `yuksek832` | 832x480, 141 Frames (5,9 s) | etwa 55-56 Min. | nutzbar, zwei Prompts [gemessen] |
+| `yuksek832 -Kare 124` | 832x480, 124 Frames (5,2 s) | etwa 45-46 Min., kein Speed-Flag nötig | nutzbar, zwei Prompts [gemessen] |
+| `yuksek896` | 896x512, 124 Frames (5,2 s) | etwa 56-57,5 Min. | nutzbar, zwei Prompts [gemessen] |
+| `uzun260` | 640x384, 260 Frames (10,8 s) | etwa 71 Min. [gemessen: 70,7 Min. durchgängig über `uret.ps1`, mit dem frühen Ausstieg; 78 Min. ohne ihn] | läuft nahe am Speicherlimit; Prompt bis etwa 2000 Zeichen gemessen |
+
+- **Knapper Spielraum:** Bei 832x480 x 141 lässt das Speicher-Gate nur einstellige MB Spielraum (5,7 und 6,8 MB in den beiden vollständigen Läufen). Zwei lange Prompts (1520 und 2041 Zeichen) wurden nur durch Lesen des Gates für Schritt 1 und einen Teil von Schritt 2 geprüft, nicht vollständig ausgeführt: Spielraum 10,9 und 4,0 MB. Jeder andere Prozess, der Kartenspeicher belegt (Browser, zweiter Monitor), kann den Lauf scheitern lassen; nehmen Sie dann `-Kare 124` oder die Standardgröße [gemessen, GTX 1050 Ti 4 GB].
+- **`uzun260` läuft nahe am Speicherlimit:** VRAM-Spitze 3861-3903 von 4096 MiB. Drei vollständige Läufe (zwei Szenen); die Nutzung des gemeinsamen Speichers wuchs um 28 bis 61 MiB bei einer Grenze von 68 MiB. Prompts wurden bis 1403 Zeichen in vollständigen Läufen und bis 2009 Zeichen per Gate-Lesung gemessen; bei 2527 Zeichen wurde die Grenze des gemeinsamen Speichers überschritten. Für Byte-Gleichheit gibt es bei dieser Länge keine Referenz ohne Flag. Schließen Sie andere Programme, die die GPU nutzen; scheitert ein Lauf, nehmen Sie die Standard-209 Frames. Patch 0023 wird nur für diese eine Zelle akzeptiert.
+- **Nicht angeboten:** 832x480 mit 158 Frames passt mit den mitgelieferten Patches nicht (am Tor von Schritt 2 fehlen etwa 280 MB); 175 Frames wurden nur über die Torablesung geprüft (im ersten Block fehlten etwa 275 MB, kein vollständiger Lauf). Das Profil bietet nur 141 Frames an. Andere Größen und Frame-Anzahlen lehnt `-Profil` ab (nehmen Sie den Standardweg).
+- Die Standardqualität bleibt unberührt: 6 Schritte, cfg 1, VAE ohne Kacheln, 17k+5 Frames. Wo Flags an sind, wurde die Ausgabe in den Größen, in denen der Lauf ohne Flags passt, Byte für Byte mit dem Video ohne Flags verglichen (`docs/YAMALAR.md`); bei 832x480 x 141 und 896x512 x 124 passt der Lauf ohne Flags nicht, dort beruht die Gleichheit auf den nächstliegenden Zellen, nicht auf einem direkten Vergleich [gemessen, gelesen].
+- Stufe 1 eines zweistufigen Laufs endet jetzt, sobald die Latent-Datei vollständig ist (`VT_ERKEN_CIKIS=0` schaltet das ab).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Dieses Gate prüft die Bewegungskonsistenz nicht (Sprünge bei Objektgröße ode
 3. Texturnormiertes Rauschen, `scripts/doku_norm.py` (die Version dieses Repos): N = Median-Residuum / Sobel-Textur, jedes 6. Frame. **Hinweis zur Skala:** In dieser Version ergeben die 10 gemessenen Clips N = 0,034-0,052 (Tabelle in `docs/KAPILAR.md`; das letzte Viertel von F192/F209V2 erreicht 0,062) und der Schwellenwert des Zusatz-Gates ist N <= 0,065. Eine andere Implementierung maß auf denselben Clips 0,028-0,036, die Schwellenwerte sind also zwischen den Versionen NICHT austauschbar. Bei sehr feinen Texturen (Grasreihen) lag das saubere N bei 0,075, der Schwellenwert gilt also pro Szenenfamilie. Ein robuster Hochfrequenz-Schätzer (sigma-HH <= 1,5; sauber 0,74-1,19, hinzugefügtes Rauschen s=2 ergibt 2,2-3,0) ist das empfohlene Zusatz-Gate.
 
 Geltungsbereich: VideoTurko befasst sich mit EINEM einzigen Durchlauf (bis zu 209 Frames, etwa 8,7 s). Unser eigener Verkettungstest zeigte sichtbare Nähte (die Szene setzt sich nicht sauber fort); längere Filme gehören daher nicht zu dem, was wir verifizieren. Zum Verketten gibt es die Community-Anleitung `docs/KLIP_ZINCIRI.md` und unser reines CPU-Hilfsprogramm `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; es startet die Engine nie); die Qualität verketteter Filme haben wir nicht gemessen [nicht versucht], prüfen Sie daher jede Naht mit dem Auge und mit `scripts/dikis_denetim.py`.
-Ihre Einstellungen gehören Ihnen: 209 Frames sind unser getesteter Standard auf einer 4-GB-Karte, keine Grenze, die Sie verwenden müssen. Wählen Sie eine beliebige Frame-Anzahl auf dem 17k+5-Raster (56, 73, ... 192, 209; siehe `docs/KURULUM.md`), ändern Sie Prompt, Seed, Auflösung oder jedes Flag nach Belieben. Kürzere Clips brauchen weniger Speicher und Zeit; größere GPUs können mehr verkraften.
+Ihre Einstellungen gehören Ihnen: 209 Frames sind unser getesteter Standard auf einer 4-GB-Karte, keine Grenze, die Sie verwenden müssen. Wählen Sie eine beliebige Frame-Anzahl auf dem 17k+5-Raster (39, 56, 73, ... 192, 209; siehe `docs/KURULUM.md`), ändern Sie Prompt, Seed, Auflösung oder jedes Flag nach Belieben. Kürzere Clips brauchen weniger Speicher und Zeit; größere GPUs können mehr verkraften.
 
 ## Warnung zur Modelllizenz
 **VideoTurko enthält nur Patches und Skripte (MIT); wer das Modell und seine Ausgaben nutzt, ist selbst für die MiniMax-Lizenz verantwortlich.** Keine Rechtsberatung. Unten stehen die Klauseln der MiniMax H3 Community License (2. August 2026) mit ihren Nummern zusammengefasst; verbindlich ist die Lizenz selbst: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ In eckigen Klammern verwendete Lauf-Namen (unsere eigenen Lauf-Namen, keine Date
 - **Clean-Root-Test steht aus:** Die Installations- und Ausführungsskripte wurden noch nicht allein mit diesen Anleitungen aus einem leeren Ordner verifiziert; dieser Abschnitt wird aktualisiert, sobald dieser Test (einschließlich eines 56-Frame-Byte-Vergleichs mit der Referenz) dokumentiert ist.
 - Es werden hier keine erzeugten Videos mitgeliefert.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

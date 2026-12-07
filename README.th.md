@@ -10,6 +10,8 @@
 
 > **สรุปใน 30 วินาที:** การ์ดจอ 4 GB สามารถสร้างวิดีโอ MiniMax H3 ความยาว 209 frame (8.7 วินาที) ได้ในรอบเดียว ตรวจสอบแล้วบนเครื่องเดียว (GTX 1050 Ti 4 GB) ส่วนการติดตั้งแบบเต็มด้วย `kur.ps1` ในโฟลเดอร์ว่างยังไม่ได้ตรวจสอบตั้งแต่ต้นจนจบ [วัดจริง: 209 frame ด้วย release binary ผ่าน `uret.ps1` รอบรัน U209; latent เหมือนกับรอบรันของ development build ทุกไบต์; frame และเสียงในวิดีโอเหมือนกัน ส่วน sha ของไฟล์ต่างกันเพราะ container; หลักฐานผู้เขียนเก็บไว้เอง ไม่ได้อยู่ใน repo นี้]; เมื่อใช้ `-InitImg` (image-to-video) ได้สูงสุด 192 frame (8.0 วินาที) [วัดจริง: รอบรัน B192]; 209 frame ใช้เวลาประมาณ 57 นาที เพดานเวลาเริ่มต้นคือ 80 นาที [วัดจริง: รอบรัน U209]; 3 ขั้นตอนด้านล่างคือวิธีรัน
 
+> **ใช้เอเจนต์เขียนโค้ด AI (Codex, Claude Code, Gemini, Cursor) อยู่หรือไม่?** ให้ประโยคเดียวนี้แก่เอเจนต์: “อ่าน `AGENTS_HIZLI.md` ให้จบ รัน `scripts\tani.ps1` ก่อน บันทึกความคืบหน้าไว้ใน `DURUM.md` และถามฉันก่อนจะลบหรือย้ายสิ่งใด เปลี่ยน Python ของระบบหรือ PATH ลดการตั้งค่าคุณภาพ หรือยอมรับสัญญาอนุญาตของโมเดลแทนฉัน” เอเจนต์จะตรวจวินิจฉัยพีซีเครื่องนี้ เขียนรายการตรวจสอบ และถามคุณทุกครั้งที่ต้องตัดสินใจ ส่วนสัญญาอนุญาตของโมเดลยังเป็นการตัดสินใจของคุณเอง
+
 VideoTurko: แพตช์ด้านหน่วยความจำสำหรับ stable-diffusion.cpp พร้อมสูตรการรัน เพื่อรัน MiniMax H3 text-to-video บน GTX 1050 Ti 4 GB ได้สูงสุด 209 frame (8.7 วินาที) ในรอบเดียว; image-to-video (`-InitImg`) ได้สูงสุด 192 frame (8.0 วินาที) (209 frame ตรวจสอบด้วย byte chain; ตรงกับรอบรันที่ไม่ได้แพตช์ทุกไบต์ในการตรวจที่ 56 และ 141 frame)
 
 ## เริ่มต้นอย่างเร็ว (Windows, 3 ขั้นตอน)
@@ -31,7 +33,7 @@ VideoTurko: แพตช์ด้านหน่วยความจำสำ�
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` เป็นไปตาม grid 17k+5 (56, 73, ... 192, 209); ค่าเริ่มต้นคือ 209 (8.7 วินาที) ซึ่งเป็นความยาวสูงสุดที่เรารองรับ VAE รันใน process แยก และไม่เคยแบ่งเป็น tile [รัน engine จริงผ่าน `uret.ps1` ด้วย release binary โดยให้ VAE อยู่ใน process แยก ผ่านในรอบรัน U209]
+   `-Kare` เป็นไปตาม grid 17k+5 (39, 56, 73, ... 192, 209); ค่าเริ่มต้นคือ 209 (8.7 วินาที) ซึ่งเป็นความยาวสูงสุดที่เรารองรับ VAE รันใน process แยก และไม่เคยแบ่งเป็น tile [รัน engine จริงผ่าน `uret.ps1` ด้วย release binary โดยให้ VAE อยู่ใน process แยก ผ่านในรอบรัน U209]
 
    คู่มือเขียนพรอมต์: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (รูปแบบช็อตต่อเนื่องช็อตเดียว ช่วงเวลาเท่า ๆ กัน และตัวอย่างเต็มสองตัวอย่าง)
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## โปรไฟล์ความเร็วแบบเลือกได้ (ชุดเร่งความเร็ว; ปิดไว้เป็นค่าเริ่มต้น)
+ไม่มีข้อใดด้านล่างเปลี่ยนการรันค่าเริ่มต้น (640x384, 209 เฟรม, 3414 วินาทีบนการ์ดของเรา) นี่คือเซลล์ที่วัดแล้วสามเซลล์นอกเหนือจากนั้น แต่ละเซลล์เป็นโปรไฟล์ที่มีชื่อของ `uret.ps1` ต้องใช้เอนจินของชุดเร่งความเร็ว (เอนจินรุ่นปล่อยบวกแพตช์ 0021, 0023, 0024 ซึ่งปิดไว้เป็นค่าเริ่มต้นทั้งหมด: `docs/YAMALAR.md`) ติดตั้งด้วย `scripts\kur.ps1 -HizPaketi` (zip ในเครื่องใช้ได้กับ `-MotorZip`) แล้วเพิ่ม `-Profil <name>`; `-Kuru` จะพิมพ์สิ่งที่จะรัน แพ็กความเร็วจะเผยแพร่พร้อมรุ่น v0.1.4
+
+| โปรไฟล์ | ขนาด, ความยาว | เวลารวมบน GTX 1050 Ti 4 GB | สถานะ |
+|---|---|---|---|
+| (ไม่มี, ค่าเริ่มต้น) | 640x384, สูงสุด 209 เฟรม (8.7 วินาที) | 209 เฟรม: 3414 วินาที | ตรวจสอบแล้ว ไม่เปลี่ยนแปลง |
+| `yuksek832` | 832x480, 141 เฟรม (5.9 วินาที) | ประมาณ 55-56 นาที | ใช้งานได้ พร้อมต์สองชุด [วัดจริง] |
+| `yuksek832 -Kare 124` | 832x480, 124 เฟรม (5.2 วินาที) | ประมาณ 45-46 นาที ไม่ต้องใช้แฟลกความเร็ว | ใช้งานได้ พร้อมต์สองชุด [วัดจริง] |
+| `yuksek896` | 896x512, 124 เฟรม (5.2 วินาที) | ประมาณ 56-57.5 นาที | ใช้งานได้ พร้อมต์สองชุด [วัดจริง] |
+| `uzun260` | 640x384, 260 เฟรม (10.8 วินาที) | ประมาณ 71 นาที [วัดจริง: 70.7 นาทีตลอดทางผ่าน `uret.ps1` เมื่อมีการออกก่อนกำหนด; 78 นาทีเมื่อไม่มี] | ทำงานใกล้ขีดจำกัดหน่วยความจำ; วัดพร้อมต์ได้ถึงประมาณ 2000 อักขระ |
+
+- **ส่วนต่างแคบ:** ที่ 832x480 x 141 ประตูหน่วยความจำเหลือส่วนต่างเพียงหลักเดียวเป็น MB (5.7 และ 6.8 MB ในการรันเต็มสองครั้ง) พร้อมต์ยาวสองชุด (1520 และ 2041 อักขระ) ตรวจเพียงโดยอ่านประตูของขั้นตอนที่ 1 และบางส่วนของขั้นตอนที่ 2 ไม่ได้รันจนจบ: ส่วนต่าง 10.9 และ 4.0 MB โปรเซสอื่นที่ครอบครองหน่วยความจำการ์ด (เบราว์เซอร์, จอที่สอง) อาจทำให้ล้มเหลวได้ เมื่อเป็นเช่นนั้นให้ใช้ `-Kare 124` หรือขนาดค่าเริ่มต้น [วัดจริง, GTX 1050 Ti 4 GB]
+- **`uzun260` ทำงานใกล้ขีดจำกัดหน่วยความจำ:** VRAM สูงสุด 3861-3903 จาก 4096 MiB รันเต็มสามครั้ง (สองฉาก) การใช้หน่วยความจำที่ใช้ร่วมกันเพิ่มขึ้น 28 ถึง 61 MiB เทียบกับขีดจำกัด 68 MiB วัดพร้อมต์ได้ถึง 1403 อักขระในการรันเต็ม และถึง 2009 อักขระจากการอ่านเกต ที่ 2527 อักขระเกินขีดจำกัดหน่วยความจำที่ใช้ร่วมกัน ที่ความยาวนี้ไม่มีค่าอ้างอิงที่ปิดแฟลกสำหรับความเท่ากันระดับไบต์ ปิดโปรแกรมอื่นที่ใช้ GPU หากการรันล้มเหลวให้ใช้ค่าเริ่มต้น 209 เฟรม แพตช์ 0023 รับไว้เฉพาะเซลล์นี้เซลล์เดียว
+- **ไม่เสนอ:** 832x480 ที่ 158 เฟรมไม่พอดีกับแพตช์ที่ส่งมอบ (ที่ประตูของขั้นที่ 2 ขาดราว 280 MB) ส่วน 175 เฟรมตรวจเพียงด้วยการอ่านประตู (บล็อกแรกขาดราว 275 MB ไม่มีการรันเต็ม) โปรไฟล์เสนอเฉพาะ 141 เฟรมขนาดและจำนวนเฟรมอื่นถูก `-Profil` ปฏิเสธ (ใช้เส้นทางค่าเริ่มต้น)
+- คุณภาพค่าเริ่มต้นไม่ถูกแตะต้อง: 6 ขั้น, cfg 1, VAE ไม่แบ่งไทล์, 17k+5 เฟรม ในที่ที่เปิดแฟลก ผลลัพธ์ถูกเทียบกับวิดีโอที่ไม่เปิดแฟลกทีละไบต์ในขนาดที่การรันแบบไม่เปิดแฟลกพอดี (`docs/YAMALAR.md`); ที่ 832x480 x 141 และ 896x512 x 124 การรันแบบไม่เปิดแฟลกไม่พอดี ความเท่ากันตรงนั้นจึงอิงเซลล์ที่ใกล้ที่สุด ไม่ใช่การเทียบโดยตรง [วัดจริง, อ่านแล้ว]
+- ขั้นตอนที่ 1 ของการรันสองขั้นตอนตอนนี้จบทันทีที่ไฟล์ latent สมบูรณ์ (`VT_ERKEN_CIKIS=0` ปิดสิ่งนี้)
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Needs: an NVIDIA driver (`nvidia-smi` works; 4 GB of VRAM or more), the CUDA Too
 3. noise ที่ปรับ texture ให้เป็นมาตรฐาน, `scripts/doku_norm.py` (เวอร์ชันของ repo นี้): N = ค่ามัธยฐานของเศษเหลือ / texture แบบ Sobel, เก็บทุก ๆ 6 frame **หมายเหตุเรื่อง scale:** ในเวอร์ชันนี้ คลิปที่วัดแล้ว 10 คลิปให้ N = 0.034-0.052 (ตารางใน `docs/KAPILAR.md`; หนึ่งในสี่สุดท้ายของ F192/F209V2 ถึง 0.062) และเกณฑ์ของด่านเสริมคือ N <= 0.065 การ implement อีกแบบหนึ่งวัดได้ 0.028-0.036 บนคลิปเดียวกัน ดังนั้นเกณฑ์ใช้แทนกันระหว่างเวอร์ชันไม่ได้ บน texture ที่ละเอียดมาก (แถวหญ้า) ค่า N ของภาพสะอาดคือ 0.075 เกณฑ์จึงกำหนดตามกลุ่มของฉาก ตัวประมาณความถี่สูงแบบทนทาน (sigma-HH <= 1.5; ภาพสะอาด 0.74-1.19, เมื่อเติม noise s=2 ได้ 2.2-3.0) เป็นด่านเสริมที่แนะนำ
 
 ขอบเขต: VideoTurko เกี่ยวกับการรัน 1 รอบเดียว (สูงสุด 209 เฟรม ประมาณ 8.7 วินาที) การทดสอบการต่อคลิปของเราเองพบรอยต่อที่มองเห็นได้ (ฉากไม่ต่อเนื่องอย่างสะอาด) ภาพยนตร์ที่ยาวกว่านี้จึงไม่อยู่ในสิ่งที่เราตรวจสอบ สำหรับการต่อคลิปมีคู่มือจากชุมชน `docs/KLIP_ZINCIRI.md` และเครื่องมือช่วยของเราที่ใช้ CPU อย่างเดียว `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; ไม่เคยสตาร์ตเอนจิน) เรายังไม่ได้วัดคุณภาพของภาพยนตร์ที่ต่อกัน [ยังไม่ได้ลอง] ดังนั้นโปรดตรวจรอยต่อทุกจุดด้วยตาและด้วย `scripts/dikis_denetim.py`
-การตั้งค่าเป็นของคุณ: 209 frame คือค่าเริ่มต้นที่เราทดสอบบนการ์ด 4 GB ไม่ใช่ขีดจำกัดที่ต้องใช้ เลือกจำนวน frame ใดก็ได้บน grid 17k+5 (56, 73, ... 192, 209; ดู `docs/KURULUM.md`) เปลี่ยน prompt, seed, ความละเอียด หรือ flag ใด ๆ ได้ตามต้องการ คลิปที่สั้นกว่าใช้หน่วยความจำและเวลาน้อยกว่า; GPU ที่ใหญ่กว่าอาจรองรับได้มากกว่า
+การตั้งค่าเป็นของคุณ: 209 frame คือค่าเริ่มต้นที่เราทดสอบบนการ์ด 4 GB ไม่ใช่ขีดจำกัดที่ต้องใช้ เลือกจำนวน frame ใดก็ได้บน grid 17k+5 (39, 56, 73, ... 192, 209; ดู `docs/KURULUM.md`) เปลี่ยน prompt, seed, ความละเอียด หรือ flag ใด ๆ ได้ตามต้องการ คลิปที่สั้นกว่าใช้หน่วยความจำและเวลาน้อยกว่า; GPU ที่ใหญ่กว่าอาจรองรับได้มากกว่า
 
 ## คำเตือนเรื่องใบอนุญาตของโมเดล
 **VideoTurko มีเฉพาะแพตช์และสคริปต์ (MIT); ผู้ที่ใช้โมเดลและเอาต์พุตของโมเดลต้องรับผิดชอบเรื่องใบอนุญาตของ MiniMax ด้วยตัวเอง** ไม่ใช่คำแนะนำทางกฎหมาย ด้านล่างคือข้อกำหนดของ MiniMax H3 Community License (2 สิงหาคม 2026) ที่สรุปไว้พร้อมเลขข้อ; ตัวใบอนุญาตเองคือฉบับที่มีผลผูกพัน: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Needs: an NVIDIA driver (`nvidia-smi` works; 4 GB of VRAM or more), the CUDA Too
 - **การทดสอบ clean-root ยังค้างอยู่:** สคริปต์ติดตั้งและรันยังไม่ได้ตรวจสอบจากโฟลเดอร์ว่างโดยใช้เพียงคำแนะนำเหล่านี้; ส่วนนี้จะอัปเดตเมื่อบันทึกการทดสอบนั้น (รวมถึงการเปรียบเทียบระดับไบต์ที่ 56 frame กับค่าอ้างอิง) แล้ว
 - ไม่มีวิดีโอที่สร้างขึ้นรวมมาในที่นี้
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

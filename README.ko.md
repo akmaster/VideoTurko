@@ -10,6 +10,8 @@
 
 > **30초 요약:** 4 GB 그래픽카드로 MiniMax H3의 209 프레임(8.7초) 영상을 한 번의 패스로 만들 수 있습니다. 확인은 한 대의 PC(GTX 1050 Ti 4 GB)에서만 했으며, 빈 폴더에서 `kur.ps1`을 전체 설치하는 과정은 아직 끝까지 검증하지 않았습니다 [측정: 릴리스 바이너리로 `uret.ps1`을 통해 209 프레임, 실행 U209. latent는 개발 빌드 실행과 바이트 단위로 동일. 영상 안의 프레임과 오디오는 동일하며 파일 sha는 컨테이너 때문에 다름. 증거는 작성자가 보관 중이며 이 저장소에는 없음]. `-InitImg`(image-to-video)에서는 최대 192 프레임(8.0초)입니다 [측정: 실행 B192]. 209 프레임에는 약 57분이 걸리고 기본 시간 제한은 80분입니다 [측정: 실행 U209]. 아래 3단계가 실행 방법입니다.
 
+> **AI 코딩 에이전트(Codex, Claude Code, Gemini, Cursor)를 사용하시나요?** 에이전트에게 이 한 문장을 주세요: “`AGENTS_HIZLI.md`를 끝까지 읽고, 먼저 `scripts\tani.ps1`을 실행하고, 진행 상황을 `DURUM.md`에 기록하고, 무엇이든 삭제하거나 옮기기 전, 시스템 Python이나 PATH를 바꾸기 전, 품질 설정을 낮추기 전, 나를 대신해 모델 라이선스에 동의하기 전에는 반드시 나에게 물어봐.” 에이전트는 이 PC를 진단하고 체크리스트를 작성하며 결정할 때마다 여러분께 물어봅니다. 모델 라이선스는 계속 여러분의 결정입니다.
+
 VideoTurko: 4 GB GTX 1050 Ti에서 MiniMax H3 text-to-video를 돌리기 위한 stable-diffusion.cpp 메모리 패치와 실행 레시피입니다. 한 번의 패스로 최대 209 프레임(8.7초), image-to-video(`-InitImg`)는 최대 192 프레임(8.0초)까지 지원합니다(209 프레임은 바이트 체인으로 검증, 56 및 141 프레임 확인에서는 패치하지 않은 실행과 바이트 단위로 동일).
 
 ## 빠른 시작 (Windows, 3단계)
@@ -31,7 +33,7 @@ VideoTurko: 4 GB GTX 1050 Ti에서 MiniMax H3 text-to-video를 돌리기 위한 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare`는 17k+5 그리드(56, 73, ... 192, 209)를 따릅니다. 기본값은 209(8.7초)이며 지원하는 가장 긴 길이입니다. VAE는 별도 프로세스에서 실행하며 타일링하지 않습니다 [릴리스 바이너리로 `uret.ps1`을 통해 실제 엔진을 실행. 별도 프로세스 VAE로 실행 U209 통과].
+   `-Kare`는 17k+5 그리드(39, 56, 73, ... 192, 209)를 따릅니다. 기본값은 209(8.7초)이며 지원하는 가장 긴 길이입니다. VAE는 별도 프로세스에서 실행하며 타일링하지 않습니다 [릴리스 바이너리로 `uret.ps1`을 통해 실제 엔진을 실행. 별도 프로세스 VAE로 실행 U209 통과].
 
    프롬프트 작성 가이드: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (끊김 없는 원테이크 패턴, 균등한 시간 구간, 전체 예시 두 개).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## 선택적 속도 프로필(속도 팩, 기본값은 꺼짐)
+아래 어느 것도 기본 실행(640x384, 209 프레임, 우리 카드에서 3414초)을 바꾸지 않습니다. 기본값 너머에서 측정한 세 개의 셀이며, 각각 `uret.ps1`의 이름 붙은 프로필입니다. 속도 팩 엔진(릴리스 엔진에 패치 0021, 0023, 0024를 더한 것, 모두 기본값은 꺼짐: `docs/YAMALAR.md`)이 필요합니다. `scripts\kur.ps1 -HizPaketi`로 설치하고(로컬 zip은 `-MotorZip`으로 사용할 수 있습니다) 그다음 `-Profil <name>`을 붙입니다. `-Kuru`는 실행될 내용을 출력합니다. 속도 팩은 v0.1.4 릴리스와 함께 공개됩니다.
+
+| 프로필 | 크기, 길이 | GTX 1050 Ti 4 GB에서의 총 시간 | 상태 |
+|---|---|---|---|
+| (없음, 기본값) | 640x384, 최대 209 프레임(8.7초) | 209 프레임: 3414초 | 검증됨, 변경 없음 |
+| `yuksek832` | 832x480, 141 프레임(5.9초) | 약 55-56분 | 사용 가능, 프롬프트 두 개 [측정] |
+| `yuksek832 -Kare 124` | 832x480, 124 프레임(5.2초) | 약 45-46분, 속도 플래그 불필요 | 사용 가능, 프롬프트 두 개 [측정] |
+| `yuksek896` | 896x512, 124 프레임(5.2초) | 약 56-57.5분 | 사용 가능, 프롬프트 두 개 [측정] |
+| `uzun260` | 640x384, 260 프레임(10.8초) | 약 71분 [측정: `uret.ps1`을 통한 전 구간 70.7분, 조기 종료 포함; 조기 종료 없이는 78분] | 메모리 한계 근처에서 동작; 프롬프트는 약 2000자까지 측정 |
+
+- **좁은 여유:** 832x480 x 141에서 메모리 게이트의 여유는 한 자리 MB입니다(전체 실행 두 번에서 5.7 MB와 6.8 MB). 긴 프롬프트 두 개(1520자와 2041자)는 1단계와 2단계 일부의 게이트를 읽어서만 확인했고 끝까지 실행하지 않았습니다: 여유 10.9 MB와 4.0 MB. 카드 메모리를 쓰는 다른 프로세스(브라우저, 두 번째 모니터)가 있으면 실패할 수 있으며, 그럴 때는 `-Kare 124`나 기본 크기를 쓰세요 [측정, GTX 1050 Ti 4 GB].
+- **`uzun260`은 메모리 한계 근처에서 동작합니다:** VRAM 최대 4096 MiB 중 3861-3903 MiB. 전체 실행은 세 번(장면 두 개)이며, 공유 메모리 사용량은 한도 68 MiB 대비 28에서 61 MiB 늘었습니다. 프롬프트는 전체 실행에서 1403자까지, 게이트 읽기로 2009자까지 측정했고, 2527자에서는 공유 메모리 한도를 넘었습니다. 이 길이에는 바이트 일치를 위한 플래그 없는 기준이 없습니다. GPU를 쓰는 다른 프로그램은 닫으세요. 실행이 실패하면 기본값인 209 프레임을 쓰세요. 패치 0023은 이 한 셀에 대해서만 받아들였습니다.
+- **제공하지 않음:** 832x480에서 158 프레임은 동봉된 패치로는 들어가지 않습니다(2단계 게이트에서 약 280 MB 부족). 175 프레임은 게이트 읽기로만 확인했습니다(첫 블록에서 약 275 MB 부족, 전체 실행 없음). 프로필은 141 프레임만 제공합니다. 다른 크기와 프레임 수는 `-Profil`이 거부합니다(기본 경로를 쓰세요).
+- 기본 품질은 그대로입니다: 6단계, cfg 1, 타일 없는 VAE, 17k+5 프레임. 플래그가 켜진 곳에서는, 플래그 없는 실행이 들어가는 크기에서 출력을 플래그 없는 영상과 바이트 단위로 비교했습니다(`docs/YAMALAR.md`). 832x480 x 141과 896x512 x 124에서는 플래그 없는 실행이 들어가지 않으므로, 거기서의 일치는 직접 비교가 아니라 가장 가까운 셀에 근거합니다 [측정, 읽음].
+- 2단계 실행의 1단계는 이제 잠재 파일이 완성되는 즉시 끝납니다(`VT_ERKEN_CIKIS=0`으로 끌 수 있습니다).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ stable-diffusion.cpp용 작은 메모리·스케줄링 패치와, 실행 레시�
 3. 텍스처 정규화 노이즈, `scripts/doku_norm.py`(이 저장소의 버전): N = 잔차 median / Sobel 텍스처, 6번째 프레임마다. **스케일 참고 사항:** 이 버전에서 측정한 10개 클립은 N = 0.034-0.052입니다(표는 `docs/KAPILAR.md`, F192/F209V2의 마지막 4분의 1은 0.062에 이름). 추가 게이트의 임계값은 N <= 0.065입니다. 다른 구현에서는 같은 클립에서 0.028-0.036이 측정되었으므로, 임계값은 버전 간에 호환되지 "않습니다". 매우 미세한 텍스처(잔디 열)에서는 깨끗한 N이 0.075였으므로, 임계값은 장면 계열마다 따로 정합니다. 견고한 고주파 추정량(sigma-HH <= 1.5. 깨끗한 경우 0.74-1.19, 노이즈 s=2를 더하면 2.2-3.0)을 추가 게이트로 권장합니다.
 
 범위: VideoTurko 는 단일 패스 한 번(최대 209프레임, 약 8.7초)을 다룹니다. 우리가 직접 한 연결 테스트에서는 이음매가 보였습니다(장면이 깔끔하게 이어지지 않음). 따라서 더 긴 영화는 우리가 검증하는 범위에 포함되지 않습니다. 연결에는 커뮤니티 가이드 `docs/KLIP_ZINCIRI.md` 와 CPU 만 쓰는 보조 도구 `scripts/zincir.py`(`plan`, `son-kare`, `bagla`; 엔진을 절대 시작하지 않음)가 있습니다. 이어 붙인 영화의 품질은 측정하지 않았으므로 [미시도], 모든 이음매를 눈으로 그리고 `scripts/dikis_denetim.py` 로 확인하세요.
-설정은 사용자의 자유입니다. 209 프레임은 4 GB 카드에서 우리가 테스트한 기본값이지, 반드시 따라야 하는 한계가 아닙니다. 17k+5 그리드(56, 73, ... 192, 209. `docs/KURULUM.md` 참고)에서 원하는 프레임 수를 고르고, 프롬프트, 시드, 해상도, 각종 플래그를 마음대로 바꾸세요. 짧은 클립은 메모리와 시간이 덜 들고, 더 큰 GPU에서는 더 긴 길이도 들어갈 수 있습니다.
+설정은 사용자의 자유입니다. 209 프레임은 4 GB 카드에서 우리가 테스트한 기본값이지, 반드시 따라야 하는 한계가 아닙니다. 17k+5 그리드(39, 56, 73, ... 192, 209. `docs/KURULUM.md` 참고)에서 원하는 프레임 수를 고르고, 프롬프트, 시드, 해상도, 각종 플래그를 마음대로 바꾸세요. 짧은 클립은 메모리와 시간이 덜 들고, 더 큰 GPU에서는 더 긴 길이도 들어갈 수 있습니다.
 
 ## 모델 라이선스 경고
 **VideoTurko에는 패치와 스크립트(MIT)만 들어 있습니다. 모델과 그 출력물을 사용하는 사람이 MiniMax 라이선스에 대한 책임을 직접 집니다.** 법률 자문이 아닙니다. 아래는 MiniMax H3 Community License(2026년 8월 2일)의 조항을 번호와 함께 요약한 것입니다. 구속력이 있는 것은 라이선스 원문입니다: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ stable-diffusion.cpp용 작은 메모리·스케줄링 패치와, 실행 레시�
 - **clean-root 테스트 대기 중:** 설치와 실행 스크립트는 이 안내만으로 빈 폴더에서 검증한 적이 아직 없습니다. 그 테스트(기준에 대한 56 프레임 바이트 비교 포함)를 기록하면 이 섹션을 갱신하겠습니다.
 - 생성된 영상은 여기에 포함되어 있지 않습니다.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

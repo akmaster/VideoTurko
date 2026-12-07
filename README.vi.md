@@ -10,6 +10,8 @@ Các bản dịch bám theo README tiếng Anh này. Nếu một bản dịch kh
 
 > **Tóm tắt trong 30 giây:** một card đồ họa 4 GB có thể tạo video MiniMax H3 dài 209 khung hình (8,7 giây) trong một lượt chạy duy nhất. Đã kiểm chứng trên một máy (GTX 1050 Ti 4 GB); việc cài đặt đầy đủ bằng `kur.ps1` trong một thư mục trống thì chưa được kiểm chứng từ đầu đến cuối [đã đo: 209 khung hình với bản nhị phân release qua `uret.ps1`, lần chạy U209; latent giống hệt từng byte so với lần chạy bản build phát triển; khung hình và âm thanh trong video giống hệt nhau, sha của tệp khác vì container; bằng chứng do tác giả giữ, không có trong repo này]; với `-InitImg` (image-to-video) tối đa 192 khung hình (8,0 giây) [đã đo: lần chạy B192]; 209 khung hình mất khoảng 57 phút, giới hạn thời gian mặc định là 80 phút [đã đo: lần chạy U209]; 3 bước bên dưới là cách chạy.
 
+> **Bạn đang dùng tác tử lập trình AI (Codex, Claude Code, Gemini, Cursor)?** Hãy đưa cho nó đúng một câu này: “Đọc `AGENTS_HIZLI.md` đến hết, chạy `scripts\tani.ps1` trước, ghi tiến độ của bạn vào `DURUM.md`, và hỏi tôi trước khi xóa hoặc di chuyển bất cứ thứ gì, đổi Python hệ thống hay PATH, hạ bất kỳ cài đặt chất lượng nào, hoặc chấp nhận giấy phép mô hình thay tôi.” Tác tử sẽ chẩn đoán máy tính này, viết một danh sách kiểm tra và hỏi bạn ở mỗi quyết định; giấy phép mô hình vẫn là quyết định của bạn.
+
 VideoTurko: các bản vá bộ nhớ cho stable-diffusion.cpp cùng công thức chạy MiniMax H3 text-to-video trên GTX 1050 Ti 4 GB, tối đa 209 khung hình (8,7 giây) trong một lượt; image-to-video (`-InitImg`) tối đa 192 khung hình (8,0 giây) (209 khung hình được kiểm chứng bằng chuỗi byte; giống hệt từng byte so với lần chạy chưa vá ở các phép kiểm tra 56 và 141 khung hình).
 
 ## Bắt đầu nhanh (Windows, 3 bước)
@@ -31,7 +33,7 @@ VideoTurko: các bản vá bộ nhớ cho stable-diffusion.cpp cùng công thứ
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` theo lưới 17k+5 (56, 73, ... 192, 209); mặc định 209 (8,7 giây), độ dài lớn nhất mà chúng tôi hỗ trợ. VAE chạy trong một tiến trình riêng, không bao giờ chia tile [một lần chạy engine thật qua `uret.ps1` với bản nhị phân release, VAE trong tiến trình riêng, đã đạt ở lần chạy U209].
+   `-Kare` theo lưới 17k+5 (39, 56, 73, ... 192, 209); mặc định 209 (8,7 giây), độ dài lớn nhất mà chúng tôi hỗ trợ. VAE chạy trong một tiến trình riêng, không bao giờ chia tile [một lần chạy engine thật qua `uret.ps1` với bản nhị phân release, VAE trong tiến trình riêng, đã đạt ở lần chạy U209].
 
    Hướng dẫn viết prompt: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (mẫu một cú máy liên tục, các đoạn thời gian bằng nhau, hai ví dụ đầy đủ).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Hồ sơ tốc độ tùy chọn (gói tốc độ; mặc định tắt)
+Không mục nào dưới đây thay đổi lần chạy mặc định (640x384, 209 khung hình, 3414 giây trên card của chúng tôi). Đây là ba ô đã đo nằm ngoài mặc định, mỗi ô là một hồ sơ có tên của `uret.ps1`; chúng cần engine của gói tốc độ (engine bản phát hành cùng các bản vá 0021, 0023, 0024, tất cả mặc định tắt: `docs/YAMALAR.md`). Cài bằng `scripts\kur.ps1 -HizPaketi` (zip cục bộ dùng được với `-MotorZip`), rồi thêm `-Profil <name>`; `-Kuru` in ra những gì sẽ chạy. Gói tốc độ được phát hành cùng phiên bản v0.1.4.
+
+| Hồ sơ | Kích thước, độ dài | Tổng thời gian trên GTX 1050 Ti 4 GB | Trạng thái |
+|---|---|---|---|
+| (không có, mặc định) | 640x384, tối đa 209 khung hình (8,7 giây) | 209 khung hình: 3414 giây | đã xác minh, không đổi |
+| `yuksek832` | 832x480, 141 khung hình (5,9 giây) | khoảng 55-56 phút | dùng được, hai prompt [đã đo] |
+| `yuksek832 -Kare 124` | 832x480, 124 khung hình (5,2 giây) | khoảng 45-46 phút, không cần cờ tốc độ | dùng được, hai prompt [đã đo] |
+| `yuksek896` | 896x512, 124 khung hình (5,2 giây) | khoảng 56-57,5 phút | dùng được, hai prompt [đã đo] |
+| `uzun260` | 640x384, 260 khung hình (10,8 giây) | khoảng 71 phút [đã đo: 70,7 phút trọn vẹn qua `uret.ps1`, có thoát sớm; 78 phút khi không có] | chạy sát giới hạn bộ nhớ; prompt đã đo tới khoảng 2000 ký tự |
+
+- **Biên hẹp:** ở 832x480 x 141, cổng bộ nhớ chỉ chừa biên một chữ số MB (5,7 và 6,8 MB trong hai lần chạy đầy đủ). Hai prompt dài (1520 và 2041 ký tự) chỉ được kiểm tra bằng cách đọc cổng cho bước 1 và một phần bước 2, không chạy đầy đủ: biên 10,9 và 4,0 MB. Bất kỳ tiến trình nào khác đang giữ bộ nhớ card (trình duyệt, màn hình thứ hai) có thể làm lần chạy thất bại; khi đó hãy dùng `-Kare 124` hoặc kích thước mặc định [đã đo, GTX 1050 Ti 4 GB].
+- **`uzun260` chạy sát giới hạn bộ nhớ:** đỉnh VRAM 3861-3903 trên 4096 MiB. Ba lần chạy đầy đủ (hai cảnh); mức dùng bộ nhớ dùng chung tăng 28 đến 61 MiB so với giới hạn 68 MiB. Prompt đã được đo tới 1403 ký tự trong các lần chạy đầy đủ và tới 2009 ký tự bằng cách đọc cổng kiểm; ở 2527 ký tự đã vượt giới hạn bộ nhớ dùng chung. Ở độ dài này không có tham chiếu không cờ để so sánh bằng nhau từng byte. Hãy đóng các chương trình khác dùng GPU; nếu một lần chạy thất bại, hãy dùng mặc định 209 khung hình. Bản vá 0023 chỉ được chấp nhận cho riêng ô này.
+- **Không cung cấp:** 832x480 ở 158 khung hình không vừa với các bản vá kèm theo (ở cổng của bước 2 thiếu khoảng 280 MB); 175 khung hình chỉ được xem bằng cách đọc cổng (khối đầu thiếu khoảng 275 MB, không chạy đầy đủ). Hồ sơ chỉ cung cấp 141 khung hình. `-Profil` từ chối các kích thước và số khung hình khác (hãy dùng đường mặc định).
+- Chất lượng mặc định không bị động đến: 6 bước, cfg 1, VAE không chia ô, 17k+5 khung hình. Ở nơi cờ được bật, đầu ra đã được so sánh từng byte với video không cờ tại các kích thước mà lần chạy không cờ vừa (`docs/YAMALAR.md`); ở 832x480 x 141 và 896x512 x 124 lần chạy không cờ không vừa, nên sự bằng nhau ở đó dựa trên các ô gần nhất, không phải so sánh trực tiếp [đã đo, đã đọc].
+- Giai đoạn 1 của lần chạy hai giai đoạn giờ kết thúc ngay khi tệp tiềm ẩn hoàn tất (`VT_ERKEN_CIKIS=0` tắt việc này).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Cổng này không kiểm tra tính nhất quán của chuyển động (nhảy 
 3. Nhiễu chuẩn hóa theo kết cấu, `scripts/doku_norm.py` (phiên bản của repo này): N = phần dư trung vị / kết cấu Sobel, mỗi 6 khung hình lấy một. **Lưu ý về thang đo:** trong phiên bản này, 10 clip đã đo cho N = 0,034-0,052 (bảng trong `docs/KAPILAR.md`; một phần tư cuối của F192/F209V2 đạt 0,062) và ngưỡng của cổng bổ sung là N <= 0,065. Một cách triển khai khác đo được 0,028-0,036 trên cùng các clip, nên các ngưỡng KHÔNG thể hoán đổi giữa các phiên bản. Với kết cấu rất mịn (các hàng cỏ), N của ảnh sạch là 0,075, nên ngưỡng được đặt theo từng họ cảnh. Một bộ ước lượng tần số cao bền vững (sigma-HH <= 1,5; ảnh sạch 0,74-1,19, thêm nhiễu s=2 cho 2,2-3,0) là cổng bổ sung được khuyến nghị.
 
 Phạm vi: VideoTurko chỉ nói về MỘT lượt chạy duy nhất (tối đa 209 khung hình, khoảng 8,7 giây). Thử nghiệm ghép nối của chính chúng tôi cho thấy đường nối lộ rõ (cảnh không tiếp nối sạch), nên phim dài hơn không nằm trong những gì chúng tôi xác minh. Để ghép nối có hướng dẫn của cộng đồng `docs/KLIP_ZINCIRI.md` và công cụ chỉ dùng CPU của chúng tôi `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; nó không bao giờ khởi động engine); chất lượng phim ghép chúng tôi chưa đo [chưa thử], vì vậy hãy kiểm tra từng đường nối bằng mắt và bằng `scripts/dikis_denetim.py`.
-Cài đặt là của bạn: 209 khung hình là mặc định chúng tôi đã thử trên card 4 GB, không phải giới hạn bạn buộc phải dùng. Hãy chọn bất kỳ số khung hình nào trên lưới 17k+5 (56, 73, ... 192, 209; xem `docs/KURULUM.md`), đổi prompt, seed, độ phân giải hoặc bất kỳ cờ nào tùy ý. Clip ngắn hơn cần ít bộ nhớ và thời gian hơn; GPU lớn hơn có thể chứa được nhiều hơn.
+Cài đặt là của bạn: 209 khung hình là mặc định chúng tôi đã thử trên card 4 GB, không phải giới hạn bạn buộc phải dùng. Hãy chọn bất kỳ số khung hình nào trên lưới 17k+5 (39, 56, 73, ... 192, 209; xem `docs/KURULUM.md`), đổi prompt, seed, độ phân giải hoặc bất kỳ cờ nào tùy ý. Clip ngắn hơn cần ít bộ nhớ và thời gian hơn; GPU lớn hơn có thể chứa được nhiều hơn.
 
 ## Cảnh báo giấy phép mô hình
 **VideoTurko chỉ chứa các bản vá và script (MIT); ai sử dụng mô hình và đầu ra của nó phải tự chịu trách nhiệm về giấy phép MiniMax.** Đây không phải là tư vấn pháp lý. Bên dưới là các điều khoản của MiniMax H3 Community License (ngày 2 tháng 8 năm 2026) được tóm tắt kèm số điều; bản giấy phép mới là văn bản có giá trị ràng buộc: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Tên các lần chạy được dùng trong ngoặc vuông (là tên lần chạ
 - **Bài kiểm tra clean-root chưa thực hiện:** các script cài đặt và chạy chưa được xác minh từ một thư mục trống chỉ bằng các hướng dẫn này; mục này sẽ được cập nhật khi bài kiểm tra đó (gồm cả phép so sánh byte 56 khung hình với bản tham chiếu) được ghi nhận.
 - Không có video được tạo ra nào đi kèm ở đây.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

@@ -121,7 +121,29 @@ fi
 # 4) python venv (opencv-python-headless + numpy; yalniz kok altinda)
 command -v python3 >/dev/null 2>&1 || { echo "HATA: [VT-E-PYTHON] python3 bulunamadi." >&2; exit 1; }
 echo "== Python .venv (opencv-python-headless + numpy)"
-if [[ ! -x "$PY" ]]; then python3 -m venv "$VENV"; fi
+if [[ ! -x "$PY" ]]; then
+  if ! python3 -m venv "$VENV"; then
+    # Debian/Ubuntu (Colab dahil): python3-venv (ensurepip) paketi yoksa venv yarim kalir [VT-E-VENV, kullanici bildirdi, PR #42]. Yarim klasoru at, yedek yola gec.
+    echo "UYARI: [VT-E-VENV] python3 -m venv basarisiz (python3-venv/ensurepip eksik olabilir); yedek yol deneniyor." >&2
+    rm -rf "$VENV"
+    if [[ "$(id -u)" -eq 0 ]] && command -v apt-get >/dev/null 2>&1; then
+      echo "  yedek (a): root ortam, apt-get install python3-venv (SISTEM paketi kurulur; kok disina yazan tek adim)"
+      apt-get install -y python3-venv >/dev/null 2>&1 || apt-get install -y "python3.$(python3 -c 'import sys; print(sys.version_info[1])')-venv" >/dev/null 2>&1 || true
+      python3 -m venv "$VENV" || rm -rf "$VENV"
+    fi
+    if [[ ! -x "$PY" ]]; then
+      echo "  yedek (b): virtualenv (sabit surum + sha256, scripts/virtualenv-gereksinim.txt), yalniz kok altina ($ROOT/.onbellek/virtualenv); sistem Python'una ve ~/.local'e dokunulmaz"
+      if python3 -m pip install --quiet --require-hashes --only-binary=:all: --target "$ROOT/.onbellek/virtualenv" -r "$SCRIPT_DIR/virtualenv-gereksinim.txt" \
+        && PYTHONPATH="$ROOT/.onbellek/virtualenv" python3 -m virtualenv --quiet "$VENV"; then
+        :
+      else
+        rm -rf "$VENV"
+        echo "HATA: [VT-E-VENV] sanal ortam kurulamadi. Debian/Ubuntu: 'sudo apt-get install python3-venv' (ya da python3-pip) calistirip ./kur.sh'i yeniden calistirin. / Could not create the virtualenv: install python3-venv (or python3-pip) and run again." >&2
+        exit 1
+      fi
+    fi
+  fi
+fi
 # sabit numpy 2.2.6 Python 3.10+ ister; eski .venv ya da eski python3 ile hash hatasi yerine acik hata / pinned numpy needs Python 3.10+
 "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || { echo "HATA: [VT-E-PYTHON] Python 3.10+ gerekir ($("$PY" -V 2>&1), $VENV). Daha yeni python3 kurun, $VENV klasorunu silip yeniden calistirin. / Python 3.10+ is required; install a newer python3, delete $VENV and run again." >&2; exit 1; }
 # surum + sha256 sabit (scripts/kapi-gereksinim-linux.txt): herkeste ayni baytlar; pip'in kendisi venv'in paketli surumunde kalir (yukseltilmez)

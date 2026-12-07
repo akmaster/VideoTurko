@@ -45,7 +45,7 @@
       "ek_ayar": {},
       "durum": "dogrulanmis",
       "dogrulanmis_kartlar": ["GTX 1050 Ti"],
-      "kanit": "[olctum, yazarlar] GTX 1050 Ti 4 GB, docs/OLCUMLER.md. Diger Pascal kartlar ayni mimari ama bakimcilar olcmedi [tahmin].",
+      "kanit": "[olctum, yazarlar] GTX 1050 Ti 4 GB, docs/OLCUMLER.md. Diger Pascal kartlar ayni mimari ama bakimcilar olcmedi [tahmin]; topluluk olcumu [kullanici bildirdi]: GTX 1070 8 GB, release sm_61, 209 kare kapi gecti (PR #17), bakimcilar tekrar etmedi.",
       "belge": "docs/OLCUMLER.md"
     },
     {
@@ -54,8 +54,8 @@
       "uretici": "nvidia", "cc_min": 7.0, "cc_max": 8.0,
       "motor": "stock_cuda12",
       "ek_ayar": {"env": {"GGML_CUDA_CUBLAS_COMPUTE_TYPE": "f32"}},
-      "durum": "denenmemis",
-      "kanit": "[okudum] stock derleme sm_70 ve sm_75 listeler; bu sinifta hicbir kosu bildirilmedi. f32: uret.ps1'in eski kurali (cc >= 7.0) [okudum].",
+      "durum": "topluluk",
+      "kanit": "[kullanici bildirdi, PR #9] GTX 1650 4 GB (7.5): stock motor ve hazir sm_61 motor ek ayarsiz calisti (tek klip, tek tohum; docs/KART_PROFILLERI.md tablosu). [kullanici bildirdi, issue #20] GTX 1660 SUPER 6 GB (7.5): stock motor, 56 kare, kapi gecti, varsayilan ayarlarla; bakimcilar tekrar etmedi. [kullanici bildirdi, issue #30] RTX 2060 6 GB (7.5): hazir sm_61 motor uret.ps1 ile 209 kare (iki asama), kapi gecti, 1684-1815 s; stock motor bu kartta denenmedi; bakimcilar tekrar etmedi. Volta icin kosu bildirilmedi [okudum: stock derleme sm_70 ve sm_75 listeler]. f32: uret.ps1'in eski kurali (cc >= 7.0) [okudum].",
       "belge": "docs/KART_PROFILLERI.md"
     },
     {
@@ -65,17 +65,17 @@
       "motor": "stock_cuda12",
       "ek_ayar": {"env": {"GGML_CUDA_CUBLAS_COMPUTE_TYPE": "f32"}},
       "durum": "topluluk",
-      "kanit": "[kullanici bildirdi, PR #6] RTX 3070 8 GB (8.6): stock motor, 243 kare tek gecis, uret.ps1 disinda; kalite kapisi kosulmadi. Laptop 6 GB kartlar (ornegin RTX 3060 Laptop) icin ayrica olcum yok [tahmin: ayni mimari].",
+      "kanit": "[kullanici bildirdi, PR #6] RTX 3070 8 GB (8.6): stock motor, 243 kare tek gecis, uret.ps1 disinda; kalite kapisi kosulmadi. Sonra docs/KART_PROFILLERI.md tablosuna eklenen olcumler [kullanici bildirdi]: RTX 3060 12 GB (PR #11; ikinci rapor issue #23 ve issue #24: stock 209 kare 278 s, hazir sm_61 motor 717 s), RTX 3060 Laptop 6 GB iki ayri cihaz (PR #14, PR #15), RTX 3070 Ti 8 GB (PR #16), RTX 3050 8 GB (PR #19), RTX A4000 16 GB Linux (PR #18), RTX 3060 Laptop 6 GB Linux (PR #31, issue #33: yamali motor uret.sh ile 209 kare ve stock sd.cpp 209 kare, kapi gecti), RTX 2050 Laptop 4 GB Windows (PR #39: yerel sm_86 derleme, yamalar dahil, stock degil; 192 kare iki asamada, motor generate_video 511.65 + 62.78 s, tepe 3107 MiB, hazir sm_61 motorla degil), A100-SXM4-40GB 40 GB Colab Linux (PR #42: yerel sm_80 derleme, yamalar dahil, stock degil; 209 kare iki asamada, kapi gecti, tepe 29506 MiB; 1344x768 ve ilk/son kare deneyleri docs/KART_PROFILLERI.md Topluluk deneylerinde); bakimcilar tekrar etmedi.",
       "belge": "docs/RTX3070_STOCK_SDCPP.md"
     },
     {
       "id": "ada",
       "ad": "NVIDIA Ada (RTX 40xx), compute capability 8.9",
       "uretici": "nvidia", "cc_min": 8.9, "cc_max": 9.0,
-      "motor": "release_sm61",
+      "motor": "stock_cuda12",
       "ek_ayar": {"env": {"GGML_CUDA_CUBLAS_COMPUTE_TYPE": "f32"}},
       "durum": "topluluk",
-      "kanit": "[kullanici bildirdi, issue #1] RTX 4070 Ti: hazir sm_61 motor, f32 ile 141 kare (yalniz bu sinifta olculmus yol). [kullanici bildirdi, PR #5] RTX 4060: yerel sm_89 derleme. Stock motor bu sinifta denenmedi: -MotorTuru stock_cuda12 ile elle secilebilir.",
+      "kanit": "[kullanici bildirdi, issue #1] RTX 4070 Ti: hazir sm_61 motor, f32 ile 141 kare (yalniz bu sinifta olculmus yol). [kullanici bildirdi, PR #5] RTX 4060: yerel sm_89 derleme. [kullanici bildirdi, issue #25] RTX 4070 Laptop 8 GB: hazir sm_61 motor uret.ps1 ile 209 kare gecti; stock motor uret.ps1 disinda elle kosuldu, 209 karede 275 s (sm_61 motoru 620 s), kapilar iki motorda gecti; bakimcilar tekrar etmedi. Varsayilan stock motor oldu [kullanici bildirdi, issue #24 ve issue #25: hazir motor yalniz sm_61 icin derli; stock RTX 4070 Laptop'ta 2.3-3x, RTX 3060'ta 2.6x hizli]; [kullanici bildirdi, PR #35] RTX 4050 Laptop 6 GB: stock motor uret.ps1 ile 124 kare -InitImg 384x640 kapi GECTI (gurultu 1.5, esikte), 56 kare 640x384 makro saat sahnesi kapi RED; stock motor uret.ps1 uzerinden bu sinifta bakimcilarca denenmedi. Hazir motor icin -MotorTuru release_sm61 ya da VT_ENGINE_TYPE=release.",
       "belge": "docs/OLCUMLER.md"
     },
     {
@@ -94,8 +94,8 @@
       "uretici": "nvidia", "cc_min": 12.0, "cc_max": 99.0,
       "motor": "stock_cuda12",
       "ek_ayar": {"env": {"GGML_CUDA_CUBLAS_COMPUTE_TYPE": "f32"}},
-      "durum": "denenmemis",
-      "kanit": "[okudum] stock derleme sm_120 listeler; stock motorla RTX 50 kosusu YOK. [kullanici bildirdi, PR #3] hazir sm_61 motor bu kartta 56+ karede siyah video verdi (v0.1.0 betigi); yerel sm_120 derleme calisti (docs/RTX5060_SM120_DERLEME.md).",
+      "durum": "topluluk",
+      "kanit": "[okudum] stock derleme sm_120 listeler. [kullanici bildirdi, PR #29] stock motorla RTX 5060 Laptop 8 GB: 56 kare kapi GECTI, 209 kare VT-E-VRAM ile durdu. [kullanici bildirdi, PR #32] stock motorla (uret.ps1, stock_cuda12) RTX 5070 12 GB masaustu: 209 kare kapi GECTI, 192 kare -InitImg GECTI, VT_MAX_KARE ile 226 GECTI, 243 RED; bakimcilar tekrar etmedi, sinif bakimcilarca olculmedi. [kullanici bildirdi, PR #3] hazir sm_61 motor bu kartta 56+ karede siyah video verdi (v0.1.0 betigi); yerel sm_120 derleme calisti (docs/RTX5060_SM120_DERLEME.md). [kullanici bildirdi, PR #40] RTX 5050 Laptop 8 GB Linux, yerel sm_120 derleme (derle_linux.sh + repo yamalari, stock degil): 56 kare varsayilanla kapi GECTI; 141 ve 209 kare yalniz VT_MARGIN_MB=512 (deneysel) ile GECTI, 141 kare varsayilan payda iki kez VT-E-VRAM; bakimcilar tekrar etmedi. [kullanici bildirdi, issue #44] stock motorla (uret.ps1, stock_cuda12, tek surec) RTX 5060 masaustu 8 GB: 209 kare kapi GECTI (237 sn, tepe 7390/8151 MiB, tekrar kosu bayt-ozdes); 56 kare yol-manzarasi istemiyle kapi RED (gurultu 2.07) ve 1280x768x56 RED; bakimcilar tekrar etmedi. [kullanici bildirdi, PR #48] RTX 5060 masaustu 8 GB, Linux Docker kapsayicisi (kapsayici imaji Ubuntu 24.04.5, ana makine isletim sistemi belirtilmedi), kur.sh ile repo yamalariyla yerel derleme (CUDA 12.9.86, stock degil): 56 kare varsayilanla kapi GECTI (52.7 sn, tepe 7437/8151 MiB); 832x480 x 107 kare alti sahne VT_MARGIN_MB=512 (deneysel) ile iki asamada kosdu, dikis_denetim altisi da GECTI; bakimcilar tekrar etmedi. Durum topluluk: bakimci olcumu yok, kullanici raporlari var (PR #3, #29, #32, #40, issue #44).",
       "belge": "docs/RTX5060_SM120_DERLEME.md"
     },
     {
@@ -105,7 +105,7 @@
       "motor": "stock_vulkan",
       "ek_ayar": {"model_args": {"minimax_h3_attn_chunk_budget": "0.03"}},
       "durum": "topluluk",
-      "kanit": "[kullanici bildirdi] RX 9070 XT 16 GB: Vulkan, 209 kare; 0.03 butce (0.05 varsayilani uzun istemde VRAM'e sigmadi), docs/AMD_ROCM.md ve docs/SIK_HATALAR.md madde 34. ROCm yolu ek DLL ister (hipblas.dll), otomatik kurulmaz.",
+      "kanit": "[kullanici bildirdi] RX 9070 XT 16 GB: Vulkan, 209 kare; 0.03 butce (0.05 varsayilani uzun istemde VRAM'e sigmadi), docs/AMD_ROCM.md ve docs/SIK_HATALAR.md madde 34. [kullanici bildirdi, PR #34] Radeon 890M iGPU (Linux, Linux Vulkan derlemesi, kur.ps1 ile degil): 56 ve 90 kare, kapi GECTI; bakimcilar tekrar etmedi. [kullanici bildirdi, PR #38] Radeon PRO W7900D 48 GB (Linux, ROCm 7.2.4, stock gfx1100 derlemesi, uret.sh ile degil, kapi kosulmadi): 89 kareye kadar dogru cikti, 121+ kare siyah, --init-img SIGSEGV (docs/AMD_ROCM_LINUX.md); bakimcilar tekrar etmedi. [kullanici bildirdi, PR #47] RX 9070 XT, ROCm 10.2.0 DLL'leriyle 209 kare 122-125 sn; bakimcilar tekrar etmedi (docs/AMD_ROCM.md). Windows'ta ROCm yolu ek DLL ister (hipblas.dll), otomatik kurulmaz.",
       "belge": "docs/AMD_ROCM.md"
     }
   ],

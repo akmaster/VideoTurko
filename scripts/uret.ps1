@@ -5,12 +5,14 @@
 #   powershell -NoProfile -File scripts\uret.ps1 -Istem istem.txt -InitImg onceki_son_kare.png   (parca zinciri)
 #   powershell -NoProfile -File scripts\uret.ps1 -Istem istem.txt -InitImg ilk.png -EndImg son.png -Kare 107   (ilk + son kare / first + last frame)
 #   powershell -NoProfile -File scripts\uret.ps1 -Istem istem.txt -W 384 -H 640 -Kare 56   (dikey / vertical; 32'nin kati, alan >= 640x384)
+#   powershell -NoProfile -File scripts\uret.ps1 -Istem istem.txt -Profil yuksek832    (ISTEGE BAGLI: 832x480, 141 kare = 5,9 sn, ~55 dk; yamali hiz motoru gerekir)
+#   -Profil: yuksek832 (832x480 x 141 ya da 124 kare) | yuksek896 (896x512 x 124 kare) | uzun260 (640x384 x 260 kare = 10,8 sn, bellek siniri dar; istem ~2000 karaktere kadar olculdu). Varsayilan (profilsiz) 640x384 x 209 DEGISMEZ.
 #   -Kuru : komutlari ve ortam degiskenlerini yazar, calistirmaz / print only, do not run
 #   -TekAsama : iki asamayi elle kapatir (buyuk VRAM'li kartlar icin; 4 GB'da 108+ karede VAE bellege sigmaz) / force single process
 # Sabitler (kalite): 6 adim, cfg 1, tohum 42, KAROSUZ VAE (--vae-tiling/--temporal-tiling HICBIR ZAMAN eklenmez).
 # Cozunurluk: varsayilan 640x384 (olculen ve bayt kanitli tek boyut). -W/-H: 32'nin kati, alan en az 640x384 (kalite dusurulmez);
 #   baska boyutlar 4 GB'da DENENMEDI ve kalite kapisi esikleri 640x384 icin kalibre (baska boyutta uyari basilir).
-# -InitImg varken tavan $KareInit kare; ikisi de yokken $KareSabit. -EndImg: kucuk kartta (VRAM < $KucukKartMiB = 8192 MiB ya da okunamadi) HER ZAMAN iki asama ve tavan
+# -InitImg varken tavan $KareInit kare; ikisi de yokken $KareSabit. -EndImg: kucuk kartta (VRAM < $KucukKartMiB = 8000 MiB ya da okunamadi) HER ZAMAN iki asama ve tavan
 #   $KareEnd4GB (175) [olctum 1050 Ti: ilk+son kare tek asamada 56 karede ve iki asamada 192'de sigmadi; iki asamada 56 ve 175 GECTI]; 8 GB ve ustu kartta tavan $KareInit (FLF orada bizce olculmedi).
 #   -EndImg tek basina (-InitImg'siz) olculmedi.
 # Kare sayisi 17k+5 olmali: 5, 22, 39, 56, 73, 90, 107, 124, 141, 158, 175, 192, 209 (209 = bilinen sinir; daha uzunu DENENMEDI; tavan: $KareSabit / VT_MAX_KARE).
@@ -40,6 +42,7 @@ param(
     [int]$W = 640,
     [int]$H = 384,
     [int]$Fps = 24,
+    [string]$Profil = "",   # istege bagli hiz profili (yuksek832 | yuksek896 | uzun260); bos = varsayilan 640x384
     [switch]$TekAsama,
     [switch]$Kuru,
     [switch]$Kontrol
@@ -49,7 +52,9 @@ $KareSabit = 209   # Varsayilan -Kare (4 GB kartlarda dogrulanan tavan)
 $KareTavan8GB = 243 # 8GB+ kartlar icin dogrulanan tavan (10.1 sn, 4403 MB VRAM)
 $KareInit = 192   # TEK SABIT SAYI: -InitImg (resimden/onceki klipten devam) ile en fazla kare (192 / 24 fps = 8,0 sn). Tek GPU, tek sahne olculdu; baska GPU'larda denenmedi.
 $KareEnd4GB = 175   # TEK SABIT SAYI: 4 GB kartta -EndImg ile en fazla kare (175 / 24 fps = 7,3 sn; iki asama). 192 sigmadi [olctum 1050 Ti, FLF192 ve FLF175].
-$KucukKartMiB = 8192   # TEK SABIT SAYI: bu degerin altindaki (ya da VRAM'i okunamayan) kart 'kucuk' sayilir: -EndImg her zaman iki asama + tavan $KareEnd4GB, standart disi boyutta jeton tavani. 6/8 GB'da veri yok, temkinli taraf.
+$KucukKartMiB = 8000   # TEK SABIT SAYI: bu degerin altindaki (ya da VRAM'i okunamayan) kart 'kucuk' sayilir: -EndImg her zaman iki asama + tavan $KareEnd4GB, standart disi boyutta jeton tavani. 8 GB kartlar 8151-8192 MiB bildirir (8192 degil), bu yuzden esik 8192'nin biraz altinda [olculdu: RTX 4070 Laptop 8188; okundu: docs/KART_PROFILLERI.md, issue #26]. 6 GB ve alti hala kucuk; 8 GB icin jeton tavani olculmedi (dis olcum: 16320 jeton gecti).
+$OrtaKartUstMiB = 11000   # TEK SABIT SAYI: 8000 ile bu deger arasindaki kart '8 GB sinifi' sayilir (10 GB dahil, 11 GB ve ustu degil).
+$Jeton8GB = 16320   # TEK SABIT SAYI: 8 GB sinifinda standart disi boyutta jeton tavani; RTX 4070 Laptop 1280x768 56 kare = 16320 jeton gecti, 23328 sigmadi [kullanici bildirdi, issue #26]; bizce olculmedi.
 $KareVarsayilan = ($Kare -eq 0)
 if ($Kare -eq 0) { $Kare = $(if ($InitImg -or $EndImg) { $KareInit } else { $KareSabit }) }
 $Root = $(if ($env:VT_ROOT) { $env:VT_ROOT } else { (Resolve-Path (Join-Path $PSScriptRoot '..')).Path })
@@ -64,6 +69,20 @@ $MotorStock = $false
 if ($Secili -and $Secili.motor) {
     if (-not $env:VT_ENGINE_BIN -and $Secili.bin) { $Motor = Join-Path $Root ([string]$Secili.bin -replace '/', '\') }
     $MotorStock = ([string]$Secili.motor -like 'stock_*')
+    # VT_ENGINE_BIN baska bir klasoru gosteriyorsa secili_motor.json'daki TUR o klasore ait degil (issue #24): o klasor release (yamali) motor sayilir.
+    # Kendi stock motorunuzu VT_ENGINE_BIN ile veriyorsaniz VT_ENGINE_TYPE=stock yazin; yamali motoru zorlamak icin VT_ENGINE_TYPE=release.
+    if ($env:VT_ENGINE_BIN -and $Secili.bin) {
+        $tipFark = $false
+        try { $tipFark = ([IO.Path]::GetFullPath($env:VT_ENGINE_BIN).TrimEnd('\','/') -ne [IO.Path]::GetFullPath((Join-Path $Root ([string]$Secili.bin -replace '/', '\'))).TrimEnd('\','/')) } catch { $tipFark = $false }
+        if ($tipFark) { $MotorStock = $false; Write-Output ("bilgi: VT_ENGINE_BIN secili motor klasorunden ({0}) farkli: motor turu release (yamali, iki asama) sayildi; stock ise VT_ENGINE_TYPE=stock verin" -f $Secili.motor) }
+    }
+}
+if ($env:VT_ENGINE_TYPE) {
+    switch -Regex ($env:VT_ENGINE_TYPE.Trim().ToLowerInvariant()) {
+        '^stock' { $MotorStock = $true; if (-not ($Secili -and $Secili.motor)) { $Secili = [pscustomobject]@{ motor = 'stock_elle'; bin = ''; kart_sinifi = '' } }; Write-Output "bilgi: VT_ENGINE_TYPE=stock: motor turu stock (tek surec)"; break }
+        '^release' { $MotorStock = $false; Write-Output "bilgi: VT_ENGINE_TYPE=release: motor turu release (yamali, iki asama)"; break }
+        default { Write-Output ("UYARI: VT_ENGINE_TYPE='{0}' tanimsiz (stock | release), yok sayildi" -f $env:VT_ENGINE_TYPE) }
+    }
 }
 
 # --- GPU bilgisi (yalniz okuma; okunamazsa -1 ve hicbir sey degismez) ---
@@ -85,16 +104,46 @@ $SinifU = $null
 if ($GpuCc -ge 0) { $SinifU = Kart-Sinif $KartTabloU 'nvidia' $GpuCc }
 elseif ($Secili -and $Secili.kart_sinifi) { foreach ($ks in $KartTabloU.kartlar) { if ($ks.id -eq [string]$Secili.kart_sinifi) { $SinifU = $ks } } }
 $KucukKart = ($GpuTop -lt $KucukKartMiB)   # VRAM okunamadiysa (-1) kucuk sayilir (temkinli)
-$KareEndTavan = $(if ($KucukKart) { $KareEnd4GB } else { $KareInit })
+# 8 GB sinifi (8000 <= VRAM < 11000 MiB): jeton tavani $Jeton8GB (issue #26: RTX 4070 Laptop 16320 jeton gecti [kullanici bildirdi]); -EndImg eski kuralda (yalniz < $KucukKartMiB kisitli).
+$OrtaKart = (-not $KucukKart) -and ($GpuTop -lt $OrtaKartUstMiB)
+$EndKisit = $KucukKart   # -EndImg kisiti yalniz kucuk kartta (8 GB sinifi eski davranis: 192 kare, PR #16)
+$KareEndTavan = $(if ($EndKisit) { $KareEnd4GB } else { $KareInit })
 if ($EndImg -and $KareVarsayilan) { $Kare = $KareEndTavan }
 
-# Kare tavani hesabi: buyuk kartta (-not $KucukKart, VRAM >= 8192 MiB) 243 kareye kadar acilir.
-$KareTavan = $(if ($env:VT_MAX_KARE) { [int]$env:VT_MAX_KARE } elseif (-not $KucukKart) { $KareTavan8GB } else { $KareSabit })
+# --- Istege bagli hiz profilleri (kullanici karari 2026-11-27: kullanilabilir ama ISTEGE BAGLI; varsayilan 640x384 x 209 degismez) ---
+# Her profil GTX 1050 Ti 4 GB'ta OLCULMUS tek bir hucredir (docs/OLCUMLER.md "Hiz paketi", patches/sdcpp/22, 24, 25 notlari). Yalniz yamali hiz motoruyla kosar:
+#   engine\bin\HIZ_PAKETI.txt (motor zip'inde gelir; yama 0021 + 0023 + 0024). Eski motor bayraklari sessizce yok sayar ve ~1 saat sonra bellekte dusersiniz: bu yuzden once reddedilir.
+#   Kendi derlediginiz motor icin VT_HIZ_MOTOR=1 (UYARI; sonuc garanti degil).
+$ProfilAd = "$Profil".Trim().ToLowerInvariant()
+$ProfilKareler = @(); $ProfilVarsayilanKare = 0; $ProfilYama = @(); $ProfilBellekDar = $false; $ProfilSure = ''
+$ProfilEnv1 = [ordered]@{}; $ProfilEnv2 = [ordered]@{}
+if ($ProfilAd) {
+    if ($ProfilAd -eq 'yuksek832') {
+        $PW = 832; $PH = 480; $ProfilKareler = @(124, 141); $ProfilVarsayilanKare = 141; $ProfilYama = @('0021', '0024'); $ProfilSure = '141 kare ~55-56 dk [olctum]'
+        $ProfilEnv1['SD_ATTN_HEAD_QKV'] = '1'; $ProfilEnv2['SD_VAE_BLOCK_SPLIT'] = '2'
+    } elseif ($ProfilAd -eq 'yuksek896') {
+        $PW = 896; $PH = 512; $ProfilKareler = @(124); $ProfilVarsayilanKare = 124; $ProfilYama = @('0021', '0024'); $ProfilSure = '~56-57,5 dk [olctum]'
+        $ProfilEnv1['SD_ATTN_HEAD_QKV'] = '1'; $ProfilEnv2['SD_VAE_BLOCK_SPLIT'] = '2'
+    } elseif ($ProfilAd -eq 'uzun260') {
+        $PW = 640; $PH = 384; $ProfilKareler = @(260); $ProfilVarsayilanKare = 260; $ProfilYama = @('0021', '0023'); $ProfilBellekDar = $true; $ProfilSure = '~71 dk [olctum: 70,7 dk, erken cikisli, uret.ps1 uzerinden uctan uca]; erken cikissiz 78 dk olculdu'
+        $ProfilEnv1['SD_ATTN_HEAD_QKV'] = '1'
+        $ProfilEnv2['SD_VRAM_MARGIN_MB'] = '1'; $ProfilEnv2['SD_VAE_VRAM_MARGIN_MB'] = '1'; $ProfilEnv2['SD_VRAM_SHORT_OK_MB'] = '32'
+    } else { throw "[VT-E-PROFIL] bilinmeyen -Profil '$Profil' (yuksek832 | yuksek896 | uzun260; bos birakirsaniz varsayilan 640x384)" }
+    if ($InitImg -or $EndImg -or $TekAsama) { throw "[VT-E-PROFIL] -Profil $ProfilAd ile -InitImg / -EndImg / -TekAsama birlikte kullanilmaz (profil yalniz olculen metinden-videoya iki asamali hucredir)" }
+    if (($PSBoundParameters.ContainsKey('W') -and $W -ne $PW) -or ($PSBoundParameters.ContainsKey('H') -and $H -ne $PH)) { throw "[VT-E-PROFIL] -Profil $ProfilAd boyutu ${PW}x${PH}'dir; verilen -W/-H farkli (profili birakin ya da -W/-H vermeyin)" }
+    $W = $PW; $H = $PH
+    if ($KareVarsayilan) { $Kare = $ProfilVarsayilanKare }
+    # 832x480 x 124 was measured with NO speed flags at all (plain engine, 45-46 min): keep it exactly that way
+    if ($ProfilAd -eq 'yuksek832' -and $Kare -eq 124) { $ProfilEnv1 = [ordered]@{}; $ProfilEnv2 = [ordered]@{}; $ProfilYama = @(); $ProfilSure = '~45-46 dk [olctum, bayraksiz]' }
+    if ($ProfilKareler -notcontains $Kare) { throw ("[VT-E-PROFIL] -Profil {0} yalniz olculen kare sayilarinda calisir: {1} (verilen: {2}). Baska sayi icin profilsiz kosun ({3} kareye kadar 640x384)." -f $ProfilAd, ($ProfilKareler -join ' / '), $Kare, $KareSabit) }
+}
+# Kare tavani hesabi: -Profil verildiyse profilin tavani, yoksa VT_MAX_KARE, yoksa buyuk kartta (-not $KucukKart) 243 kare, kucuk kartta 209 kare.
+$KareTavan = $(if ($ProfilAd) { ($ProfilKareler | Measure-Object -Maximum).Maximum } elseif ($env:VT_MAX_KARE) { [int]$env:VT_MAX_KARE } elseif (-not $KucukKart) { $KareTavan8GB } else { $KareSabit })
 
 # --- dogrulamalar ---
 if ($Kare -lt 5 -or (($Kare - 5) % 17) -ne 0) { throw "[VT-E-KARE] Kare sayisi 17k+5 olmali (5, 22, 39, ... 17k+5; bu kartta en fazla $KareTavan). Verilen: $Kare" }
 if ($InitImg -and $Kare -gt $KareInit) { throw "[VT-E-KARE] -InitImg ile en fazla $KareInit kare (8,0 sn) desteklenir: bu GPU'da $KareSabit kare -InitImg ile bellege sigmadi; baska GPU'larda denenmedi. -Kare $KareInit ya da daha kucugunu verin. Verilen: $Kare" }
-if ($EndImg -and $KucukKart -and $Kare -gt $KareEnd4GB) { throw "[VT-E-KARE] -EndImg ile bu kartta (VRAM $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB; 8 GB alti" })) en fazla $KareEnd4GB kare (7,3 sn): 192 bu kartta sigmadi, 175 olculdu (GTX 1050 Ti, iki asama). -Kare $KareEnd4GB ya da daha kucugunu verin. Verilen: $Kare" }
+if ($EndImg -and $EndKisit -and $Kare -gt $KareEnd4GB) { throw "[VT-E-KARE] -EndImg ile bu kartta (VRAM $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB; 8 GB alti" })) en fazla $KareEnd4GB kare (7,3 sn): 192 bu kartta sigmadi, 175 olculdu (GTX 1050 Ti, iki asama). -Kare $KareEnd4GB ya da daha kucugunu verin. Verilen: $Kare" }
 if ($EndImg -and $Kare -gt $KareInit) { throw "[VT-E-KARE] -EndImg ile en fazla $KareInit kare (8,0 sn) desteklenir (-InitImg ile ayni tavan; 8 GB ve ustu kartta FLF bizce olculmedi). -Kare $KareInit ya da daha kucugunu verin. Verilen: $Kare" }
 if ($Kare -gt $KareTavan) { throw "[VT-E-KARE] Kare sayisi $KareTavan degerinden buyuk desteklenmiyor (bu donanimda tavan: $KareTavan). Verilen: $Kare" }
 # Cozunurluk: motor W/H'yi 32'nin katina YUKARI yuvarlar (720 -> 736); sessiz degisiklik olmasin diye burada reddedilir.
@@ -107,10 +156,20 @@ $Standart = ($W -eq 640 -and $H -eq 384)
 $LatKare = $(if ($Kare -le 5) { 2 } else { [int][Math]::Floor(($Kare - 5) / 17) * 5 + 2 })
 $Jeton = [int](($W / 32) * ($H / 32) * $LatKare)
 # Kucuk kart (VRAM < $KucukKartMiB ya da okunamadi): standart disi boyutta jeton tavani = 640x384'te olculen en buyuk (209 kare 14880; -InitImg ile 192 kare 13680; -EndImg ile 175 kare 12480).
-$JetonTavan = $(if ($EndImg) { 12480 } elseif ($InitImg) { 13680 } elseif (-not $KucukKart -or $MotorStock) { 17280 } else { 14880 })
+$JetonTavan = $(if ($EndImg) { 12480 } elseif ($InitImg) { 13680 } elseif ($OrtaKart) { $Jeton8GB } else { 14880 })
 if ($env:VT_MAX_JETON) { $JetonTavan = [int]$env:VT_MAX_JETON }
-if (-not $Standart -and ($KucukKart -or $env:VT_MAX_JETON) -and $Jeton -gt $JetonTavan) {
-    throw ("[VT-E-BOYUT] {0}x{1} ve {2} kare = {3} jeton; bu kartta tavan {4} jeton (VRAM {5}). Daha kisa -Kare ya da daha kucuk boyut verin; VT_MAX_JETON ile gecici ezilir (sonuc garanti degil){6}." -f $W, $H, $Kare, $Jeton, $JetonTavan, $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB" }), $(if ($GpuTop -lt 0) { '; nvidia-smi VRAM okuyamadi: buyuk kartiniz varsa VT_GPU_VRAM=<MiB> ile toplam VRAM verilebilir (test amacli, sonuc garanti degil)' } else { '' }))
+if (-not $Standart -and -not $ProfilAd -and ($KucukKart -or $OrtaKart -or $env:VT_MAX_JETON) -and $Jeton -gt $JetonTavan) {
+    throw ("[VT-E-BOYUT] {0}x{1} ve {2} kare = {3} jeton; bu kartta tavan {4} jeton ({7}; VRAM {5}). Daha kisa -Kare ya da daha kucuk boyut verin; VT_MAX_JETON ile gecici ezilir (sonuc garanti degil){6}.{8}" -f $W, $H, $Kare, $Jeton, $JetonTavan, $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB" }), $(if ($GpuTop -lt 0) { '; nvidia-smi VRAM okuyamadi: buyuk kartiniz varsa VT_GPU_VRAM=<MiB> ile toplam VRAM verilebilir (test amacli, sonuc garanti degil)' } else { '' }), $(if ($OrtaKart -and -not $EndImg -and -not $InitImg) { '8 GB sinifinda bildirilen en buyuk is 16320 jeton, bizce olculmedi' } else { '4 GB''da olculen en buyuk is' }), $(if ($KucukKart -and -not $EndImg -and -not $InitImg) { ' Olculen yuksek cozunurluk hucreleri (istege bagli, yamali hiz motoru gerekir): -Profil yuksek832 (832x480 x 141 kare) ya da -Profil yuksek896 (896x512 x 124 kare).' } else { '' }))
+}
+if ($ProfilAd) {
+    if ($MotorStock) { throw "[VT-E-PROFIL] -Profil $ProfilAd yamali hiz motoru ister; secili motor stock (yama anahtarlari yok). Profilsiz kosun." }
+    if (-not $Kuru -and $env:VT_HIZ_MOTOR -ne '1') {
+        $hizDosya = Join-Path $Motor 'HIZ_PAKETI.txt'; $hizYama = ''
+        if (Test-Path -LiteralPath $hizDosya) { try { $hizYama = (Get-Content -LiteralPath $hizDosya -Raw -Encoding UTF8) } catch { $hizYama = '' } }
+        $hizEksik = @($ProfilYama | Where-Object { $hizYama -notmatch $_ })
+        if ($hizEksik.Count -gt 0) { throw ("[VT-E-MOTOR-ESKI] -Profil {0} icin motorda {1} yamasi gerekli ({2} bulunamadi: {3}). Eski motor bayraklari yok sayar ve ~1 saat sonra bellekte dusersiniz. Hiz paketi motor zip'ini kurun (scripts\kur.ps1) ya da kendi derlediginiz motor icin VT_HIZ_MOTOR=1 verin." -f $ProfilAd, ($ProfilYama -join ' + '), $hizDosya, ($hizEksik -join ' ')) }
+    }
+    if (-not $Kuru -and $env:VT_HIZ_MOTOR -eq '1') { Write-Output 'UYARI: VT_HIZ_MOTOR=1: motordaki hiz yamalari (0021/0023/0024) sizin sorumlulugunuzda; sonuc garanti degil.' }
 }
 if (-not (Test-Path -LiteralPath $Istem)) { throw "[VT-E-ISTEM] istem dosyasi yok: $Istem" }
 if ($InitImg -and -not (Test-Path -LiteralPath $InitImg -PathType Leaf)) { throw "[VT-E-ISTEM] -InitImg dosyasi bulunamadi: $InitImg (ilk kare gorseli, PNG/JPG; video boyutunda verin)" }
@@ -170,7 +229,7 @@ function Ortak-Arg([string]$Out) {
 # Ortam: jeton > 7680 iki asama (640x384'te 108+ kare ile ayni; dogrulanmis tarif: 209 icin DiT asamasi + ayri VAE asamasi; 141 icin ayri VAE kare+ses md5 bayt aynisi).
 # -TekAsama: elle tek surec (buyuk VRAM'li kart); varsayilan degismez.
 # -EndImg kucuk kartta (< $KucukKartMiB) her zaman iki asama: tek asamada 56 karede bile sigmadi [olctum 1050 Ti FLF56; iki asamada FLF56b GECTI].
-$IkiAsama = (($Jeton -gt 7680) -or ($EndImg -and $KucukKart) -or $VtIki) -and -not $TekAsama
+$IkiAsama = (($Jeton -gt 7680) -or ($EndImg -and $EndKisit) -or $VtIki) -and -not $TekAsama
 if ($MotorStock) { $IkiAsama = $false }   # stock motorda SD_* yama anahtarlari yok: iki asama anlamsiz, tek surec
 $Env1 = [ordered]@{}
 $Env2 = [ordered]@{}
@@ -183,6 +242,12 @@ if ($IkiAsama) {
     $Env2['SD_VAE_NO_TILING_FALLBACK'] = '1'; $Env2['SD_VAE_EMBED_CUT'] = '1'; $Env2['SD_VIDEO_LATENT_LOAD'] = $Latent
 } else {
     $Env1['SD_VAE_NO_TILING_FALLBACK'] = '1'
+}
+if ($ProfilAd -and $IkiAsama) {
+    foreach ($k in $ProfilEnv1.Keys) { $Env1[$k] = $ProfilEnv1[$k] }
+    foreach ($k in $ProfilEnv2.Keys) { $Env2[$k] = $ProfilEnv2[$k] }
+    Write-Output ("bilgi: -Profil {0}: {1}x{2}, {3} kare ({4} sn), iki asama; asama 1 +{5}, asama 2 +{6}; sure {7}. GTX 1050 Ti 4 GB'ta olculen hucredir; bellek payi dar (tek haneli MB): kartta baska surec yer tutuyorsa sigmayabilir, o zaman profilsiz kosun. Varsayilan 640x384 x {8} degismedi." -f $ProfilAd, $W, $H, $Kare, ([Math]::Round($Kare / 24.0, 1).ToString($Inv)), (($ProfilEnv1.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '), (($ProfilEnv2.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '), $ProfilSure, $KareSabit)
+    if ($ProfilBellekDar) { Write-Output 'bilgi: uzun260 bellege yakin calisir (VRAM tepe 3861-3903 / 4096 MiB, paylasimli bellek artisi 28 ile 61 MiB, sinir +68; uc tam kosu, iki sahne). Istem ~2000 karaktere kadar olculdu (tam kosuda 1403, kapi okumasiyla 2009); 2527 karakterde paylasimli bellek siniri asildi. Bayraksiz referans yok (cikti tekrarlanabilir, surum-esit degil). Kartta baska GPU programi varsa kapatin; sigmazsa 209 kare. Yama 0023 yalniz bu hucre icin kabul edildi.' }
 }
 # cuBLAS f32: compute capability >= 7.0 ve kullanici ayarlamadiysa (sm89'da fp16 >=141 karede tasiyor: siyah video, issue #1). 6.1 (1050 Ti) ve okunamayan cc: dokunulmaz.
 $EkEnvU = Kart-Ek-Env $SinifU   # kart_tablosu.json: cc >= 7.0 siniflarinda GGML_CUDA_CUBLAS_COMPUTE_TYPE=f32; kullanici kendisi ayarladiysa dokunulmaz
@@ -226,7 +291,25 @@ if (Test-Path -LiteralPath $Kilit) {
 }
 Set-Content -LiteralPath $Kilit -Value $PID -Encoding ASCII
 
-function Asama-Kos([string]$Etiket, $EnvHash) {
+# C1 (hiz, 2026-11-25): iki asamada asama 1 latent'i yazdiktan sonra ses VAE + bellege sigmayan (karoya dusen) VAE'yi kosar; o cikti ATILIR
+# (gecerli video asama 2'den). Latent dosyasi TAM yazilip kapandiysa asama 1 sureci sonlandirilir. Latent baytlari degismez. Kapatmak: VT_ERKEN_CIKIS=0.
+# Tamlik olcutu: dosya bu asamada yazildi + baslik 'SDLAT001' + boyut = 12 + 8*ndim + 4*carpim(sekil) + tek basina (paylasimsiz) acilabiliyor (yazan kapatmis).
+function Latent-Tam([string]$Yol, [datetime]$Sonra) {
+    try {
+        if (-not (Test-Path -LiteralPath $Yol)) { return $false }
+        $fi = Get-Item -LiteralPath $Yol
+        if ($fi.LastWriteTime -lt $Sonra -or $fi.Length -lt 1MB) { return $false }
+        $fs = [IO.File]::Open($Yol, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+        try {
+            $br = New-Object IO.BinaryReader($fs)
+            if ([Text.Encoding]::ASCII.GetString($br.ReadBytes(8)) -ne 'SDLAT001') { return $false }
+            $nd = $br.ReadInt32(); if ($nd -lt 1 -or $nd -gt 8) { return $false }
+            [long]$carpim = 1; for ($i = 0; $i -lt $nd; $i++) { $d = $br.ReadInt64(); if ($d -lt 1) { return $false }; $carpim *= $d }
+            return ($fs.Length -eq (12 + 8 * $nd + 4 * $carpim))
+        } finally { $fs.Dispose() }
+    } catch { return $false }
+}
+function Asama-Kos([string]$Etiket, $EnvHash, [string]$ErkenLatent = '') {
     $out = Join-Path $Dizin ("ham_out_{0}{1}.txt" -f $Ad, $Etiket); $err = Join-Path $Dizin ("ham_err_{0}{1}.txt" -f $Ad, $Etiket)
     $eski = @{}
     foreach ($k in $EnvHash.Keys) { $eski[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $EnvHash[$k]) }
@@ -242,6 +325,11 @@ function Asama-Kos([string]$Etiket, $EnvHash) {
             $smi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
             if ($smi) { $m = 0; if ([int]::TryParse((& nvidia-smi.exe --query-gpu=memory.used --format=csv,noheader,nounits 2>$null | Select-Object -First 1), [ref]$m) -and $m -gt $script:VramTepe) { $script:VramTepe = $m } }
             if (Test-Path -LiteralPath $DurDosya) { & taskkill.exe /T /F /PID $sp.Id | Out-Null; Write-Output "DURDU (DUR dosyasi) asama$Etiket"; exit 2 }
+            if ($ErkenLatent -and -not $sp.HasExited -and (Latent-Tam $ErkenLatent $t0)) {
+                & taskkill.exe /T /F /PID $sp.Id | Out-Null; $sp.WaitForExit(); $script:ErkenCikti = $true
+                Write-Host ("bilgi: asama$Etiket latent tam yazildi ({0:N0} sn); atilacak VAE kosulmadan surec sonlandirildi (VT_ERKEN_CIKIS=0 ile kapanir)" -f ((Get-Date) - $t0).TotalSeconds)
+                return 0
+            }
             if (((Get-Date) - $t0).TotalMinutes -gt $TavanDk) { & taskkill.exe /T /F /PID $sp.Id | Out-Null; throw "[VT-E-TAVAN] TAVAN: asama$Etiket $TavanDk dk'yi asti, kesildi (uzun kosu icin -TavanDk arttirin)" }
         }
         $sp.WaitForExit(); $kod = $sp.ExitCode
@@ -277,10 +365,12 @@ function Vram-Ipucu {
         $p = Join-Path $Dizin $n
         if ((Test-Path -LiteralPath $p) -and (Select-String -LiteralPath $p -Pattern 'failed during weight preparation|ALLOC_FAILED|cannot make enough memory|out of memory|vae decode compute failed|need [0-9.]+ ?MB.{0,60}budget' -Quiet)) { $bulundu = $true }
     }
+    if ($script:VramTepe -gt 0 -or $script:VramBas -ge 0) { Write-Output ("VRAM (kosu basarisiz; nvidia-smi, tum kart, 5 sn ornek): baslangic kullanimi {0} MiB, tepe {1} MiB, toplam {2} MiB" -f $script:VramBas, $script:VramTepe, $script:VramTop) }   # #24: basarisiz kosuda da gorunsun
     if ($bulundu) {
         Write-Output '[VT-E-VRAM] VRAM yetmedi olabilir (kesin degil): logda bellek ayirma/agirlik hazirlama hatasi var.'
         Write-Output '  Once: diger uygulamalari ve ikinci ekrani kapatin, yeniden deneyin (ekran yuku VRAM tepesini artirir).'
-        if ($Kare - 17 -ge 56) { Write-Output ("  Olmazsa daha kisa deneyin: -Kare {0} (56..$KareSabit, 17k+5 gridi). Ayrinti: docs\SIK_HATALAR.md A.1" -f ($Kare - 17)) }
+        if ($GpuTop -ge $OrtaKartUstMiB) { Write-Output '  Bu kart buyuk (11 GB ve ustu): once baslangic VRAM kullanimini dusurun (tarayici, sohbet uygulamalari, widget); kare azaltmak son care (12 GB kartlarda 209 kare sigdigi bildirildi [kullanici bildirdi, issue #23, issue #24]). Ayrinti: docs\SIK_HATALAR.md A.1' }
+        elseif ($Kare - 17 -ge 56) { Write-Output ("  Olmazsa daha kisa deneyin: -Kare {0} (56..$KareSabit, 17k+5 gridi). Ayrinti: docs\SIK_HATALAR.md A.1" -f ($Kare - 17)) }
         else { Write-Output '  Ayrinti: docs\SIK_HATALAR.md A.1 (bu kare sayisindan daha kisasi onerilmiyor)' }
     }
 }
@@ -311,19 +401,20 @@ try {
     if ($GpuCc -lt 0 -and $Kare -ge 141 -and -not $env:GGML_CUDA_CUBLAS_COMPUTE_TYPE) { Write-Output 'bilgi: GPU compute capability okunamadi (eski surucu ya da nvidia-smi yok): f32 ayari yapilmadi. RTX 20xx ve ustu kartta 141+ karede video siyah cikarsa GGML_CUDA_CUBLAS_COMPUTE_TYPE=f32 ayarlayip yeniden deneyin (docs\SIK_HATALAR.md).' }
     if ($TekAsama -and $EndImg -and $KucukKart) { Write-Output 'UYARI: -TekAsama + -EndImg 8 GB alti kartta: ilk+son kare tek asamada 56 karede bile VRAM''e sigmadi [olctum 1050 Ti]; -TekAsama olmadan calistirin (iki asama 56 ve 175 karede gecti).' }
     if ($TekAsama -and $Jeton -gt 7680) { Write-Output 'bilgi: -TekAsama: iki asama elle kapatildi; 4 GB kartta bu uzunlukta VAE bellege sigmayabilir (log karolu geri-dususu gosterirse cikti GECERSIZ sayilir).' }
-    if (-not $Standart) { Write-Output ("bilgi: {0}x{1} standart disi boyut (olculen ve bayt kanitli tek boyut 640x384; bu boyut 4 GB'da denenmedi)" -f $W, $H) }
+    if (-not $Standart -and -not $ProfilAd) { Write-Output ("bilgi: {0}x{1} standart disi boyut (olculen ve bayt kanitli tek boyut 640x384; bu boyut 4 GB'da denenmedi)" -f $W, $H) }
     if (Test-Path -LiteralPath $Cikti) { Remove-Item -LiteralPath $Cikti -Force }   # eski avi basari sayilmasin
-    $k1 = Asama-Kos '_a1' $Env1
+    $script:ErkenCikti = $false
+    $k1 = $(if ($IkiAsama -and $env:VT_ERKEN_CIKIS -ne '0') { Asama-Kos '_a1' $Env1 $Latent } else { Asama-Kos '_a1' $Env1 })
     if ($IkiAsama) {
-        if (-not (Test-Path -LiteralPath $Latent) -or (Get-Item -LiteralPath $Latent).Length -lt 1MB) { throw "[VT-E-LATENT] asama 1 latent yazmadi (cikis $k1); ham_err_${Ad}_a1.txt'e bakin" }
+        if (-not (Test-Path -LiteralPath $Latent) -or (Get-Item -LiteralPath $Latent).Length -lt 1MB) { throw "[VT-E-LATENT] asama 1 latent yazmadi (cikis $k1; cikis -1073740791 / GGML_ASSERT offset 1<<30 ise is motorun yama sinirini astiysa: daha kucuk boyut ya da kare deneyin); ham_err_${Ad}_a1.txt'e bakin" }
         Write-Output ("asama 1 tamam (latent {0:N1} MB), asama 2 (ayri surec VAE) basliyor" -f ((Get-Item -LiteralPath $Latent).Length / 1MB))
         if (Test-Path -LiteralPath $Cikti) { Remove-Item -LiteralPath $Cikti -Force }
         $k2 = Asama-Kos '_a2' $Env2
         if ($k2 -ne 0) { Write-Output "UYARI: asama 2 cikis kodu '$k2' (tek basina basari olcutu degil; avi + kare sayisi + log denetlenir)" }
-        if (-not (Log-Temiz '_a2')) { throw "[VT-E-TILING] asama 2 logunda karolu VAE geri-dususu ya da bellek hatasi: cikti GECERSIZ" }
+        if (-not (Log-Temiz '_a2')) { throw "[VT-E-TILING] asama 2 logunda karolu VAE geri-dususu ya da bellek hatasi (karolu VAE calismamis olabilir; bellek hatasiysa [VT-E-VRAM] satirina bakin): cikti GECERSIZ" }
     } else {
         if ($k1 -ne 0) { Write-Output "UYARI: sd-cli cikis kodu '$k1' (tek basina basari olcutu degil; avi + kare sayisi + log denetlenir)" }
-        if (-not (Log-Temiz '_a1')) { throw "[VT-E-TILING] logda karolu VAE geri-dususu ya da bellek hatasi: cikti GECERSIZ" }
+        if (-not (Log-Temiz '_a1')) { throw "[VT-E-TILING] logda karolu VAE geri-dususu ya da bellek hatasi (karolu VAE calismamis olabilir; bellek hatasiysa [VT-E-VRAM] satirina bakin): cikti GECERSIZ" }
     }
     if (-not (Test-Path -LiteralPath $Cikti) -or (Get-Item -LiteralPath $Cikti).Length -lt 10KB) { throw "[VT-E-CIKTI] cikti dosyasi yok ya da cok kucuk: $Cikti" }
     # BASARI OLCUTU (birlikte): avi var + kare sayisi + log temiz (+ VRAM tepe uyarisi); cikis kodu tek basina olcut degil. [tasarim, gercek kosuda gorulecek]

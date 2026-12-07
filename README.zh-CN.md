@@ -10,6 +10,8 @@
 
 > **30 秒速览：** 一张 4 GB 显卡即可单次生成 209 帧（8.7 秒）的 MiniMax H3 视频。已在一台机器（GTX 1050 Ti 4 GB）上验证；在空文件夹中完整安装 `kur.ps1` 的全流程尚未端到端验证 [实测: 使用 release 二进制，经 `uret.ps1` 生成 209 帧，运行 U209；latent 与开发版构建的运行逐字节一致；视频中的帧和音频一致，文件 sha 因容器不同而不同；证据由作者保存，不在本仓库中]；使用 `-InitImg`（图生视频）时最多 192 帧（8.0 秒）[实测: 运行 B192]；209 帧约需 57 分钟，默认时间上限为 80 分钟 [实测: 运行 U209]；下面的 3 个步骤就是运行方法。
 
+> **正在使用 AI 编程代理（Codex、Claude Code、Gemini、Cursor）吗？** 把下面这一句话交给它：“读完 `AGENTS_HIZLI.md`，先运行 `scripts\tani.ps1`，把进度记在 `DURUM.md` 里；在删除或移动任何东西、更改系统 Python 或 PATH、降低任何质量设置、或替我接受模型许可证之前，必须先问我。”代理会诊断这台电脑、写出检查清单，并在每个决定处询问你；模型许可证始终由你自己决定。
+
 VideoTurko：一套 stable-diffusion.cpp 内存补丁与运行方案，让 4 GB 的 GTX 1050 Ti 也能运行 MiniMax H3 文生视频（text-to-video），单次最多 209 帧（8.7 秒）；图生视频（image-to-video，`-InitImg`）最多 192 帧（8.0 秒）（209 帧已通过字节链验证；在 56 帧和 141 帧的检查中，与未打补丁的运行逐字节一致）。
 
 ## 快速开始（Windows，3 步）
@@ -31,7 +33,7 @@ VideoTurko：一套 stable-diffusion.cpp 内存补丁与运行方案，让 4 GB 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` 遵循 17k+5 网格（56、73、... 192、209）；默认 209（8.7 秒），也是我们覆盖的最长长度。VAE 在单独的进程中运行，从不分块 [使用 release 二进制，经 `uret.ps1` 真实运行引擎，VAE 在单独进程中，运行 U209 通过]。
+   `-Kare` 遵循 17k+5 网格（39、56、73、... 192、209）；默认 209（8.7 秒），也是我们覆盖的最长长度。VAE 在单独的进程中运行，从不分块 [使用 release 二进制，经 `uret.ps1` 真实运行引擎，VAE 在单独进程中，运行 U209 通过]。
 
    提示词写法指南：[`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md)（一镜到底的写法、等长的时间段、两个完整示例）。
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## 可选的速度配置(速度包;默认关闭)
+以下内容都不会改变默认运行(640x384、209 帧、在我们的显卡上 3414 秒)。它们是默认之外三个已测量的单元格,每个都是 `uret.ps1` 的一个命名配置;需要速度包引擎(发布版引擎加补丁 0021、0023、0024,均默认关闭:`docs/YAMALAR.md`)。用 `scripts\kur.ps1 -HizPaketi` 安装(本地 zip 可配合 `-MotorZip` 使用),然后加上 `-Profil <name>`;`-Kuru` 会打印将要运行的内容。速度包将随 v0.1.4 版本发布。
+
+| 配置 | 尺寸、长度 | 在 GTX 1050 Ti 4 GB 上的总时间 | 状态 |
+|---|---|---|---|
+| (无,默认) | 640x384,最多 209 帧(8.7 秒) | 209 帧:3414 秒 | 已验证,未改变 |
+| `yuksek832` | 832x480,141 帧(5.9 秒) | 约 55-56 分钟 | 可用,两条提示词 [实测] |
+| `yuksek832 -Kare 124` | 832x480,124 帧(5.2 秒) | 约 45-46 分钟,无需速度标志 | 可用,两条提示词 [实测] |
+| `yuksek896` | 896x512,124 帧(5.2 秒) | 约 56-57.5 分钟 | 可用,两条提示词 [实测] |
+| `uzun260` | 640x384,260 帧(10.8 秒) | 约 71 分钟 [实测:通过 `uret.ps1` 端到端 70.7 分钟,含提前退出;不含提前退出为 78 分钟] | 运行时接近内存上限;提示词已测至约 2000 个字符 |
+
+- **余量很窄:** 在 832x480 x 141 时,内存门只留下个位数 MB 的余量(两次完整运行分别为 5.7 和 6.8 MB)。两条长提示词(1520 和 2041 个字符)只通过读取步骤 1 和步骤 2 一部分的门来检查,没有完整运行:余量为 10.9 和 4.0 MB。任何其他占用显卡内存的进程(浏览器、第二块显示器)都可能让它失败;这时请用 `-Kare 124` 或默认尺寸 [实测,GTX 1050 Ti 4 GB]。
+- **`uzun260` 运行时接近内存上限:** VRAM 峰值 4096 MiB 中的 3861-3903 MiB。三次完整运行(两个场景);共享内存用量增加了 28 到 61 MiB (上限 68 MiB)。提示词在完整运行中测到 1403 个字符,通过关卡读取测到 2009 个字符;在 2527 个字符时超出了共享内存上限。这个长度没有用于字节一致比对的关闭标志的参考。请关闭其他使用 GPU 的程序;如果运行失败,请使用默认的 209 帧。补丁 0023 只对这一个单元格接受。
+- **不提供:** 832x480 在 158 帧时随附补丁放不下(第 2 步闸门缺约 280 MB);175 帧只做了闸门读数(第一个块缺约 275 MB,没有完整运行)。该配置只提供 141 帧。其他尺寸和帧数会被 `-Profil` 拒绝(请用默认路径)。
+- 默认质量不受影响:6 步,cfg 1,无分块 VAE,17k+5 帧。在标志开启的地方,在关闭标志的运行能放下的尺寸上,输出已与关闭标志的视频逐字节比对(`docs/YAMALAR.md`);在 832x480 x 141 和 896x512 x 124 时关闭标志的运行放不下,所以那里的一致性依据最接近的单元格,而不是直接比对 [实测,已读]。
+- 两阶段运行的阶段 1 现在在潜变量文件完整时立即结束(`VT_ERKEN_CIKIS=0` 可将其关闭)。
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Needs: an NVIDIA driver (`nvidia-smi` works; 4 GB of VRAM or more), the CUDA Too
 3. 纹理归一化噪声，`scripts/doku_norm.py`（本仓库的版本）：N = 残差中值 / Sobel 纹理，每 6 帧取一次。**尺度说明：** 在这个版本中，10 个已测量的片段得到 N = 0.034-0.052（表见 `docs/KAPILAR.md`；F192/F209V2 的最后四分之一达到 0.062），额外门禁的阈值是 N <= 0.065。另一种实现在同样的片段上测得 0.028-0.036，所以不同版本之间的阈值“不能”互换。在非常细的纹理（成行的草地纹理）上，干净画面的 N 为 0.075，所以阈值要按场景类别来定。推荐使用稳健的高频估计量作为额外门禁（sigma-HH <= 1.5；干净画面为 0.74-1.19，加入 s=2 的噪声后为 2.2-3.0）。
 
 范围：VideoTurko 针对的是单次生成（最多 209 帧，约 8.7 秒）。我们自己的拼接测试出现了可见接缝（场景无法干净地延续），因此更长的影片不属于我们验证的内容。拼接可参考社区指南 `docs/KLIP_ZINCIRI.md` 和我们仅用 CPU 的辅助脚本 `scripts/zincir.py`（`plan`、`son-kare`、`bagla`；它从不启动引擎）；拼接影片的质量我们没有测量 [未尝试]，请用眼睛并配合 `scripts/dikis_denetim.py` 检查每一处接缝。
-设置由你自己决定：209 帧是我们在 4 GB 显卡上测试过的默认值，不是你必须遵守的上限。可以在 17k+5 网格（56、73、... 192、209；见 `docs/KURULUM.md`）上任选帧数，也可以随意更改提示词、种子、分辨率或任何参数。更短的片段需要更少的内存和时间；更大的 GPU 也许能容纳更多。
+设置由你自己决定：209 帧是我们在 4 GB 显卡上测试过的默认值，不是你必须遵守的上限。可以在 17k+5 网格（39、56、73、... 192、209；见 `docs/KURULUM.md`）上任选帧数，也可以随意更改提示词、种子、分辨率或任何参数。更短的片段需要更少的内存和时间；更大的 GPU 也许能容纳更多。
 
 ## 模型许可证警告
 **VideoTurko 只包含补丁和脚本（MIT）；使用模型及其输出的人，须自行对 MiniMax 许可证负责。** 这不构成法律意见。下面按编号概述 MiniMax H3 Community License（2026 年 8 月 2 日）的各项条款，具有约束力的是许可证本身：https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Needs: an NVIDIA driver (`nvidia-smi` works; 4 GB of VRAM or more), the CUDA Too
 - **clean-root 测试待完成：** 安装和运行脚本尚未仅按这些说明从空文件夹验证过；当该测试（包括与基准的 56 帧字节比较）记录完成后，本节会随之更新。
 - 这里不附带任何生成的视频。
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

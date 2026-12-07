@@ -10,6 +10,8 @@ Tłumaczenia podążają za tym angielskim README. Jeśli tłumaczenie się ró�
 
 > **W 30 sekund:** karta graficzna z 4 GB pamięci może w jednym przebiegu wygenerować wideo MiniMax H3 o długości 209 klatek (8.7 s): sprawdzone na jednym komputerze (GTX 1050 Ti 4 GB; pełna instalacja `kur.ps1` w pustym folderze nie została jeszcze sprawdzona od początku do końca) [zmierzone: 209 klatek na binarce wydaniowej przez `uret.ps1`, przebieg U209; latent identyczny bajt w bajt z przebiegiem na kompilacji deweloperskiej; klatki i dźwięk w wideo identyczne, sha pliku różni się z powodu kontenera; dowody przechowują autorzy, nie ma ich w tym repozytorium]; z `-InitImg` (obraz do wideo) co najwyżej 192 klatki (8.0 s) [zmierzone: przebieg B192]; 209 klatek liczy się około 57 min, domyślny limit czasu to 80 min [zmierzone: przebieg U209]; jak to uruchomić, pokazują 3 kroki poniżej.
 
+> **Używasz agenta programistycznego AI (Codex, Claude Code, Gemini, Cursor)?** Daj mu to jedno zdanie: „Przeczytaj `AGENTS_HIZLI.md` do końca, najpierw uruchom `scripts\tani.ps1`, postępy zapisuj w `DURUM.md` i zapytaj mnie, zanim cokolwiek usuniesz lub przeniesiesz, zmienisz systemowy Python albo PATH, obniżysz ustawienie jakości lub zaakceptujesz za mnie licencję modelu.” Agent zdiagnozuje ten komputer, napisze listę kontrolną i przy każdej decyzji zapyta Ciebie; licencja modelu pozostaje Twoją decyzją.
+
 VideoTurko: łatki pamięci do stable-diffusion.cpp oraz przepisy na uruchomienie MiniMax H3 (tekst do wideo) na 4-gigabajtowej GTX 1050 Ti, do 209 klatek (8.7 s) w jednym przebiegu; obraz do wideo (`-InitImg`) do 192 klatek (8.0 s) (209 klatek potwierdzone łańcuchem sprawdzeń bajtowych; przy sprawdzeniach na 56 i 141 klatkach wynik był identyczny bajt w bajt z przebiegiem bez łatek).
 
 ## Szybki start (Windows, 3 kroki)
@@ -31,7 +33,7 @@ VideoTurko: łatki pamięci do stable-diffusion.cpp oraz przepisy na uruchomieni
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` podąża za siatką 17k+5 (56, 73, ... 192, 209); domyślnie 209 (8.7 s), najdłuższa długość, jaką obejmujemy. VAE działa w osobnym procesie i nigdy nie używa kafelkowania [prawdziwy przebieg silnika przez `uret.ps1` na binarce wydaniowej, VAE w osobnym procesie, zaliczony w przebiegu U209].
+   `-Kare` podąża za siatką 17k+5 (39, 56, 73, ... 192, 209); domyślnie 209 (8.7 s), najdłuższa długość, jaką obejmujemy. VAE działa w osobnym procesie i nigdy nie używa kafelkowania [prawdziwy przebieg silnika przez `uret.ps1` na binarce wydaniowej, VAE w osobnym procesie, zaliczony w przebiegu U209].
 
    Przewodnik pisania promptu: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (wzorzec jednego ciągłego ujęcia, równe odcinki czasu, dwa pełne przykłady).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Opcjonalne profile szybkości (pakiet szybkości; domyślnie wyłączone)
+Nic poniżej nie zmienia domyślnego uruchomienia (640x384, 209 klatek, 3414 s na naszej karcie). To trzy zmierzone komórki poza nim, każda jako nazwany profil `uret.ps1`; wymagają silnika pakietu szybkości (silnik z wydania plus łatki 0021, 0023, 0024, wszystkie domyślnie wyłączone: `docs/YAMALAR.md`). Zainstaluj go poleceniem `scripts\kur.ps1 -HizPaketi` (lokalny zip działa z `-MotorZip`), a następnie dodaj `-Profil <name>`; `-Kuru` wypisuje, co zostałoby uruchomione. Pakiet szybkości zostanie opublikowany z wydaniem v0.1.4.
+
+| Profil | Rozmiar, długość | Całkowity czas na GTX 1050 Ti 4 GB | Status |
+|---|---|---|---|
+| (brak, domyślny) | 640x384, do 209 klatek (8,7 s) | 209 klatek: 3414 s | zweryfikowane, bez zmian |
+| `yuksek832` | 832x480, 141 klatek (5,9 s) | około 55-56 min | użyteczne, dwa prompty [zmierzone] |
+| `yuksek832 -Kare 124` | 832x480, 124 klatek (5,2 s) | około 45-46 min, bez flagi przyspieszającej | użyteczne, dwa prompty [zmierzone] |
+| `yuksek896` | 896x512, 124 klatek (5,2 s) | około 56-57,5 min | użyteczne, dwa prompty [zmierzone] |
+| `uzun260` | 640x384, 260 klatek (10,8 s) | około 71 min [zmierzone: 70,7 min od początku do końca przez `uret.ps1`, z wczesnym wyjściem; 78 min bez niego] | działa blisko limitu pamięci; prompt zmierzono do około 2000 znaków |
+
+- **Wąski margines:** przy 832x480 x 141 bramka pamięci zostawia jednocyfrowy zapas w MB (5,7 i 6,8 MB w dwóch pełnych uruchomieniach). Dwa długie prompty (1520 i 2041 znaków) sprawdzono tylko przez odczyt bramki dla kroku 1 i części kroku 2, bez pełnego uruchomienia: zapas 10,9 i 4,0 MB. Każdy inny proces zajmujący pamięć karty (przeglądarka, drugi monitor) może spowodować błąd; wtedy użyj `-Kare 124` lub rozmiaru domyślnego [zmierzone, GTX 1050 Ti 4 GB].
+- **`uzun260` działa blisko limitu pamięci:** szczyt VRAM 3861-3903 z 4096 MiB. Trzy pełne uruchomienia (dwie sceny); zużycie pamięci współdzielonej wzrosło o 28 do 61 MiB przy limicie 68 MiB. Prompty zmierzono do 1403 znaków w pełnych uruchomieniach i do 2009 znaków odczytem bramki; przy 2527 znakach limit pamięci współdzielonej został przekroczony. Dla tej długości nie ma odniesienia bez flag dla równości bajtowej. Zamknij inne programy używające GPU; jeśli uruchomienie się nie powiedzie, użyj domyślnych 209 klatek. Łatka 0023 jest przyjęta tylko dla tej jednej komórki.
+- **Nieoferowane:** 832x480 przy 158 klatkach nie mieści się z dołączonymi łatkami (przy bramce kroku 2 brakuje ok. 280 MB); 175 klatek sprawdzono jedynie odczytem bramki (w pierwszym bloku brakowało ok. 275 MB, bez pełnego przebiegu). Profil oferuje tylko 141 klatek. Inne rozmiary i liczby klatek są odrzucane przez `-Profil` (użyj ścieżki domyślnej).
+- Domyślna jakość pozostaje nietknięta: 6 kroków, cfg 1, VAE bez kafelków, 17k+5 klatek. Tam, gdzie flagi są włączone, wynik porównano bajt po bajcie z wideo bez flag w rozmiarach, w których uruchomienie bez flag się mieści (`docs/YAMALAR.md`); przy 832x480 x 141 i 896x512 x 124 uruchomienie bez flag się nie mieści, więc równość opiera się tam na najbliższych komórkach, nie na bezpośrednim porównaniu [zmierzone, przeczytane].
+- Etap 1 uruchomienia dwuetapowego kończy się teraz, gdy tylko plik latentny jest kompletny (`VT_ERKEN_CIKIS=0` to wyłącza).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Ta kontrola nie sprawdza spójności ruchu (skoków skali lub położenia obiekt
 3. Szum znormalizowany względem tekstury, `scripts/doku_norm.py` (wersja z tego repozytorium): N = mediana residuum / tekstura Sobela, co 6. klatka. **Uwaga o skali:** w tej wersji 10 zmierzonych klipów daje N = 0.034-0.052 (tabela w `docs/KAPILAR.md`; w ostatniej ćwiartce F192/F209V2 dochodzi do 0.062), a próg dodatkowej kontroli to N <= 0.065. Inna implementacja na tych samych klipach dała 0.028-0.036, więc progi NIE są wymienne między wersjami. Na bardzo drobnych teksturach (rzędy trawy) czyste N wynosiło 0.075, więc próg ustala się dla każdej rodziny scen. Zalecana dodatkowa kontrola: odporny estymator wysokich częstotliwości (sigma-HH <= 1.5; czyste klipy 0.74-1.19, dodany szum s=2 daje 2.2-3.0).
 
 Zakres: VideoTurko dotyczy JEDNEGO przebiegu (do 209 klatek, około 8,7 s). Nasz własny test łączenia pokazał widoczne łączenia (scena nie kontynuuje się czysto), więc dłuższe filmy nie należą do tego, co weryfikujemy. Do łączenia służy przewodnik społeczności `docs/KLIP_ZINCIRI.md` i nasze narzędzie tylko na CPU `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; nigdy nie uruchamia silnika); jakości połączonych filmów nie mierzyliśmy [nie próbowano], więc sprawdzaj każde łączenie okiem i za pomocą `scripts/dikis_denetim.py`.
-Ustawienia są Twoje: 209 klatek to nasza sprawdzona wartość domyślna na karcie 4 GB, a nie limit, którego musisz przestrzegać. Wybierz dowolną liczbę klatek z siatki 17k+5 (56, 73, ... 192, 209; zob. `docs/KURULUM.md`), zmieniaj prompt, seed, rozdzielczość czy dowolną flagę według uznania. Krótsze klipy wymagają mniej pamięci i czasu; większe GPU mogą pomieścić więcej.
+Ustawienia są Twoje: 209 klatek to nasza sprawdzona wartość domyślna na karcie 4 GB, a nie limit, którego musisz przestrzegać. Wybierz dowolną liczbę klatek z siatki 17k+5 (39, 56, 73, ... 192, 209; zob. `docs/KURULUM.md`), zmieniaj prompt, seed, rozdzielczość czy dowolną flagę według uznania. Krótsze klipy wymagają mniej pamięci i czasu; większe GPU mogą pomieścić więcej.
 
 ## Ostrzeżenie o licencji modelu
 **VideoTurko zawiera wyłącznie łatki i skrypty (MIT); kto używa modelu i jego wyników, sam odpowiada za przestrzeganie licencji MiniMax.** To nie jest porada prawna. Poniżej klauzule MiniMax H3 Community License (2 sierpnia 2026) w streszczeniu, z numerami; wiążąca jest sama licencja: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Nazwy przebiegów używane w nawiasach (nasze własne nazwy, nie pliki tego repo
 - **Test w czystym folderze przed nami:** skrypty instalacji i uruchomienia nie zostały jeszcze sprawdzone z pustego folderu wyłącznie według tej instrukcji; sekcja zostanie zaktualizowana, gdy test (łącznie z bajtowym porównaniem 56 klatek z wzorcem) zostanie zapisany.
 - Wygenerowane wideo nie są tu dostarczane.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

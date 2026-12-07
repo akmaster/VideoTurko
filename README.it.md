@@ -10,6 +10,8 @@ Le traduzioni seguono questo README in inglese. Se una traduzione differisce o �
 
 > **In 30 secondi:** una scheda video da 4 GB può generare un video MiniMax H3 da 209 fotogrammi (8,7 s) in un solo passaggio: verificato su una sola macchina (GTX 1050 Ti da 4 GB; l'installazione completa con `kur.ps1` in una cartella vuota non è ancora stata verificata da un capo all'altro) [misurato: 209 fotogrammi con il binario della versione pubblicata tramite `uret.ps1`, esecuzione U209; latente identico byte per byte a quello dell'esecuzione con il binario di sviluppo; fotogrammi e audio identici nel video, lo sha del file differisce a causa del contenitore; le prove sono conservate dagli autori, non sono in questo repository]; con `-InitImg` (da immagine a video) al massimo 192 fotogrammi (8,0 s) [misurato: esecuzione B192]; 209 fotogrammi richiedono circa 57 min, il limite di tempo predefinito è di 80 min [misurato: esecuzione U209]; i 3 passaggi qui sotto spiegano come eseguirlo.
 
+> **Usa un agente di programmazione IA (Codex, Claude Code, Gemini, Cursor)?** Gli dia questa sola frase: «Leggi `AGENTS_HIZLI.md` fino in fondo, esegui prima `scripts\tani.ps1`, tieni traccia dei progressi in `DURUM.md` e chiedimi prima di eliminare o spostare qualcosa, cambiare il Python di sistema o il PATH, abbassare un'impostazione di qualità o accettare la licenza del modello al posto mio.» L'agente diagnosticherà questo PC, scriverà una lista di controllo e le chiederà conferma a ogni decisione; la licenza del modello resta una sua decisione.
+
 VideoTurko: patch di memoria per stable-diffusion.cpp e ricette per eseguire MiniMax H3 da testo a video su una GTX 1050 Ti da 4 GB, fino a 209 fotogrammi (8,7 s) in un solo passaggio; da immagine a video (`-InitImg`) fino a 192 fotogrammi (8,0 s) (209 fotogrammi verificati con una catena di byte; identico byte per byte all'esecuzione senza patch nei controlli a 56 e 141 fotogrammi).
 
 ## Avvio rapido (Windows, 3 passaggi)
@@ -31,7 +33,7 @@ VideoTurko: patch di memoria per stable-diffusion.cpp e ricette per eseguire Min
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` segue la griglia 17k+5 (56, 73, ... 192, 209); il valore predefinito è 209 (8,7 s), la durata più lunga che copriamo. Il VAE gira in un processo separato, mai a tasselli (tiling) [un'esecuzione reale del motore tramite `uret.ps1` con il binario della versione pubblicata, VAE in processo separato, è riuscita nell'esecuzione U209].
+   `-Kare` segue la griglia 17k+5 (39, 56, 73, ... 192, 209); il valore predefinito è 209 (8,7 s), la durata più lunga che copriamo. Il VAE gira in un processo separato, mai a tasselli (tiling) [un'esecuzione reale del motore tramite `uret.ps1` con il binario della versione pubblicata, VAE in processo separato, è riuscita nell'esecuzione U209].
 
    Guida alla scrittura del prompt: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (schema di un’unica ripresa continua, segmenti di tempo uguali, due esempi completi).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Profili di velocità opzionali (pacchetto velocità; disattivati di default)
+Nulla di quanto segue cambia l’esecuzione predefinita (640x384, 209 fotogrammi, 3414 s sulla nostra scheda). Sono tre celle misurate oltre di essa, ciascuna un profilo con nome di `uret.ps1`; richiedono il motore del pacchetto velocità (il motore della release più le patch 0021, 0023 e 0024, tutte disattivate di default: `docs/YAMALAR.md`). Si installa con `scripts\kur.ps1 -HizPaketi` (uno zip locale funziona con `-MotorZip`), poi si aggiunge `-Profil <name>`; `-Kuru` mostra cosa verrebbe eseguito. Il pacchetto velocità viene pubblicato con la versione v0.1.4.
+
+| Profilo | Dimensione, durata | Tempo totale su una GTX 1050 Ti 4 GB | Stato |
+|---|---|---|---|
+| (nessuno, predefinito) | 640x384, fino a 209 fotogrammi (8,7 s) | 209 fotogrammi: 3414 s | verificato, invariato |
+| `yuksek832` | 832x480, 141 fotogrammi (5,9 s) | circa 55-56 min | utilizzabile, due prompt [misurato] |
+| `yuksek832 -Kare 124` | 832x480, 124 fotogrammi (5,2 s) | circa 45-46 min, nessun flag di velocità necessario | utilizzabile, due prompt [misurato] |
+| `yuksek896` | 896x512, 124 fotogrammi (5,2 s) | circa 56-57,5 min | utilizzabile, due prompt [misurato] |
+| `uzun260` | 640x384, 260 fotogrammi (10,8 s) | circa 71 min [misurato: 70,7 min da capo a fondo tramite `uret.ps1`, con l’uscita anticipata; 78 min senza] | funziona vicino al limite di memoria; prompt misurato fino a circa 2000 caratteri |
+
+- **Margine stretto:** a 832x480 x 141 la porta di memoria lascia un margine di una sola cifra in MB (5,7 e 6,8 MB nelle due esecuzioni complete). Due prompt lunghi (1520 e 2041 caratteri) sono stati controllati solo leggendo la porta per il passo 1 e parte del passo 2, senza esecuzione completa: margine di 10,9 e 4,0 MB. Qualsiasi altro processo che occupi la memoria della scheda (browser, secondo schermo) può farla fallire; in tal caso usare `-Kare 124` o la dimensione predefinita [misurato, GTX 1050 Ti 4 GB].
+- **`uzun260` funziona vicino al limite di memoria:** picco di VRAM 3861-3903 su 4096 MiB. Tre esecuzioni complete (due scene); l’uso di memoria condivisa è aumentato da 28 a 61 MiB contro un limite di 68 MiB. I prompt sono stati misurati fino a 1403 caratteri nelle esecuzioni complete e fino a 2009 caratteri con la lettura del gate; a 2527 caratteri il limite della memoria condivisa è stato superato. Non esiste un riferimento senza flag per l’uguaglianza byte per byte a questa lunghezza. Chiuda gli altri programmi che usano la GPU; se un’esecuzione fallisce, usi i 209 fotogrammi predefiniti. La patch 0023 è accettata solo per questa cella.
+- **Non offerto:** 832x480 a 158 fotogrammi non ci sta con le patch fornite (al cancello del passo 2 mancano circa 280 MB); 175 fotogrammi è stato esaminato solo leggendo il cancello (nel primo blocco mancavano circa 275 MB, nessuna esecuzione completa). Il profilo offre solo 141 fotogrammi. Altre dimensioni e numeri di fotogrammi sono rifiutati da `-Profil` (usare il percorso predefinito).
+- La qualità predefinita è intatta: 6 passi, cfg 1, VAE senza tile, 17k+5 fotogrammi. Dove i flag sono attivi, l’output è stato confrontato byte per byte con il video senza flag alle dimensioni in cui l’esecuzione senza flag ci sta (`docs/YAMALAR.md`); a 832x480 x 141 e 896x512 x 124 l’esecuzione senza flag non ci sta, quindi lì l’uguaglianza poggia sulle celle più vicine, non su un confronto diretto [misurato, letto].
+- La fase 1 di un’esecuzione in due fasi ora termina appena il file latente è completo (`VT_ERKEN_CIKIS=0` lo disattiva).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Questo controllo non verifica la coerenza del movimento (salti di scala o di pos
 3. Rumore normalizzato sulla texture, `scripts/doku_norm.py` (la versione di questo repository): N = residuo mediano / texture di Sobel, ogni 6 fotogrammi. **Nota sulla scala:** in questa versione le 10 clip misurate danno N = 0,034-0,052 (tabella in `docs/KAPILAR.md`; l'ultimo quarto di F192/F209V2 arriva a 0,062) e la soglia del controllo aggiuntivo è N <= 0,065. Un'altra implementazione ha misurato 0,028-0,036 sulle stesse clip, quindi le soglie NON sono intercambiabili tra le versioni. Su texture molto fini (file di erba) l'N pulito era 0,075, quindi la soglia dipende dalla famiglia di scene. Uno stimatore robusto ad alta frequenza (sigma-HH <= 1,5; pulito 0,74-1,19, con rumore aggiunto s=2 dà 2,2-3,0) è il controllo aggiuntivo consigliato.
 
 Ambito: VideoTurko riguarda UN solo passaggio (fino a 209 fotogrammi, circa 8,7 s). Il nostro test di concatenazione ha mostrato giunture visibili (la scena non prosegue in modo pulito), quindi i film più lunghi non fanno parte di ciò che verifichiamo. Per concatenare c’è la guida della community `docs/KLIP_ZINCIRI.md` e il nostro strumento solo CPU `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; non avvia mai il motore); non abbiamo misurato la qualità dei film concatenati [non provato], quindi controlli ogni giuntura a occhio e con `scripts/dikis_denetim.py`.
-Le tue impostazioni sono tue: 209 fotogrammi è il nostro valore predefinito collaudato su una scheda da 4 GB, non un limite che devi usare. Scegli qualsiasi numero di fotogrammi della griglia 17k+5 (56, 73, ... 192, 209; vedi `docs/KURULUM.md`), cambia prompt, seed, risoluzione o qualsiasi opzione come preferisci. Le clip più corte richiedono meno memoria e tempo; GPU più grandi possono reggerne di più.
+Le tue impostazioni sono tue: 209 fotogrammi è il nostro valore predefinito collaudato su una scheda da 4 GB, non un limite che devi usare. Scegli qualsiasi numero di fotogrammi della griglia 17k+5 (39, 56, 73, ... 192, 209; vedi `docs/KURULUM.md`), cambia prompt, seed, risoluzione o qualsiasi opzione come preferisci. Le clip più corte richiedono meno memoria e tempo; GPU più grandi possono reggerne di più.
 
 ## Avviso sulla licenza del modello
 **VideoTurko contiene solo patch e script (MIT); chi usa il modello e i suoi output è responsabile in prima persona della licenza MiniMax.** Non è consulenza legale. Qui sotto sono riassunte, con la numerazione, le clausole della MiniMax H3 Community License (2 agosto 2026); la licenza stessa è vincolante: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Nomi delle esecuzioni usati tra parentesi quadre (nomi nostri, non file di quest
 - **Test in radice pulita in sospeso:** gli script di installazione ed esecuzione non sono ancora stati verificati da una cartella vuota usando solo queste istruzioni; questa sezione sarà aggiornata quando quel test (compreso un confronto byte per byte a 56 fotogrammi con il riferimento) sarà registrato.
 - Qui non viene distribuito alcun video generato.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

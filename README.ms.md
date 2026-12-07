@@ -10,6 +10,8 @@ Terjemahan mengikuti README bahasa Inggeris ini. Jika terjemahan berbeza atau ke
 
 > **Dalam 30 saat:** kad grafik 4 GB boleh menghasilkan video MiniMax H3 sepanjang 209 bingkai (8.7 saat) dalam satu laluan: disahkan pada satu mesin (GTX 1050 Ti 4 GB; pemasangan penuh `kur.ps1` pada folder kosong belum disahkan dari awal hingga akhir) [diukur: 209 bingkai dengan binari keluaran melalui `uret.ps1`, larian U209; latent sama bait demi bait dengan larian binaan pembangunan; bingkai dan audio dalam video sama, sha fail berbeza kerana bekas (container); bukti disimpan oleh penulis, tiada dalam repositori ini]; dengan `-InitImg` (imej ke video) paling banyak 192 bingkai (8.0 saat) [diukur: larian B192]; 209 bingkai mengambil masa kira-kira 57 minit, had masa lalai 80 minit [diukur: larian U209]; 3 langkah di bawah ialah cara menjalankannya.
 
+> **Menggunakan ejen pengekodan AI (Codex, Claude Code, Gemini, Cursor)?** Berikan satu ayat ini kepadanya: “Baca `AGENTS_HIZLI.md` hingga habis, jalankan `scripts\tani.ps1` dahulu, simpan kemajuan anda dalam `DURUM.md`, dan tanya saya sebelum memadam atau memindahkan apa-apa, menukar Python sistem atau PATH, menurunkan sebarang tetapan kualiti, atau menerima lesen model bagi pihak saya.” Ejen akan mendiagnosis PC ini, menulis senarai semak dan bertanya kepada anda pada setiap keputusan; lesen model kekal sebagai keputusan anda.
+
 VideoTurko: tampalan memori stable-diffusion.cpp beserta resipi untuk menjalankan MiniMax H3 text-to-video pada GTX 1050 Ti 4 GB, sehingga 209 bingkai (8.7 saat) dalam satu laluan; image-to-video (`-InitImg`) sehingga 192 bingkai (8.0 saat) (209 bingkai disahkan dengan rantai bait; sama bait dengan larian tanpa tampalan pada semakan 56 dan 141 bingkai).
 
 ## Mula pantas (Windows, 3 langkah)
@@ -31,7 +33,7 @@ VideoTurko: tampalan memori stable-diffusion.cpp beserta resipi untuk menjalanka
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` mengikut grid 17k+5 (56, 73, ... 192, 209); lalai 209 (8.7 saat), panjang terpanjang yang kami liputi. VAE berjalan dalam proses berasingan, tidak pernah dipecahkan kepada jubin (tiling) [larian enjin sebenar melalui `uret.ps1` dengan binari keluaran, VAE proses berasingan, lulus dalam larian U209].
+   `-Kare` mengikut grid 17k+5 (39, 56, 73, ... 192, 209); lalai 209 (8.7 saat), panjang terpanjang yang kami liputi. VAE berjalan dalam proses berasingan, tidak pernah dipecahkan kepada jubin (tiling) [larian enjin sebenar melalui `uret.ps1` dengan binari keluaran, VAE proses berasingan, lulus dalam larian U209].
 
    Panduan menulis prompt: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (corak satu syot berterusan, kepingan masa yang sama panjang, dua contoh lengkap).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## Profil kelajuan pilihan (pek kelajuan; dimatikan secara lalai)
+Tiada satu pun di bawah mengubah larian lalai (640x384, 209 bingkai, 3414 s pada kad kami). Ini tiga sel terukur di luarnya, masing-masing profil bernama bagi `uret.ps1`; semuanya memerlukan enjin pek kelajuan (enjin keluaran ditambah tampalan 0021, 0023, 0024, semuanya dimatikan secara lalai: `docs/YAMALAR.md`). Pasang dengan `scripts\kur.ps1 -HizPaketi` (zip tempatan berfungsi dengan `-MotorZip`), kemudian tambah `-Profil <name>`; `-Kuru` memaparkan apa yang akan dijalankan. Pakej kelajuan diterbitkan bersama keluaran v0.1.4.
+
+| Profil | Saiz, panjang | Jumlah masa pada GTX 1050 Ti 4 GB | Status |
+|---|---|---|---|
+| (tiada, lalai) | 640x384, sehingga 209 bingkai (8.7 s) | 209 bingkai: 3414 s | disahkan, tidak berubah |
+| `yuksek832` | 832x480, 141 bingkai (5.9 s) | kira-kira 55-56 min | boleh digunakan, dua prompt [diukur] |
+| `yuksek832 -Kare 124` | 832x480, 124 bingkai (5.2 s) | kira-kira 45-46 min, tanpa bendera kelajuan | boleh digunakan, dua prompt [diukur] |
+| `yuksek896` | 896x512, 124 bingkai (5.2 s) | kira-kira 56-57.5 min | boleh digunakan, dua prompt [diukur] |
+| `uzun260` | 640x384, 260 bingkai (10.8 s) | kira-kira 71 min [diukur: 70.7 min hujung ke hujung melalui `uret.ps1`, dengan keluar awal; 78 min tanpanya] | berjalan hampir had memori; prompt diukur sehingga kira-kira 2000 aksara |
+
+- **Margin sempit:** pada 832x480 x 141 pintu memori hanya meninggalkan ruang satu digit MB (5.7 dan 6.8 MB dalam dua larian penuh). Dua prompt panjang (1520 dan 2041 aksara) hanya disemak dengan membaca pintu bagi langkah 1 dan sebahagian langkah 2, tidak dijalankan sepenuhnya: ruang 10.9 dan 4.0 MB. Mana-mana proses lain yang memegang memori kad (pelayar, skrin kedua) boleh menyebabkannya gagal; jika begitu gunakan `-Kare 124` atau saiz lalai [diukur, GTX 1050 Ti 4 GB].
+- **`uzun260` berjalan hampir had memori:** puncak VRAM 3861-3903 daripada 4096 MiB. Tiga larian penuh (dua babak); penggunaan memori kongsi meningkat 28 hingga 61 MiB berbanding had 68 MiB. Prompt diukur sehingga 1403 aksara dalam larian penuh dan sehingga 2009 aksara melalui bacaan get; pada 2527 aksara had memori kongsi dilampaui. Tiada rujukan tanpa bendera untuk kesamaan bait pada panjang ini. Tutup program lain yang menggunakan GPU; jika larian gagal, gunakan 209 bingkai lalai. Tampalan 0023 diterima untuk sel ini sahaja.
+- **Tidak ditawarkan:** 832x480 pada 158 bingkai tidak muat dengan tampalan yang disertakan (di get langkah 2 kekurangan kira-kira 280 MB); 175 bingkai hanya diperiksa melalui bacaan get (blok pertama kekurangan kira-kira 275 MB, tiada larian penuh). Profil hanya menawarkan 141 bingkai. Saiz dan bilangan bingkai lain ditolak oleh `-Profil` (gunakan laluan lalai).
+- Kualiti lalai tidak disentuh: 6 langkah, cfg 1, VAE tanpa jubin, 17k+5 bingkai. Di mana bendera dihidupkan, output dibandingkan bait demi bait dengan video tanpa bendera pada saiz yang muat untuk larian tanpa bendera (`docs/YAMALAR.md`); pada 832x480 x 141 dan 896x512 x 124 larian tanpa bendera tidak muat, jadi kesamaan di sana bergantung pada sel terdekat, bukan perbandingan langsung [diukur, dibaca].
+- Peringkat 1 larian dua peringkat kini tamat sebaik sahaja fail laten lengkap (`VT_ERKEN_CIKIS=0` mematikannya).
+
 ## Disk layout and removal
 
 > Translation of this section is pending; the English text is authoritative. / Bu bölümün çevirisi bekliyor; İngilizce metin esastır.
@@ -125,7 +144,7 @@ Status words: **verified** = the maintainers measured it; **community** = a user
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | release engine (`sm_61`, our patches) | verified, GTX 1050 Ti only | [measured] `docs/OLCUMLER.md`; other Pascal cards [guess: same architecture] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA engine | untried | [read] the stock build lists `sm_70` and `sm_75`; no run reported |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA engine | community | [user-reported, PR #6] RTX 3070 8 GB, run outside `uret.ps1`, quality gate not run; no measurement on 6 GB laptop cards [guess: same architecture] |
-| RTX 40xx (Ada, 8.9) | release engine, `f32` | community | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060 with a local `sm_89` build; the stock engine was not tried on this class |
+| RTX 40xx (Ada, 8.9) | stock CUDA engine, `f32` | community | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock engine 209 frames 275 s vs release engine 620 s, gates passed on both (stock run outside `uret.ps1`); [user-reported, issue #24] RTX 3060 12 GB (Ampere): stock 2.6x faster than release at 209 frames; earlier reports ran the release engine: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060 with a local `sm_89` build. Override: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper and newer data-centre cards (9.0-11.x) | stock CUDA engine | untried | [read] the stock build lists `sm_90` and `sm_100`; no run reported |
 | RTX 50xx (Blackwell, 12.0 and up) | stock CUDA engine | untried | [read] the stock build lists `sm_120`; no stock run on an RTX 50 card; [user-reported, PR #3] the release `sm_61` engine gave a black video at 56+ frames and a local `sm_120` build worked |
 | AMD Radeon | stock Vulkan engine, `minimax_h3_attn_chunk_budget=0.03` | community | [user-reported] RX 9070 XT 16 GB, 209 frames; ROCm is not automatic (it needs `hipblas.dll`) |
@@ -175,7 +194,7 @@ Pintu ini tidak menyemak konsistensi gerakan (lonjakan skala atau kedudukan obje
 3. Hingar ternormal tekstur, `scripts/doku_norm.py` (versi repositori ini): N = baki median / tekstur Sobel, setiap bingkai ke-6. **Nota skala:** dalam versi ini 10 klip yang diukur memberikan N = 0.034-0.052 (jadual dalam `docs/KAPILAR.md`; suku terakhir F192/F209V2 mencapai 0.062) dan ambang pintu tambahan ialah N <= 0.065. Pelaksanaan lain mengukur 0.028-0.036 pada klip yang sama, jadi ambang TIDAK boleh ditukar ganti antara versi. Pada tekstur yang sangat halus (barisan rumput) N bersih ialah 0.075, jadi ambang adalah mengikut keluarga babak. Penganggar frekuensi tinggi yang teguh (sigma-HH <= 1.5; bersih 0.74-1.19, hingar tambahan s=2 memberikan 2.2-3.0) ialah pintu tambahan yang disyorkan.
 
 Skop: VideoTurko adalah tentang SATU laluan sahaja (sehingga 209 bingkai, kira-kira 8,7 saat). Ujian perantaian kami sendiri menunjukkan cantuman yang kelihatan (adegan tidak bersambung dengan bersih), jadi filem yang lebih panjang bukan sebahagian daripada apa yang kami sahkan. Untuk merantai ada panduan komuniti `docs/KLIP_ZINCIRI.md` dan alat bantu kami yang hanya guna CPU `scripts/zincir.py` (`plan`, `son-kare`, `bagla`; ia tidak pernah memulakan enjin); kualiti filem yang dirantai tidak kami ukur [belum dicuba], jadi periksa setiap cantuman dengan mata dan dengan `scripts/dikis_denetim.py`.
-Tetapan anda ialah milik anda: 209 bingkai ialah lalai yang kami uji pada kad 4 GB, bukan had yang mesti anda gunakan. Pilih mana-mana bilangan bingkai pada grid 17k+5 (56, 73, ... 192, 209; lihat `docs/KURULUM.md`), tukar prompt, seed, resolusi atau mana-mana bendera mengikut kehendak anda. Klip yang lebih pendek memerlukan lebih sedikit memori dan masa; GPU yang lebih besar mungkin memuatkan lebih banyak.
+Tetapan anda ialah milik anda: 209 bingkai ialah lalai yang kami uji pada kad 4 GB, bukan had yang mesti anda gunakan. Pilih mana-mana bilangan bingkai pada grid 17k+5 (39, 56, 73, ... 192, 209; lihat `docs/KURULUM.md`), tukar prompt, seed, resolusi atau mana-mana bendera mengikut kehendak anda. Klip yang lebih pendek memerlukan lebih sedikit memori dan masa; GPU yang lebih besar mungkin memuatkan lebih banyak.
 
 ## Amaran lesen model
 **VideoTurko hanya mengandungi tampalan dan skrip (MIT); sesiapa yang menggunakan model dan outputnya bertanggungjawab sendiri terhadap lesen MiniMax.** Bukan nasihat undang-undang. Di bawah ialah klausa MiniMax H3 Community License (2 Ogos 2026) yang diringkaskan beserta nombornya; lesen itu sendiri yang mengikat: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -249,4 +268,4 @@ Nama larian yang digunakan dalam kurungan (nama larian dalaman kami, bukan fail 
 - **Ujian clean-root belum dibuat:** skrip pemasangan dan larian belum disahkan daripada folder kosong hanya dengan arahan ini; bahagian ini akan dikemas kini apabila ujian itu (termasuk perbandingan bait 56 bingkai dengan rujukan) direkodkan.
 - Tiada video yang dijana disertakan di sini.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

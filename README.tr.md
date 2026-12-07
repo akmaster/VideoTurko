@@ -10,6 +10,8 @@
 
 > **30 saniyede:** 4 GB bir ekran kartı 209 karelik (8,7 sn) MiniMax H3 videosunu tek geçişte üretebiliyor: tek makinede doğrulandı (GTX 1050 Ti 4 GB; boş klasörde tam `kur.ps1` kurulumu uçtan uca henüz doğrulanmadı) [ölçtüm: 209 kare, sürüm ikilisiyle, `uret.ps1` üzerinden, koşu U209; latent bayt-aynı; videoda kareler ve ses aynı, dosya sha'sı konteyner nedeniyle farklı; kanıt yazarlarda, bu depoda yok]; `-InitImg` (resimden video) ile en çok 192 kare (8,0 sn) [ölçtüm: koşu B192]; 209 kare yaklaşık 57 dk sürer, varsayılan süre tavanı 80 dk [ölçtüm: koşu U209]; aşağıdaki 3 adım nasıl çalıştırılacağını gösterir.
 
+> **Yapay zeka ajanı (Codex, Claude Code, Gemini, Cursor) mı kullanıyorsunuz?** Ona şu cümleyi verin: "`AGENTS_HIZLI.md` dosyasını sonuna kadar oku, önce `scripts\tani.ps1` çalıştır, ilerlemeni `DURUM.md` dosyasında tut; bir şeyi silmeden ya da taşımadan, sistem Python'unu ya da PATH'i değiştirmeden, kalite ayarını düşürmeden ve model lisansını benim yerime kabul etmeden önce bana sor." Ajan bu bilgisayarı teşhis eder, kontrol listesi yazar ve her kararda size sorar; model lisansı sizin kararınız olarak kalır.
+
 VideoTurko: 4 GB GTX 1050 Ti'de MiniMax H3 ile metinden videoyu tek seferde 209 kareye (8,7 sn) kadar, resimden videoyu (`-InitImg`) 192 kareye (8,0 sn) kadar (209 kare bayt zinciriyle doğrulandı) üretmek için stable-diffusion.cpp bellek yamaları ve tarifler; 56 ve 141 karelik kontrollerde yamasız koşuyla bayt aynı.
 
 ## Hızlı başlangıç (Windows, 3 adım)
@@ -31,7 +33,7 @@ VideoTurko: 4 GB GTX 1050 Ti'de MiniMax H3 ile metinden videoyu tek seferde 209 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209
    ```
-   `-Kare` 17k+5 dizisinden seçilir (56, 73, ... 192, 209); varsayılan 209 (8,7 sn), kapsadığımız en uzun uzunluktur. VAE ayrı süreçte ve parçasız koşar [`uret.ps1` üzerinden sürüm ikilisiyle gerçek motor koşusu, ayrı süreç VAE, U209 koşusunda geçti].
+   `-Kare` 17k+5 dizisinden seçilir (39, 56, 73, ... 192, 209); varsayılan 209 (8,7 sn), kapsadığımız en uzun uzunluktur. VAE ayrı süreçte ve parçasız koşar [`uret.ps1` üzerinden sürüm ikilisiyle gerçek motor koşusu, ayrı süreç VAE, U209 koşusunda geçti].
 
    İstem yazım rehberi: [`docs/ISTEM_YAZIMI.md`](docs/ISTEM_YAZIMI.md) (kesintisiz çekim kalıbı, eşit zaman dilimleri, iki tam örnek).
 
@@ -80,6 +82,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem iste
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 141 -Kuru
 ```
 
+## İsteğe bağlı hız profilleri (hız paketi; varsayılan kapalı)
+Aşağıdakilerin hiçbiri varsayılan çalıştırmayı değiştirmez (640x384, 209 kare, kartımızda 3414 sn). Bunlar onun ötesinde ölçülmüş üç hücredir; her biri `uret.ps1`'in adlı bir profili. Hız paketi motoru gerekir (release motoru + 0021, 0023, 0024 yamaları, hepsi varsayılan kapalı: `docs/YAMALAR.md`). `scripts\kur.ps1 -HizPaketi` ile kurulur (yerel zip için `-MotorZip`), sonra `-Profil <name>` eklenir; `-Kuru` ne çalışacağını yazar. Hız paketi v0.1.4 sürümüyle yayımlanır.
+
+| Profil | Boyut, uzunluk | GTX 1050 Ti 4 GB'ta toplam süre | Durum |
+|---|---|---|---|
+| (yok, varsayılan) | 640x384, en fazla 209 kare (8,7 sn) | 209 karede 3414 sn | doğrulanmış, değişmedi |
+| `yuksek832` | 832x480, 141 kare (5,9 sn) | yaklaşık 55-56 dk | kullanılabilir, iki istem [ölçtüm] |
+| `yuksek832 -Kare 124` | 832x480, 124 kare (5,2 sn) | yaklaşık 45-46 dk, hız bayrağı gerekmez | kullanılabilir, iki istem [ölçtüm] |
+| `yuksek896` | 896x512, 124 kare (5,2 sn) | yaklaşık 56-57,5 dk | kullanılabilir, iki istem [ölçtüm] |
+| `uzun260` | 640x384, 260 kare (10,8 sn) | yaklaşık 71 dk [ölçtüm: erken çıkışla `uret.ps1` üzerinden uçtan uca 70,7 dk; erken çıkışsız 78 dk] | belleğe yakın çalışır; istem yaklaşık 2000 karaktere kadar ölçüldü |
+
+- **Dar pay:** 832x480 x 141'de bellek kapısında pay tek haneli MB'tir (iki tam koşuda 5,7 ve 6,8 MB). İki uzun istem (1520 ve 2041 karakter) yalnız kapı okumasıyla (adım 1 ve adım 2'nin bir kısmı) bakıldı, tam koşulmadı: pay 10,9 ve 4,0 MB. Kartın belleğini tutan başka süreç (tarayıcı, ikinci ekran) bunu düşürebilir; o zaman `-Kare 124` ya da varsayılan boyut [ölçtüm, GTX 1050 Ti 4 GB].
+- **`uzun260` bellek sınırına yakın çalışır:** VRAM tepe 3861-3903 / 4096 MiB. Üç tam koşu (iki sahne); paylaşımlı bellek kullanımı 68 MiB sınırına karşı 28 ile 61 MiB arttı. İstemler tam koşuda 1403, kapı okumasıyla 2009 karaktere kadar ölçüldü; 2527 karakterde paylaşımlı bellek sınırı aşıldı. Bu uzunlukta bayt eşitliği için bayraksız referans yok. GPU kullanan başka programları kapatın; koşu düşerse varsayılan 209 kareyi kullanın. Yama 0023 yalnız bu hücre için kabul edildi.
+- **Sunulmayanlar:** 832x480'de 158 kare gönderilen yamalarla sığmıyor (adım 2 kapısında yaklaşık 280 MB eksikle ölüyor); 175 kare yalnız kapı okumasıyla bakıldı (ilk blokta yaklaşık 275 MB eksik çıktı, tam koşu yok). Profil yalnız 141 kare sunar. Başka boyut ve kare sayılarını `-Profil` reddeder (varsayılan yolu kullanın).
+- Varsayılan kalite aynen duruyor: 6 adım, cfg 1, karosuz VAE, 17k+5 kare. Bayrakların açık olduğu yerlerde çıktı, bayraksız koşunun sığdığı boyutlarda bayraksız videoyla bayt bayt karşılaştırıldı (`docs/YAMALAR.md`); 832x480 x 141 ve 896x512 x 124'te bayraksız koşu sığmıyor, orada eşitlik doğrudan kıyasa değil en yakın hücrelere dayanır [ölçtüm, okudum].
+- İki aşamalı koşuda 1. aşama artık gizli durum (latent) dosyası tamamlanır tamamlanmaz bitiyor (`VT_ERKEN_CIKIS=0` bunu kapatır).
+
 ## Disk düzeni ve kaldırma
 VideoTurko'nun kurduğu her şey tek kök klasörde, `<VT_ROOT>` altında durur (varsayılan: açtığınız klasör; başka yer için betikleri çalıştırmadan önce `VT_ROOT` ortam değişkenini verin). Sistem PATH'ine, kullanıcı profiline ve registry'ye hiçbir şey yazılmaz.
 
@@ -120,7 +139,7 @@ Durum sözcükleri: **doğrulanmış** = bakımcılar ölçtü; **topluluk** = b
 | GTX 10xx (Pascal, compute capability 6.1-6.9) | hazır motor (`sm_61`, bizim yamalarımız) | doğrulanmış, yalnız GTX 1050 Ti | [ölçtüm] `docs/OLCUMLER.md`; diğer Pascal kartlar [tahmin: aynı mimari] |
 | RTX 20xx, GTX 16xx (Turing/Volta, 7.x) | stock CUDA motoru | denenmemiş | [okudum] stock derleme `sm_70` ve `sm_75` listeler; bildirilen koşu yok |
 | RTX 30xx (Ampere, 8.0-8.8) | stock CUDA motoru | topluluk | [user-reported, PR #6] RTX 3070 8 GB, `uret.ps1` dışında koşuldu, kalite kapısı koşulmadı; 6 GB laptop kartlarda ölçüm yok [tahmin: aynı mimari] |
-| RTX 40xx (Ada, 8.9) | hazır motor, `f32` | topluluk | [user-reported, issue #1] RTX 4070 Ti; [user-reported, PR #5] RTX 4060, yerel `sm_89` derleme; stock motor bu sınıfta denenmedi |
+| RTX 40xx (Ada, 8.9) | stock CUDA motoru, `f32` | topluluk | [user-reported, issue #25] RTX 4070 Laptop 8 GB: stock motor 209 kare 275 s, hazır motor 620 s, kapılar ikisinde geçti (stock koşu `uret.ps1` dışında); [user-reported, issue #24] RTX 3060 12 GB (Ampere): 209 karede stock 2,6x hızlı; önceki raporlar hazır motorla: [user-reported, issue #1] RTX 4070 Ti, [user-reported, PR #5] RTX 4060, yerel `sm_89` derleme. Elle seçim: `-MotorTuru` / `VT_ENGINE_TYPE` |
 | Hopper ve daha yeni veri merkezi kartları (9.0-11.x) | stock CUDA motoru | denenmemiş | [okudum] stock derleme `sm_90` ve `sm_100` listeler; bildirilen koşu yok |
 | RTX 50xx (Blackwell, 12.0 ve üzeri) | stock CUDA motoru | denenmemiş | [okudum] stock derleme `sm_120` listeler; RTX 50'de stock koşu yok; [user-reported, PR #3] hazır `sm_61` motor 56+ karede siyah video verdi, yerel `sm_120` derleme çalıştı |
 | AMD Radeon | stock Vulkan motoru, `minimax_h3_attn_chunk_budget=0.03` | topluluk | [user-reported] RX 9070 XT 16 GB, 209 kare; ROCm otomatik değil (`hipblas.dll` ister) |
@@ -168,7 +187,7 @@ Bu kapı hareket tutarlılığını (nesne ölçeği/konum sıçraması) denetle
 3. Dokuya göre normalize gürültü, `scripts/doku_norm.py` (bu deponun sürümü): N = medyan artık / Sobel doku, her 6. kare. **Ölçek notu:** bu sürümde ölçülen 10 klip N = 0,034-0,052 verir (tablo `docs/KAPILAR.md`; F192/F209V2 son çeyrek 0,062'ye çıkar), ek kapı eşiği N <= 0,065. Başka bir uygulama aynı kliplerde 0,028-0,036 ölçtü, yani eşikler sürümler arasında DEĞİŞTİRİLEMEZ. Çok ince dokuda (çim sırası) temiz N 0,075 çıktı: eşik sahne ailesine göre. Önerilen ek kapı: yüksek frekans bandı sağlam gürültü tahmini (sigma-HH <= 1,5; temiz 0,74-1,19, s=2 gürültüde 2,2-3,0).
 
 Kapsam: VideoTurko TEK geçiş içindir (209 kareye kadar, yaklaşık 8,7 sn). Kendi zincirleme denememizde dikişler görünür oldu (sahne temiz devam etmiyor); bu yüzden daha uzun filmler doğruladığımız şeyin parçası değil. Zincirleme için topluluk rehberi `docs/KLIP_ZINCIRI.md` ve yalnız CPU kullanan yardımcımız `scripts/zincir.py` var (`plan`, `son-kare`, `bagla`; motoru hiç başlatmaz); zincirlenmiş filmlerin kalitesini ölçmedik [denenmedi], bu yüzden her dikişi gözle ve `scripts/dikis_denetim.py` ile kontrol edin.
-Ayarlar sizin: 209 kare bizim 4 GB kartta denediğimiz varsayılandır, zorunlu değil. 17k+5 dizisinden istediğiniz kare sayısını seçin (56, 73, ... 192, 209; bkz. `docs/KURULUM.md`); istemi, tohumu, çözünürlüğü ya da herhangi bir bayrağı istediğiniz gibi değiştirin. Kısa video daha az bellek ve süre ister; büyük kartta daha fazlası sığabilir.
+Ayarlar sizin: 209 kare bizim 4 GB kartta denediğimiz varsayılandır, zorunlu değil. 17k+5 dizisinden istediğiniz kare sayısını seçin (39, 56, 73, ... 192, 209; bkz. `docs/KURULUM.md`); istemi, tohumu, çözünürlüğü ya da herhangi bir bayrağı istediğiniz gibi değiştirin. Kısa video daha az bellek ve süre ister; büyük kartta daha fazlası sığabilir.
 
 ## Model lisans uyarısı
 **VideoTurko yalnız yamalar ve betikler içerir (MIT); modeli ve çıktıları kullanan kişi MiniMax lisansından kendisi sorumludur.** Hukuki tavsiye değildir. Aşağıda MiniMax H3 Community License (2 Ağustos 2026) maddeleri numaralarıyla özetlenmiştir; bağlayıcı olan lisansın kendisidir: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
@@ -242,4 +261,4 @@ Köşeli parantezde geçen koşu adları (bize ait koşu adları, bu depoda dosy
 - **Temiz kök testi bekliyor:** kurulum ve çalıştırma betikleri boş klasörde yalnız bu talimatla henüz doğrulanmadı; test (56 karede referansa bayt kıyası dahil) kaydedilince bu bölüm güncellenir.
 - Çıktı videolar depoda yok.
 
-<!-- i18n-source: README.md sha256:d7bba453508a -->
+<!-- i18n-source: README.md sha256:cdeddf10eb78 -->

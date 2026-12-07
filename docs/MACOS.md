@@ -99,6 +99,7 @@ Ağırlıkları bellek eşlemeli (`--mmap`) olarak RAM'de tutar, metin kodlayıc
 1. **`--list-devices` cihaz adı (`MTL0`) `[kullanıcı bildirdi]`:** Metal cihazı `metal` değil `MTL0` adıyla listelenir; kontrol betikleri `MTL0|metal` aramalıdır.
 2. **İzole kabukta Metal'in gizlenmesi `[kullanıcı bildirdi]`:** Kısıtlı alt kabuklarda `sd-cli --list-devices` yalnız CPU/Accelerate görür; doğrudan macOS Terminal'inden çalıştırıldığında `MTL0` görünür.
 3. **`1344x768 × 209 kare` bellek kapısı (`Mod B`) `[kullanıcı bildirdi]`:** 30,0 GB ağırlığın tamamı `MTL0`'da yerleşikken (26,01 GB aktif), `1344x768 × 209` koşusu `blocks.0` aşamasında 18,76 GB hesap tamponu istedi ve 12,32 GB boş alan yetmedi (6,39 sn'de `failed during weight preparation`). Bu uç boyutta **Mod A** (`--offload-to-cpu` + küçük `chunk_budget`) gerekir `[tahmin; 1344x768 × 209 Mod A ile henüz denenmedi]`.
+4. **Uzun koşuda uyku `[kullanıcı bildirdi, PR #28]`:** Koşu sessizce kesilirse bkz. bölüm 6 madde 1; uzun koşularda `caffeinate -i` kullanın (EN: if a long run stops silently, see section 6 item 1 and wrap the command in `caffeinate -i`).
 
 ---
 
@@ -106,3 +107,55 @@ Ağırlıkları bellek eşlemeli (`--mmap`) olarak RAM'de tutar, metin kodlayıc
 
 - **Otomatik kalite kapısı (`scripts/dikis_denetim.py` / `scripts/doku_norm.py`):** `[denenmedi]` — bu Mac'te `opencv-python` (`cv2`) kurulu olmadığından sayısal gürültü ve orta akış kapısı çalıştırılamadı.
 - **Günlük ve gözle doğrulama `[kullanıcı bildirdi]`:** Başarılı 7 koşunun hiçbirinde `retrying with temporal tiling`, `ALLOC_FAILED`, `[E]` veya swap görülmedi; 56 ve 209 kare çıktılar sesle birlikte baştan sona izlenerek doğrulandı.
+
+---
+
+## 6. İkinci Mac: Apple M4 Pro, 24 GB, motor `master-1106-532d2c1` (topluluk bildirimi, @Gperyy)
+
+> **EN summary.** A second Mac, smaller than the one above: Apple M4 Pro (MacBook Pro laptop) with **24 GB** unified memory (`recommendedMaxWorkingSetSize = 19069.67 MB`), macOS 27.2.1. Official stable-diffusion.cpp macOS ARM64 (Metal) release `master-1106-532d2c1` (the same tag as the stock engine in `scripts/kart_tablosu.json`), no patches, **Mode A** through `scripts/mac_uret.sh` unchanged, same quality settings. 56, 124 and 209 frames all finished in one process and **passed the quality gate** (it ran this time: OpenCV in a local `.venv`). 209 frames: `generate_video` 1515.85 s, 12.18 GiB max RSS, 9.18 GiB peak footprint, no tiled-VAE fallback. Mode B (`TAM_METAL=1`) was not tried: 30 GB of weights cannot fit a 19 GB Metal working set [computed]. All numbers are [user-reported, PR #28] from one machine (contributor @Gperyy), 2026-11-24/25; the maintainers have no Mac and did not re-run anything. The one thing the maintainers checked is the engine zip size and sha256 against the upstream release record (checked 2026-11-25).
+>
+> **Kaynak / Source:** [kullanıcı bildirdi, PR #28] (@Gperyy); bakımcılar Mac'te ölçmedi ve tekrar etmedi. Bakımcıların doğruladığı tek şey: motor zip'inin boyutu ve sha256'sı upstream sürüm kaydıyla aynı [ölçtük, 2026-11-25]. Zip adındaki `macOS-26.7.2` upstream'in derlediği makinenin sürümüdür; aşağıdaki macOS sürümü katkıcının makinesidir.
+
+**Donanım:** MacBook Pro dizüstü (`Mac16,8`), Apple M4 Pro — 12 çekirdek CPU (8 Performance + 4 Efficiency), 16 çekirdek GPU (`MTL0`, Metal 4, `recommendedMaxWorkingSetSize = 19069.67 MB`), **24 GB birleşik bellek**, **macOS 27.2.1** (Build `26B131`) `[kullanıcı bildirdi, PR #28]`.  
+**Tarih:** 2026-11-24 / 2026-11-25  
+**Motor:** `stable-diffusion.cpp` resmî hazır macOS ARM64 (Metal) sürümü `master-1106-532d2c1` (`sd-master-532d2c1-bin-Darwin-macOS-26.7.2-arm64.zip`, 38.331.254 bayt, sha256 `8146d6ffc75f8ff8f64b62a80fffee8fb714ab65e368e202084135fa07cc6f36`, upstream sürüm kaydıyla aynı), `patches/` içinden yama uygulanmadı `[kullanıcı bildirdi, PR #28]`. 4 model dosyası `scripts/modeller.json` sha256 değerleriyle doğrulandı `[kullanıcı bildirdi, PR #28]`.  
+**Komut:** `scripts/mac_uret.sh docs/ornek_istem_R0.txt <kare>` (Mod A, `TAM_METAL=0`, betikte değişiklik yok). Süre ve bellek betiğin kendi `/usr/bin/time -l` çıktısından; swap `sysctl vm.swapusage` ile 10 sn'de bir örneklendi.
+
+### Ölçümler (Mod A, `ornek_istem_R0`, 640×384, 6 adım, `cfg 1.0`, tohum 42, 24 fps) `[kullanıcı bildirdi, PR #28]`
+
+| Kare | Metin kodlama | 6 adım örnekleme | Video + ses VAE | Toplam (`generate_video`) | Duvar saati | Max RSS | Peak footprint | Swap (önce → sonra) | Kalite kapısı |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
+| 56 | 27,09 sn | 283,28 sn | 27,48 + 3,46 sn | **341,34 sn** (5 dk 41 sn) | 344 sn | 10,79 GiB | 8,85 GiB | 2,02 → 3,94 GiB | `KAPI GECTI` gürültü 0,69, orta akış 4,02 |
+| 124 | 28,25 sn | 648,34 sn | 49,26 + 5,53 sn | **731,43 sn** (12 dk 11 sn) | 735 sn | 10,99 GiB | 9,04 GiB | 1,78 → 2,14 GiB | `KAPI GECTI` gürültü 0,64, orta akış 3,20 |
+| 209 | 26,97 sn | 1401,16 sn | 78,76 + 8,87 sn | **1515,85 sn** (25 dk 16 sn) | 1520 sn | 12,18 GiB | 9,18 GiB | 2,14 → 3,14 GiB | `KAPI GECTI` gürültü 0,62, orta akış 2,82 |
+
+- Üç koşunun günlüğünde de `retrying with temporal tiling`, `ALLOC_FAILED`, `[E]` ya da `compute failed` satırı yok; video VAE parçasız çalıştı `[kullanıcı bildirdi, PR #28]`.
+- `ffmpeg blackdetect` (`pix_th 0.10`, `d 0.04`): üç videoda da siyah aralık yok; en karanlık karenin ortalama parlaklığı (YAVG) en az 126. Ses akışı var (ortalama −19,6 / −14,9 / −25,1 dB) `[kullanıcı bildirdi, PR #28]`. 209 kare çıktısı 9 karelik pafta ile gözle de kontrol edildi: sahne baştan sona tutarlı `[kullanıcı bildirdi, PR #28]`.
+- Swap koşudan önce de kullanımdaydı (makinede başka uygulamalar açıktı); artışın tamamı `sd-cli`'ye ait olmayabilir `[tahmin]`. Yani 24 GB'lık bir Mac'te bu koşular sırasında yaklaşık 2-4 GiB swap kullanımı görüldü `[kullanıcı bildirdi, PR #28]`.
+- Yukarıdaki M5 Pro 48 GB ile kıyas (Mod A, 209 kare, 703,76 sn `[kullanıcı bildirdi, PR #10]`): bu makine yaklaşık **2,15× daha yavaş**; adım başına ~234 sn'ye karşı ~99 sn `[hesap]`. Max RSS'in 31 GiB yerine 11–12 GiB çıkması, 24 GB'ta sistemin bellek eşlemeli (`--mmap`) sayfaları geri almasından olabilir `[tahmin]`.
+- Örnekleme süresi kare sayısından hızlı büyüyor: 56 → 209 karede kare 3,73× artarken örnekleme 4,95× arttı `[hesap]`.
+
+### Karşılaşılan sorunlar
+
+1. **Mac uykuya geçince koşu sessizce durdu `[kullanıcı bildirdi, PR #28]`:** İlk 124 kare denemesi 6 adımın 5.'sinde, günlüğe hata yazmadan kesildi (yaklaşık 10 dk sonra; neden olarak sistem uykusu tahmin ediliyor `[tahmin]`). Aynı komut `caffeinate -i` ile yeniden çalıştırıldığında sorunsuz bitti. Uzun koşularda: `caffeinate -i scripts/mac_uret.sh docs/ornek_istem_R0.txt 209`.
+2. **`engine_mac/` repo klasöründeyken `scripts/denetim.py --hizli` KIRMIZI `[kullanıcı bildirdi, PR #28]`:** `engine_mac/` o sırada `.gitignore`'da yoktu (bu düzeltmeden sonra `/engine_mac/` satırı var); denetim takip edilmeyen dosyaları da taradığı için `libstable-diffusion.dylib` içindeki baytları gizli Unicode sayıyor, `start-server.bat` için de CRLF kuralı istiyor. Yerel çözüm: `engine_mac/` satırını `.git/info/exclude` dosyasına eklemek; sonra denetim GECTI. Aynı yüzden `engine_mac/` dosyaları kolayca commit'e girebilir.
+3. **Kalite kapısı için OpenCV `[kullanıcı bildirdi, PR #28]`:** Sistem Python'una dokunmadan repo kökünde `.venv` kuruldu (`python3 -m venv .venv && .venv/bin/python -m pip install opencv-python-headless numpy`; OpenCV 5.1.0, numpy 2.0.2). `scripts/mac_uret.sh` bu `.venv`'i kendiliğinden buldu ve kapıyı çalıştırdı.
+
+---
+
+## 7. Üçüncü Mac: iMac, Apple M4, 16 GB, motor `master-1106-532d2c1` (topluluk bildirimi, @arasserhat01-cyber)
+
+> **EN summary.** The smallest Mac so far: an iMac with Apple M4 and **16 GB** unified memory (`recommendedMaxWorkingSetSize = 12713.12 MB`), macOS 27.2.1. Official stable-diffusion.cpp macOS ARM64 (Metal) release `master-1106-532d2c1` (zip sha256 `8146d6ffc75f8ff8f64b62a80fffee8fb714ab65e368e202084135fa07cc6f36`, checked at install), no patches, **Mode A** (`TAM_METAL=0`, `minimax_h3_attn_chunk_budget=0.03`) through `scripts/mac_uret.sh` unchanged, quality settings unchanged. The 5-frame install check with the sample prompt passed the quality gate (127.68 s). A 124-frame **vertical 384x640** clip with the contributor's own prompt ran in one process: `generate_video` 1683.25 s, 10.24 GiB max RSS, 9.03 GiB peak footprint, no tiled-VAE fallback, gate passed (thresholds are calibrated for 640x384). Swap was not recorded. No run at the default 640x384 longer than 5 frames yet. Mode B (`TAM_METAL=1`) was not tried: 30 GB of weights cannot fit a 12.7 GB Metal working set [computed]. Runs made by Claude on the contributor's Mac; the maintainers have not repeated them.
+
+**Donanım:** iMac, Apple M4, **16 GB birleşik bellek** (`MTL0`, `MTLGPUFamilyApple9`, Metal 4, `recommendedMaxWorkingSetSize = 12713.12 MB`), **macOS 27.2.1** `[kullanıcı bildirdi, PR #37]`.
+**Tarih:** 2026-11-27
+**Motor:** `sd-master-532d2c1-bin-Darwin-macOS-26.7.2-arm64.zip` (`https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1106-532d2c1`, MIT), yama yok; 4 model dosyası `scripts/modeller.json` sha256 değerleriyle indirildi ve doğrulandı (MiniMax H3 Community License, lisans katkıcının kurulumunda kabul edildi `[kullanıcı bildirdi, PR #37]`). Kalite kapısı için `.venv`: opencv-python-headless 5.1.0, numpy 2.5.5 (PyPI).
+
+| Koşu | İstem | Boyut | Kare | Metin kodlama | 6 adım örnekleme | Video + ses VAE | Toplam (`generate_video`) | Max RSS / peak footprint | Kalite kapısı |
+|---|---|---|---:|---:|---:|---:|---:|---|---|
+| Kurulum kontrolü | `ornek_istem_R0` | 640×384 | 5 | 36,69 sn | 75,22 sn | 14,03 sn | **127,68 sn** | 9,36 GiB / 8,73 GiB | `KAPI GECTI` gürültü 0,89, orta akış 2,09 |
+| Kendi istemi (Topluluk deneyi) | kendi | 384×640 dikey | 124 | 116,48 sn | 1462,31 sn | 95,07 sn | **1683,25 sn** (28 dk 3 sn) | 10,24 GiB / 9,03 GiB | `KAPI GECTI` gürültü 0,64, orta akış 1,81 (eşikler 640x384 için) |
+
+- Swap kullanımı kaydedilmedi; koşular `caffeinate -i` ile yapıldı, uyku kesintisi olmadı `[kullanıcı bildirdi, PR #37]`.
+- 124 karelik koşuda adım başına yaklaşık 244 sn `[hesap]`; aynı motor ve Mod A ile M4 Pro 24 GB'taki 640×384 124 karelik koşu (731,43 sn, `docs/MACOS.md` bölüm 6) ile kıyas yapılamaz, çünkü boyut ve istem farklı `[hesap]`.
+- Bu koşular VideoTurko'nun desteklenen 640×384 varsayılanı dışında (dikey 384×640) olduğu için `docs/KART_PROFILLERI.md`'de Topluluk deneyleri bölümündedir.
