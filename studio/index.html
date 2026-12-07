@@ -426,11 +426,46 @@
       <div class="card card-zimage-settings" id="cardZImageSettings" style="display: none;">
         <div class="card-header-compact">
           <div class="zimage-title-group">
-            <span class="section-title">💎 Z-Image-Turbo Model Özellikleri</span>
-            <span class="badge badge-success">Q8_0 GGUF + Qwen3-4B</span>
+            <span class="section-title">💎 Fotoğraf Motoru &amp; Model Özellikleri</span>
+            <span class="badge badge-success" id="photoEngineBadge">Z-Image-Turbo Q8_0</span>
           </div>
         </div>
-        <p class="card-hint">Z-Image-Turbo (<code>alexturkey/z-image-turbo-pascal-4gb</code>) tüm yerel çıkarım parametreleri.</p>
+
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="sub-label" for="photoEngineSelect">Fotoğraf Çıkarım Motoru:</label>
+          <select id="photoEngineSelect" class="studio-select">
+            <option value="z_image_turbo" selected>💎 Z-Image-Turbo (Hızlı Çizim &amp; Tekil I2I • 8 Adım)</option>
+            <option value="qwen_edit">🎭 Qwen-Image-Edit 2509 (Çoklu Referans &amp; Kişi Birleştirme • 20 Adım)</option>
+          </select>
+        </div>
+
+        <div id="qwenEditRefsBox" class="qwen-refs-box" style="display: none;">
+          <div class="zimage-opt-header" style="margin-bottom: 6px;">
+            <label class="sub-label">🖼️ Çoklu Referans Görselleri (<code>-r 1</code>, <code>-r 2</code>, <code>-r 3</code>):</label>
+            <span class="badge badge-subtle" id="qwenEditStatusBadge">Kontrol ediliyor...</span>
+          </div>
+          <p class="card-hint" style="margin-bottom: 8px;">Her kişiyi veya nesneyi ayrı görsel olarak yükleyin. Örn: <em>"Combine the man from image 1 and the woman from image 2 together in a warm cafe..."</em></p>
+          <div class="qwen-refs-grid">
+            <div class="qwen-ref-slot" data-ref-idx="0">
+              <input type="file" id="qwenRefInput0" accept="image/*" style="display:none;">
+              <img id="qwenRefPreview0" class="qwen-ref-img" style="display:none;" alt="Referans 1">
+              <div id="qwenRefEmpty0" class="qwen-ref-empty"><span>+ Referans 1</span><small>1. Kişi / Görsel</small></div>
+              <button type="button" id="qwenRefClear0" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+            </div>
+            <div class="qwen-ref-slot" data-ref-idx="1">
+              <input type="file" id="qwenRefInput1" accept="image/*" style="display:none;">
+              <img id="qwenRefPreview1" class="qwen-ref-img" style="display:none;" alt="Referans 2">
+              <div id="qwenRefEmpty1" class="qwen-ref-empty"><span>+ Referans 2</span><small>2. Kişi / Görsel</small></div>
+              <button type="button" id="qwenRefClear1" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+            </div>
+            <div class="qwen-ref-slot" data-ref-idx="2">
+              <input type="file" id="qwenRefInput2" accept="image/*" style="display:none;">
+              <img id="qwenRefPreview2" class="qwen-ref-img" style="display:none;" alt="Referans 3">
+              <div id="qwenRefEmpty2" class="qwen-ref-empty"><span>+ Referans 3</span><small>İsteğe Bağlı</small></div>
+              <button type="button" id="qwenRefClear2" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+            </div>
+          </div>
+        </div>
 
         <div class="zimage-options-grid">
           <div class="zimage-opt-block">
@@ -462,7 +497,7 @@
           <span><strong>🧩 VAE Tiling (<code>--vae-tiling</code>):</strong> 1024px+ büyük boyutlarda veya düşük VRAM'de bellek taşmasını önler.</span>
         </label>
 
-        <div class="zimage-recipe-note">
+        <div class="zimage-recipe-note" id="photoRecipeNote">
           <span>⚙️ <strong>Sabit Model Reçetesi:</strong> 8 Adım • CFG 1.0 • Euler + Simple • Flash-Attn • Negatif İstem Kullanılmaz</span>
         </div>
       </div>

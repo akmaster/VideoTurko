@@ -2,6 +2,14 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-103 | 2026-12-07 07:20 | [FEAT/PHOTO] Qwen-Image-Edit 2509 Çoklu Referans (-r) Desteği
+- **Model İndirici (`scripts/indir_qwen_edit.py`):**
+  - `Qwen-Image-Edit-2509-Q4_K_M.gguf`, `Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf`, `mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf` ve `qwen_image_vae.safetensors` dosyalarını `.part` devam desteği ve boyut doğrulamasıyla `model/qwen_image_edit/` dizinine indirir.
+- **Backend & Güvenlik (`studio/server.py`, `tests/test_qwen_edit_backend.py`):**
+  - `start_generation_job` ve `/api/generate` içine `photo_model="qwen_edit"` ve `ref_images` (`is_safe_subpath` korumalı 1–4 referans görsel, `-r` bayrağı, `--llm_vision`, `--cfg-scale 2.5`, `--steps 20`, `--flow-shift 3`) desteği eklendi; `get_capabilities()` içine `qwen_edit_ready` eklendi.
+- **Studio Arayüzü (`studio/index.html`, `studio/style.css`, `studio/app.js`):**
+  - Fotoğraf Modu kartına **Fotoğraf Çıkarım Motoru** seçici (`Z-Image-Turbo` / `Qwen-Image-Edit 2509`) ve 3 yuvalı sürükle/seç çoklu referans görsel yükleme alanı (`#qwenEditRefsBox`) eklendi.
+
 ### [v0.1.4] - CHG-102 | 2026-12-07 05:22 | [FEAT/UI] Upstream v0.1.4 Senkronizasyonu ve Studio Arayüz Güncellemesi
 - **Donanım & Paket Kontrolü (`scripts/kur.ps1 -HizPaketi -Kuru`):**
   - RTX 3070 Ti (`8192 MiB`, Ampere `sm_86`) üzerinde `stock_cuda12` motorunun, 4 model dosyasının (`29,31 GiB`) ve `.venv` (OpenCV + NumPy) ortamının hazır olduğu doğrulandı (`0 HATA`).

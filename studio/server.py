@@ -130,6 +130,15 @@ Z_IMAGE_VAE = Z_IMAGE_DIR / "ae.safetensors"
 def check_z_image_ready() -> bool:
     return all(f.exists() for f in [Z_IMAGE_DIT, Z_IMAGE_LLM, Z_IMAGE_VAE])
 
+QWEN_EDIT_DIR = MODEL_DIR / "qwen_image_edit"
+QWEN_EDIT_DIT = QWEN_EDIT_DIR / "Qwen-Image-Edit-2509-Q4_K_M.gguf"
+QWEN_EDIT_LLM = QWEN_EDIT_DIR / "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
+QWEN_EDIT_MMPROJ = QWEN_EDIT_DIR / "mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf"
+QWEN_EDIT_VAE = QWEN_EDIT_DIR / "qwen_image_vae.safetensors"
+
+def check_qwen_edit_ready() -> bool:
+    return all(f.exists() for f in [QWEN_EDIT_DIT, QWEN_EDIT_LLM, QWEN_EDIT_MMPROJ, QWEN_EDIT_VAE])
+
 VALID_FRAMES = [56, 73, 90, 107, 124, 141, 158, 175, 192, 209, 226, 243]
 DEFAULT_PORT = 7860
 MAX_PORT_SEARCH = 7880
@@ -1300,6 +1309,7 @@ def get_system_status() -> dict:
     active_job = get_active_job()
     telemetry = get_system_telemetry()
     z_image_ready = check_z_image_ready()
+    qwen_edit_ready = check_qwen_edit_ready()
 
     ready = engine_found and all_models_found
 
@@ -1312,6 +1322,8 @@ def get_system_status() -> dict:
         "models_ready": all_models_found,
         "z_image_ready": z_image_ready,
         "z_image_model": "Z-Image-Turbo (Q8_0 GGUF)" if z_image_ready else None,
+        "qwen_edit_ready": qwen_edit_ready,
+        "qwen_edit_model": "Qwen-Image-Edit-2509 (Q4_K_M GGUF)" if qwen_edit_ready else None,
         "gpu": gpu,
         "cpu": {"load_pct": telemetry["cpu_pct"]},
         "ram": {
@@ -1672,6 +1684,7 @@ def start_generation_job(
     batch_count: int = 1,
     vae_tiling: bool = False,
     vram_mode: str = "offload",
+    ref_images: list[str] | None = None,
 ) -> tuple[bool, dict | None, str | None]:
     """Validates parameters, checks GPU availability, launches generation job, and returns (success, meta_dict, error_msg)."""
     # 0. Clean internal RAM, VRAM cache and working set before starting
@@ -1690,10 +1703,15 @@ def start_generation_job(
         fps = 24
 
     is_photo_mode = (mode == "photo")
+    req_photo_model = str(photo_model or "z_image_turbo").strip().lower()
+    use_qwen_edit = is_photo_mode and (req_photo_model == "qwen_edit")
     z_image_ready = check_z_image_ready()
-    if is_photo_mode and not z_image_ready:
+    qwen_edit_ready = check_qwen_edit_ready()
+    if use_qwen_edit and not qwen_edit_ready:
+        return False, None, "Qwen-Image-Edit-2509 modeli henüz hazır değil (indiriliyor veya eksik: python scripts/indir_qwen_edit.py)."
+    if is_photo_mode and not use_qwen_edit and not z_image_ready:
         return False, None, "Z-Image-Turbo modeli bulunamadı (python scripts/indir_z_image.py ile indirin)."
-    use_z_image = is_photo_mode and z_image_ready
+    use_z_image = is_photo_mode and (not use_qwen_edit) and z_image_ready
 
     if not is_photo_mode and frames not in VALID_FRAMES:
         return False, None, f"Kare sayısı {VALID_FRAMES} listesinden biri olmalıdır (17k+5)"
@@ -1766,13 +1784,39 @@ def start_generation_job(
     def _q(val):
         return "'" + re.sub(r"['‘’‚‛]", "''", str(val)) + "'"
 
-    if use_z_image:
+    resolved_refs: list[str] = []
+    if use_qwen_edit:
+        raw_refs = list(ref_images or [])
+        if not raw_refs and resolved_init:
+            raw_refs = [resolved_init]
+        for ref_item in raw_refs[:4]:
+            r_str = str(ref_item or "").strip()
+            if not r_str:
+                continue
+            cand_r = (ROOT / r_str) if not Path(r_str).is_absolute() else Path(r_str)
+            if not cand_r.is_file():
+                alt_r = GIRDI_DIR / cand_r.name
+                if alt_r.is_file():
+                    cand_r = alt_r
+                else:
+                    matches = list(GIRDI_DIR.glob(f"*_{cand_r.name}"))
+                    if matches:
+                        matches.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+                        cand_r = matches[0]
+            if not is_safe_subpath(cand_r, [GIRDI_DIR, RUNS_DIR]) or not cand_r.is_file():
+                return False, None, f"Referans görsel bulunamadı veya geçersiz: {r_str}"
+            resolved_refs.append(str(cand_r.resolve()))
+        if not resolved_refs:
+            return False, None, "Qwen-Image-Edit için en az 1 referans görsel yüklemelisiniz."
+
+    if use_z_image or use_qwen_edit:
         # Check aspect ratio of input image if provided, to prevent squash/stretch
         is_vertical_init = False
-        if resolved_init and Path(resolved_init).is_file():
+        first_ref = resolved_refs[0] if resolved_refs else resolved_init
+        if first_ref and Path(first_ref).is_file():
             try:
                 import cv2
-                im = cv2.imread(str(resolved_init))
+                im = cv2.imread(str(first_ref))
                 if im is not None:
                     ih, iw = im.shape[:2]
                     if ih > iw:
@@ -1784,7 +1828,6 @@ def start_generation_job(
         engine_bin = get_engine_dir()
         sd_cli = engine_bin / "sd-cli.exe"
 
-        # Z-Image-Turbo tested native resolutions (alexturkey/z-image-turbo-pascal-4gb)
         if 256 <= width <= 2048 and 256 <= height <= 2048 and width % 32 == 0 and height % 32 == 0:
             target_w, target_h = width, height
         elif is_vertical_init or width < height:
@@ -1801,31 +1844,57 @@ def start_generation_job(
         safe_vram = "full" if str(vram_mode or "").strip().lower() == "full" else "offload"
         use_vae_tiling = bool(vae_tiling)
 
-        photo_args = [
-            "--diffusion-model", str(Z_IMAGE_DIT.resolve()),
-            "--vae", str(Z_IMAGE_VAE.resolve()),
-            "--llm", str(Z_IMAGE_LLM.resolve()),
-            "--prompt-file", str(istem_file.resolve()),
-            "--cfg-scale", "1.0",
-            "--steps", "8",
-            "--sampling-method", "euler",
-            "--scheduler", "simple",
-            "--flash-attn", "on",
-            "-s", str(seed),
-            "-W", str(target_w),
-            "-H", str(target_h),
-            "-v",
-            "-o", str(output_photo.resolve()),
-        ]
-        if safe_vram != "full":
-            photo_args.extend(["--offload-to-cpu", "--mmap", "--eager-load"])
-        if use_vae_tiling:
-            photo_args.append("--vae-tiling")
-        if safe_batch > 1:
-            photo_args.extend(["-b", str(safe_batch)])
-        if resolved_init:
-            safe_strength = max(0.25, min(0.95, float(strength if strength is not None else 0.60)))
-            photo_args.extend(["-i", str(resolved_init), "--strength", f"{safe_strength:.2f}"])
+        if use_qwen_edit:
+            photo_args = [
+                "--diffusion-model", str(QWEN_EDIT_DIT.resolve()),
+                "--vae", str(QWEN_EDIT_VAE.resolve()),
+                "--llm", str(QWEN_EDIT_LLM.resolve()),
+                "--llm_vision", str(QWEN_EDIT_MMPROJ.resolve()),
+                "--prompt-file", str(istem_file.resolve()),
+                "--cfg-scale", "2.5",
+                "--steps", "20",
+                "--sampling-method", "euler",
+                "--flow-shift", "3",
+                "-s", str(seed),
+                "-W", str(target_w),
+                "-H", str(target_h),
+                "-v",
+                "-o", str(output_photo.resolve()),
+            ]
+            if safe_vram != "full":
+                photo_args.extend(["--offload-to-cpu", "--mmap", "--eager-load"])
+            if use_vae_tiling:
+                photo_args.append("--vae-tiling")
+            if safe_batch > 1:
+                photo_args.extend(["-b", str(safe_batch)])
+            for r_path in resolved_refs:
+                photo_args.extend(["-r", str(r_path)])
+        else:
+            photo_args = [
+                "--diffusion-model", str(Z_IMAGE_DIT.resolve()),
+                "--vae", str(Z_IMAGE_VAE.resolve()),
+                "--llm", str(Z_IMAGE_LLM.resolve()),
+                "--prompt-file", str(istem_file.resolve()),
+                "--cfg-scale", "1.0",
+                "--steps", "8",
+                "--sampling-method", "euler",
+                "--scheduler", "simple",
+                "--flash-attn", "on",
+                "-s", str(seed),
+                "-W", str(target_w),
+                "-H", str(target_h),
+                "-v",
+                "-o", str(output_photo.resolve()),
+            ]
+            if safe_vram != "full":
+                photo_args.extend(["--offload-to-cpu", "--mmap", "--eager-load"])
+            if use_vae_tiling:
+                photo_args.append("--vae-tiling")
+            if safe_batch > 1:
+                photo_args.extend(["-b", str(safe_batch)])
+            if resolved_init:
+                safe_strength = max(0.25, min(0.95, float(strength if strength is not None else 0.60)))
+                photo_args.extend(["-i", str(resolved_init), "--strength", f"{safe_strength:.2f}"])
 
         arg_str = " ".join(_q(a) for a in photo_args)
         run_ps1 = job_dir / "run.ps1"
@@ -2695,6 +2764,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             batch_count = 1
         vae_tiling = bool(body.get("vae_tiling", False))
         vram_mode = "full" if str(body.get("vram_mode", "offload")).strip().lower() == "full" else "offload"
+        raw_refs = body.get("ref_images")
+        ref_images = [str(x).strip() for x in raw_refs if str(x).strip()] if isinstance(raw_refs, list) else []
         if mode == "photo":
             frames = int(body.get("frames", 1))
         else:
@@ -2797,10 +2868,12 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         if dry_run:
             if mode == "photo":
                 actual_seed = seed if seed != -1 else random.randint(1, 2**31 - 1)
-                model_name = "Z-Image-Turbo (Q8_0 GGUF)"
+                is_qwen_e = str(photo_model or "").strip().lower() == "qwen_edit"
+                model_name = "Qwen-Image-Edit-2509 (Q4_K_M GGUF)" if is_qwen_e else "Z-Image-Turbo (Q8_0 GGUF)"
+                steps_str = f"20 | Referans: {len(ref_images)}" if is_qwen_e else "8"
                 dry_out = (
                     f"KURU TEST: Fotoğraf Modu Doğrulandı ({model_name})\n"
-                    f"Çözünürlük: {width}x{height} | Adım: 8 | Varyasyon: {batch_count} | Tohum: {actual_seed}\n"
+                    f"Çözünürlük: {width}x{height} | Adım: {steps_str} | Varyasyon: {batch_count} | Tohum: {actual_seed}\n"
                     f"VRAM Modu: {vram_mode} | VAE Tiling: {'acik' if vae_tiling else 'kapali'}\n"
                     f"İstem: {prompt}\n"
                     f"GPU ve model yapılandırması hazır. Gerçek üretim için 'Fotoğrafı Üret' butonuna basabilirsiniz."
@@ -2883,6 +2956,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             batch_count=batch_count,
             vae_tiling=vae_tiling,
             vram_mode=vram_mode,
+            ref_images=ref_images,
         )
         if not ok or not meta:
             status = 409 if err and "GPU meşgul" in err else 400
@@ -3277,6 +3351,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             batch_count = 1
         vae_tiling = bool(body.get("vae_tiling", False))
         vram_mode = "full" if str(body.get("vram_mode", "offload")).strip().lower() == "full" else "offload"
+        raw_refs = body.get("ref_images")
+        ref_images = [str(x).strip() for x in raw_refs if str(x).strip()] if isinstance(raw_refs, list) else []
 
         if mode == "photo":
             frames = int(body.get("frames", 1))

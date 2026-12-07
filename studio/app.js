@@ -107,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedEnhanceCrf: 17,
     strength: 0.60,
     photoEngine: 'z_image_turbo',
+    qwenRefImages: ['', '', ''],
     zImageBatchCount: 1,
     zImageVaeTiling: false,
     zImageVramMode: 'offload',
@@ -225,6 +226,11 @@ document.addEventListener('DOMContentLoaded', () => {
     endDropzone: document.getElementById('endDropzone'),
     cardAudioHub: document.getElementById('cardAudioHub'),
     cardZImageSettings: document.getElementById('cardZImageSettings'),
+    photoEngineSelect: document.getElementById('photoEngineSelect'),
+    photoEngineBadge: document.getElementById('photoEngineBadge'),
+    qwenEditRefsBox: document.getElementById('qwenEditRefsBox'),
+    qwenEditStatusBadge: document.getElementById('qwenEditStatusBadge'),
+    photoRecipeNote: document.getElementById('photoRecipeNote'),
     zImageBatchRow: document.getElementById('zImageBatchRow'),
     zImageBatchBadge: document.getElementById('zImageBatchBadge'),
     zImageVramSelect: document.getElementById('zImageVramSelect'),
@@ -2521,7 +2527,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const actionText = isDryRun
       ? 'Kuru Test (-Kuru)'
-      : (isPhotoMode ? '📸 Fotoğraf Üretimi (Z-Image-Turbo Q8_0)' : 'Video Üretimi');
+      : (isPhotoMode ? (state.photoEngine === 'qwen_edit' ? '🎭 Çoklu Referans Üretimi (Qwen-Image-Edit 2509)' : '📸 Fotoğraf Üretimi (Z-Image-Turbo Q8_0)') : 'Video Üretimi');
 
     appendLog(`[Başlat] ${actionText} isteği gönderiliyor: Kare=${targetFrames}, FPS=${currentFps}, Boyut=${state.width}x${state.height}, Tohum=${usedSeed === -1 ? '🎲 Rastgele (Otomatik)' : usedSeed}`);
 
@@ -2534,7 +2540,7 @@ document.addEventListener('DOMContentLoaded', () => {
       audio_enabled: state.audioEnabled,
       dry_run: isDryRun,
       mode: state.mode || 'video',
-      photo_model: 'z_image_turbo',
+      photo_model: state.photoEngine || 'z_image_turbo',
       single_process: !!state.singleProcess,
       fps: currentFps
     };
@@ -2542,6 +2548,9 @@ document.addEventListener('DOMContentLoaded', () => {
       payload.batch_count = state.zImageBatchCount || 1;
       payload.vae_tiling = !!state.zImageVaeTiling;
       payload.vram_mode = state.zImageVramMode || 'offload';
+      if (state.photoEngine === 'qwen_edit') {
+        payload.ref_images = (state.qwenRefImages || []).filter(Boolean);
+      }
     }
 
     // Only include init_img / end_img when non-empty and when within hardware frame caps
@@ -3205,6 +3214,74 @@ document.addEventListener('DOMContentLoaded', () => {
         savePersistedInputs();
       });
     }
+    if (el.photoEngineSelect) {
+      const updatePhotoEngineUI = () => {
+        const isQwen = el.photoEngineSelect.value === 'qwen_edit';
+        state.photoEngine = isQwen ? 'qwen_edit' : 'z_image_turbo';
+        if (el.qwenEditRefsBox) el.qwenEditRefsBox.style.display = isQwen ? 'block' : 'none';
+        if (el.photoEngineBadge) el.photoEngineBadge.textContent = isQwen ? 'Qwen-Image-Edit 2509' : 'Z-Image-Turbo Q8_0';
+        if (el.photoRecipeNote) {
+          el.photoRecipeNote.innerHTML = isQwen
+            ? '<span>⚙️ <strong>Sabit Model Reçetesi:</strong> 20 Adım • CFG 2.5 • Euler • Flow-Shift 3 • Çoklu Referans (<code>-r</code>)</span>'
+            : '<span>⚙️ <strong>Sabit Model Reçetesi:</strong> 8 Adım • CFG 1.0 • Euler + Simple • Flash-Attn • Negatif İstem Kullanılmaz</span>';
+        }
+      };
+      el.photoEngineSelect.addEventListener('change', updatePhotoEngineUI);
+      updatePhotoEngineUI();
+    }
+    [0, 1, 2].forEach(idx => {
+      const slot = document.querySelector(`.qwen-ref-slot[data-ref-idx="${idx}"]`);
+      const inp = document.getElementById(`qwenRefInput${idx}`);
+      const img = document.getElementById(`qwenRefPreview${idx}`);
+      const emp = document.getElementById(`qwenRefEmpty${idx}`);
+      const clr = document.getElementById(`qwenRefClear${idx}`);
+      if (!slot || !inp) return;
+      slot.addEventListener('click', (ev) => {
+        if (ev.target === clr) return;
+        inp.click();
+      });
+      if (clr) {
+        clr.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          state.qwenRefImages[idx] = '';
+          inp.value = '';
+          if (img) { img.src = ''; img.style.display = 'none'; }
+          if (emp) emp.style.display = 'flex';
+          clr.style.display = 'none';
+        });
+      }
+      inp.addEventListener('change', async () => {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          const res = await fetch('/api/upload', { method: 'POST', body: fd });
+          const d = await res.json();
+          if (d.success && d.path) {
+            state.qwenRefImages[idx] = d.path;
+            if (img) { img.src = d.url || (`/media/${d.path}`); img.style.display = 'block'; }
+            if (emp) emp.style.display = 'none';
+            if (clr) clr.style.display = 'block';
+          } else {
+            appendLog(`[Hata] Referans ${idx + 1} yüklenemedi: ${d.error || 'Bilinmeyen hata'}`);
+          }
+        } catch (err) {
+          appendLog(`[Hata] Referans ${idx + 1} yükleme hatası: ${err.message}`);
+        }
+      });
+    });
+    fetch('/api/status').then(r => r.json()).then(d => {
+      if (el.qwenEditStatusBadge) {
+        if (d.qwen_edit_ready) {
+          el.qwenEditStatusBadge.textContent = '✅ Model Hazır';
+          el.qwenEditStatusBadge.className = 'badge badge-success';
+        } else {
+          el.qwenEditStatusBadge.textContent = '⏳ Model İndiriliyor / Eksik';
+          el.qwenEditStatusBadge.className = 'badge badge-warning';
+        }
+      }
+    }).catch(() => {});
   }
 
   function setProductionMode(mode) {
@@ -5067,7 +5144,8 @@ document.addEventListener('DOMContentLoaded', () => {
           end_img: state.endImgPath || '',
           single_process: !!state.singleProcess,
           mode: state.mode || 'video',
-          photo_model: 'z_image_turbo',
+          photo_model: state.photoEngine || 'z_image_turbo',
+          ref_images: state.photoEngine === 'qwen_edit' ? (state.qwenRefImages || []).filter(Boolean) : [],
           batch_count: state.zImageBatchCount || 1,
           vae_tiling: !!state.zImageVaeTiling,
           vram_mode: state.zImageVramMode || 'offload',
