@@ -271,7 +271,7 @@ if (-not $Kontrol) {
 
 if ($Kuru) {
     Write-Output "KURU: kare=$Kare iki_asama=$IkiAsama tavan=${TavanDk}dk cikti=$Cikti"
-    Write-Output ("KURU bilgi: cozunurluk={0}x{1} fps={2} jeton={3} tek_asama_elle={4} gpu_cc={5} gpu_vram={6} MiB f32={7}" -f $W, $H, $Fps, $Jeton, [bool]$TekAsama, $GpuCc.ToString([Globalization.CultureInfo]::InvariantCulture), $GpuTop, $Env1.Contains('GGML_CUDA_CUBLAS_COMPUTE_TYPE'))
+    Write-Output ("KURU bilgi: cozunurluk={0}x{1} jeton={2} tek_asama_elle={3} gpu_cc={4} gpu_vram={5} MiB f32={6} fps={7}" -f $W, $H, $Jeton, [bool]$TekAsama, $GpuCc.ToString([Globalization.CultureInfo]::InvariantCulture), $GpuTop, $Env1.Contains('GGML_CUDA_CUBLAS_COMPUTE_TYPE'), $Fps)
     Write-Output ("ASAMA 1 ortam: " + (($Env1.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' '))
     Write-Output ("ASAMA 1 komut: sd-cli.exe " + ((Ortak-Arg $Cikti) -join ' '))
     if ($IkiAsama) {
