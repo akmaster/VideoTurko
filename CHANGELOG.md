@@ -2,6 +2,12 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-104 | 2026-12-07 09:25 | [FEAT/GALLERY] Fotoğraf Modu Çıktılarının Geçmiş Galerisinde Sergilenmesi
+- **Backend (`studio/server.py`):**
+  - `handle_get_runs` (`/api/runs`) artık `video.avi` olmayan `studio_jobs` klasörlerinde `photo.png` / `photo_*.png` çıktılarını da tarayarak `is_photo: True`, `photo_url`, `photo_urls` ve `photo_model` bilgileriyle galeriye dahil eder.
+- **Frontend (`studio/app.js`):**
+  - `renderGallery` fotoğraf kartlarını (`📸 FOTOĞRAF`, model adı, varyasyon sayısı) ve **Görüntüle / Tam Boyut** aksiyonlarını gösterecek şekilde güncellendi; `loadRunToPlayer` fotoğraf kartına tıklandığında `displayDirectPhoto` ile Canlı Vitrin ve toplu varyasyon ızgarasını açar.
+
 ### [v0.1.4] - CHG-103 | 2026-12-07 07:20 | [FEAT/PHOTO] Qwen-Image-Edit 2509 Çoklu Referans (-r) Desteği
 - **Model İndirici (`scripts/indir_qwen_edit.py`):**
   - `Qwen-Image-Edit-2509-Q4_K_M.gguf`, `Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf`, `mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf` ve `qwen_image_vae.safetensors` dosyalarını `.part` devam desteği ve boyut doğrulamasıyla `model/qwen_image_edit/` dizinine indirir.

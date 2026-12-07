@@ -4089,8 +4089,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const card = document.createElement('div');
       card.className = 'run-card';
       
-      const isPass = run.gate_status === 'KAPI GECTI' || !run.gate_status;
+      const isPhoto = !!run.is_photo;
+      const isPass = isPhoto || run.gate_status === 'KAPI GECTI' || !run.gate_status;
       const thumbSrc = run.pafta_url || 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" fill="%23111"><rect width="200" height="120"/></svg>';
+      const metaText = isPhoto
+        ? `📸 ${escapeHtml(run.photo_model || 'Fotoğraf')} • ${(run.photo_urls && run.photo_urls.length) ? run.photo_urls.length : 1} Varyasyon • 🎲 Tohum: ${run.seed !== undefined ? run.seed : 42}`
+        : `${run.frames || 209} kare (${run.duration_s || 8.7}s) • ${run.mp4_url ? 'MP4 + AVI' : 'AVI'} • 🎲 Tohum: ${run.seed !== undefined ? run.seed : 42}`;
 
       card.innerHTML = `
         <div class="run-thumb-wrap">
@@ -4102,16 +4106,16 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="run-card-body">
           <div class="run-card-title">${escapeHtml(run.id || run.name)}</div>
           <div class="run-meta-row">
-            <span>${run.frames || 209} kare (${run.duration_s || 8.7}s) • ${run.mp4_url ? 'MP4 + AVI' : 'AVI'} • 🎲 Tohum: ${run.seed !== undefined ? run.seed : 42}</span>
+            <span>${metaText}</span>
             <span>${run.timestamp || ''}</span>
           </div>
           <p class="run-prompt-preview">${escapeHtml(run.prompt || 'İstem detayı bulunamadı.')}</p>
           <div class="run-actions">
-            <button type="button" class="btn-run-action btn-play">Oynat</button>
-            <button type="button" class="btn-run-action btn-inspect">Pafta</button>
+            <button type="button" class="btn-run-action btn-play">${isPhoto ? 'Görüntüle' : 'Oynat'}</button>
+            <button type="button" class="btn-run-action btn-inspect">${isPhoto ? 'Tam Boyut' : 'Pafta'}</button>
             <button type="button" class="btn-run-action btn-run-load btn-load">İstemi Yükle</button>
             <button type="button" class="btn-run-action btn-lock-seed-item" title="Bu tohumu (${run.seed !== undefined ? run.seed : 42}) sabitle ve editöre al">🔒 Tohumu Al</button>
-            <button type="button" class="btn-run-action btn-add-sb" title="Kurgu zaman çizelgesine ekle">+ Kurgu</button>
+            ${isPhoto ? '' : '<button type="button" class="btn-run-action btn-add-sb" title="Kurgu zaman çizelgesine ekle">+ Kurgu</button>'}
           </div>
         </div>
       `;
@@ -4136,17 +4140,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (el.seedInput) el.seedInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
 
-      card.querySelector('.btn-add-sb').addEventListener('click', () => {
-        addClipToStoryboard({
-          id: run.id,
-          name: run.name || run.id,
-          url: run.mp4_url || run.video_url,
-          path: run.mp4_url ? run.mp4_url.replace('/media/', '') : (run.video_url ? run.video_url.replace('/media/', '') : ''),
-          duration: `${run.duration_sec || 8.7}s`,
-          frames: `${run.frames || 209}k`
+      const addSbBtn = card.querySelector('.btn-add-sb');
+      if (addSbBtn) {
+        addSbBtn.addEventListener('click', () => {
+          addClipToStoryboard({
+            id: run.id,
+            name: run.name || run.id,
+            url: run.mp4_url || run.video_url,
+            path: run.mp4_url ? run.mp4_url.replace('/media/', '') : (run.video_url ? run.video_url.replace('/media/', '') : ''),
+            duration: `${run.duration_sec || 8.7}s`,
+            frames: `${run.frames || 209}k`
+          });
+          switchTab('storyboardTimeline');
         });
-        switchTab('storyboardTimeline');
-      });
+      }
 
       el.runsGrid.appendChild(card);
     });
@@ -4154,6 +4161,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function loadRunToPlayer(run) {
     switchTab('liveMonitor');
+    if (run.is_photo) {
+      displayDirectPhoto(run.photo_url, run.photo_path || '', run.photo_urls || []);
+      return;
+    }
     state.lastLoadedJobId = run.id || run.name;
     state.lastLoadedVideoPath = run.video_url;
     state.lastLoadedMp4Url = run.mp4_url || null;

@@ -2632,6 +2632,71 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
             video_file = folder / "video.avi"
             if not video_file.exists():
+                photo_file = folder / "photo.png"
+                if not photo_file.exists():
+                    photo_file = folder / "photo_0.png"
+                if not photo_file.exists():
+                    continue
+
+                prompt_text = ""
+                run_seed = 42
+                photo_model_name = "Fotoğraf"
+                job_json = folder / "job.json"
+                if job_json.exists():
+                    try:
+                        data = json.loads(job_json.read_text(encoding="utf-8"))
+                        prompt_text = data.get("prompt", "")
+                        run_seed = data.get("seed", 42)
+                        pm = str(data.get("photo_model") or "").lower()
+                        if pm == "qwen_edit":
+                            photo_model_name = "Qwen-Image-Edit 2509"
+                        elif pm == "z_image_turbo":
+                            photo_model_name = "Z-Image-Turbo"
+                    except Exception:
+                        pass
+                if not prompt_text:
+                    istem_txt = folder / "istem.txt"
+                    if istem_txt.exists():
+                        try:
+                            prompt_text = istem_txt.read_text(encoding="utf-8", errors="replace").strip()
+                        except Exception:
+                            pass
+
+                stat = photo_file.stat()
+                mtime = stat.st_mtime
+                timestamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(mtime))
+                rel_path = folder.relative_to(RUNS_DIR).as_posix()
+                batch_photos = sorted(
+                    [p for p in folder.glob("photo_*.png") if re.match(r"^photo_\d+\.png$", p.name)],
+                    key=lambda p: int(p.stem.split("_")[1]),
+                )
+                p_main_url = f"/media/runs/{rel_path}/{photo_file.name}"
+                p_urls = [f"/media/runs/{rel_path}/{p.name}" for p in batch_photos] if batch_photos else [p_main_url]
+                runs.append({
+                    "id": folder.name,
+                    "name": f"📸 {folder.name}",
+                    "timestamp": timestamp,
+                    "frames": 1,
+                    "fps": 24,
+                    "duration_sec": 0,
+                    "duration_s": 0,
+                    "seed": run_seed,
+                    "file_size_bytes": stat.st_size,
+                    "prompt": prompt_text,
+                    "video_url": None,
+                    "mp4_url": None,
+                    "pafta_url": p_main_url,
+                    "photo_url": p_main_url,
+                    "photo_path": f"runs/{rel_path}/{photo_file.name}",
+                    "photo_urls": p_urls,
+                    "has_video": False,
+                    "has_mp4": False,
+                    "is_photo": True,
+                    "photo_model": photo_model_name,
+                    "gate_status": "📸 FOTOĞRAF",
+                    "gate_noise": 0.0,
+                    "gate_flow": 1.0,
+                })
                 continue
 
             pafta_file = folder / "pafta_video.png"
