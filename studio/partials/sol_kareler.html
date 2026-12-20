@@ -1,0 +1,87 @@
+      <div class="card" id="cardReferenceImages">
+        <div class="card-header-compact">
+          <span class="section-title" id="flfSectionTitle">İlk ve son kare</span>
+          <button type="button" id="btnOpenCollageModal" class="btn-tool btn-tool-sm" title="2-4 resmi birleştirerek tek bir referans karesi oluştur">🖼️ Kolaj</button>
+        </div>
+        <p class="card-hint" id="flfSectionHint">İsteğe bağlı. Yüklenen ilk ve son kareler arasında akıcı hareket üretilir.</p>
+
+        <div class="flf-grid" id="flfGrid">
+          <!-- First Frame (InitImg) -->
+          <div class="flf-dropzone vt-paste-zone" id="initDropzone" tabindex="0">
+            <input type="file" id="initFileInput" accept="image/png,image/jpeg,image/webp" hidden>
+            <div class="flf-placeholder" id="initPlaceholder">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+              <span>İlk kare</span>
+              <small>Sürükle, seç veya Ctrl+V</small>
+              <button type="button" id="btnPasteInitFrame" class="btn-paste-mini" title="Panodaki resmi ilk kareye yapıştır (Ctrl+V)">📋 Panodan</button>
+            </div>
+            <div class="flf-preview-box" id="initPreviewBox" style="display: none;">
+              <img id="initPreviewImg" src="" alt="İlk Kare">
+              <button type="button" class="btn-flf-remove" id="btnInitRemove" title="Kaldır">✕</button>
+              <span class="flf-tag">İlk kare</span>
+            </div>
+          </div>
+
+          <!-- Last Frame (EndImg) -->
+          <div class="flf-dropzone vt-paste-zone" id="endDropzone" tabindex="0">
+            <input type="file" id="endFileInput" accept="image/png,image/jpeg,image/webp" hidden>
+            <div class="flf-placeholder" id="endPlaceholder">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+              <span>Son kare</span>
+              <small>Sürükle, seç veya Ctrl+V</small>
+              <button type="button" id="btnPasteEndFrame" class="btn-paste-mini" title="Panodaki resmi son kareye yapıştır (Ctrl+V)">📋 Panodan</button>
+            </div>
+            <div class="flf-preview-box" id="endPreviewBox" style="display: none;">
+              <img id="endPreviewImg" src="" alt="Son Kare">
+              <button type="button" class="btn-flf-remove" id="btnEndRemove" title="Kaldır">✕</button>
+              <span class="flf-tag">Son kare</span>
+            </div>
+          </div>
+        </div>
+        <p class="card-hint card-hint-warn" id="profileRefNote" style="display: none;">Hız profili seçiliyken ilk/son kare gönderilmez. Kullanmak için Boyut › Hız profili'ni "Yok" yapın.</p>
+
+        <!-- Auto Aspect Ratio Notification -->
+        <div id="photoAspectBanner" class="aspect-match-banner" style="display: none;">
+          <span class="aspect-icon">📐</span>
+          <div class="aspect-text">
+            <strong id="aspectMatchTitle">En-boy oranı algılandı</strong>
+            <span id="aspectMatchDesc">Çözünürlük referans görselin yönüne göre ayarlandı.</span>
+          </div>
+        </div>
+
+        <!-- Qwen-Image-Edit multi reference slots -->
+        <div id="qwenEditRefsBox" class="qwen-refs-box" style="display: none;">
+          <div class="zimage-opt-header">
+            <span class="sub-label">Referans görselleri (<code>-r 1</code> … <code>-r 4</code>)</span>
+            <span class="badge badge-subtle" id="qwenEditStatusBadge">Kontrol ediliyor...</span>
+          </div>
+          <p class="card-hint">Her kişiyi veya nesneyi ayrı görsel olarak yükleyin. Örn: <em>"Combine the man from image 1 and the woman from image 2 together in a warm cafe..."</em></p>
+          <p class="card-hint consent-warning" id="photoConsentWarning">⚠️ <strong>Rıza:</strong> Yalnızca kendi fotoğraflarınızı veya açıkça izin veren kişilerin fotoğraflarını kullanın. Gerçek kişileri cinsel, aşağılayıcı ya da yanıltıcı (sahte haber, dolandırıcılık) içerikte göstermeyin.</p>
+          <div class="qwen-refs-grid">
+            <div class="qwen-ref-slot" data-ref-idx="0">
+              <input type="file" id="qwenRefInput0" accept="image/*" hidden>
+              <img id="qwenRefPreview0" class="qwen-ref-img" style="display:none;" alt="Referans 1">
+              <div id="qwenRefEmpty0" class="qwen-ref-empty"><span>+ Referans 1</span><small>1. kişi / görsel</small></div>
+              <button type="button" id="qwenRefClear0" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+            </div>
+            <div class="qwen-ref-slot" data-ref-idx="1">
+              <input type="file" id="qwenRefInput1" accept="image/*" hidden>
+              <img id="qwenRefPreview1" class="qwen-ref-img" style="display:none;" alt="Referans 2">
+              <div id="qwenRefEmpty1" class="qwen-ref-empty"><span>+ Referans 2</span><small>2. kişi / görsel</small></div>
+              <button type="button" id="qwenRefClear1" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+            </div>
+            <div class="qwen-ref-slot" data-ref-idx="2">
+              <input type="file" id="qwenRefInput2" accept="image/*" hidden>
+              <img id="qwenRefPreview2" class="qwen-ref-img" style="display:none;" alt="Referans 3">
+              <div id="qwenRefEmpty2" class="qwen-ref-empty"><span>+ Referans 3</span><small>İsteğe bağlı</small></div>
+              <button type="button" id="qwenRefClear2" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+            </div>
+            <div class="qwen-ref-slot" data-ref-idx="3">
+              <input type="file" id="qwenRefInput3" accept="image/*" hidden>
+              <img id="qwenRefPreview3" class="qwen-ref-img" style="display:none;" alt="Referans 4">
+              <div id="qwenRefEmpty3" class="qwen-ref-empty"><span>+ Referans 4</span><small>İsteğe bağlı</small></div>
+              <button type="button" id="qwenRefClear3" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+            </div>
+          </div>
+        </div>
+      </div>

@@ -1,0 +1,169 @@
+      <details class="card card-advanced" id="advancedSettings">
+        <summary class="advanced-summary">
+          <span class="section-title">Gelişmiş</span>
+          <small class="advanced-summary-hint" id="advancedSummaryHint">FPS, turbo, tohum, özel boyut, şablon</small>
+        </summary>
+        <div class="advanced-body">
+
+          <!-- Video: output FPS -->
+          <div class="adv-block adv-video-only">
+            <div class="adv-block-head">
+              <span class="sub-label">Çıkış kare hızı</span>
+              <span class="badge badge-subtle" id="fpsBadge">24 FPS (MiniMax H3 Model Standardı)</span>
+            </div>
+            <div class="fps-pills-row" id="fpsPillsRow">
+              <button type="button" class="btn-fps-pill active" data-fps="24" title="MiniMax H3 doğal hızı (konuşma ve şarkı bu hızda kusursuzdur)">24 FPS <small>(Doğal)</small></button>
+              <button type="button" class="btn-fps-pill" data-fps="30" title="Süreyi ve sesi bozmadan 30 FPS akıcılık">30 FPS <small>(Akıcı)</small></button>
+              <button type="button" class="btn-fps-pill" data-fps="60" title="Süreyi ve sesi bozmadan 60 FPS ara kare">60 FPS <small>(Ultra akıcı)</small></button>
+            </div>
+            <p class="card-hint" id="fpsInfoHint">Model her zaman 24 FPS üretir; 30 ve 60 FPS sesi bozmadan hareket vektörleriyle ara kare ekler.</p>
+          </div>
+
+          <!-- Video: single process (turbo) -->
+          <div class="adv-block adv-video-only">
+            <div class="turbo-mode-card" id="turboModeCard">
+              <div class="turbo-info">
+                <div class="turbo-title-row">
+                  <span class="turbo-title">Tek süreç (turbo)</span>
+                  <span class="badge badge-subtle" id="turboBadge">8 GB+</span>
+                </div>
+                <span class="turbo-desc" id="turboDesc">İki aşamayı kapatır; video ve ses tek süreçte bellekte üretilir. Yalnız 8 GB ve üstü kartlar için; kaliteyi değiştirmez.</span>
+              </div>
+              <label class="switch-toggle" title="Tek süreç turbo modunu aç/kapat">
+                <input type="checkbox" id="checkSingleProcess" checked>
+                <span class="slider-toggle"></span>
+              </label>
+            </div>
+            <div class="stage-info-banner" id="stageBanner">
+              <div class="stage-icon" id="stageIcon">🛡️</div>
+              <div class="stage-details">
+                <span class="stage-title" id="stageTitle">2-Aşama Bellek Yalıtımlı Mod (>= 124 kare)</span>
+                <span class="stage-desc" id="stageDesc">Önce DiT süreci çalışır, latent diske yazılır ve bellek boşaltılarak ayrı VAE sürecine geçilir.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Photo: batch / VRAM / tiling -->
+          <div class="adv-block adv-photo-only" id="advPhotoRunBlock">
+            <div class="zimage-options-grid">
+              <div class="zimage-opt-block" id="photoBatchBlock">
+                <div class="zimage-opt-header">
+                  <span class="sub-label">Varyasyon sayısı (<code>-b</code>)</span>
+                  <span class="badge badge-subtle" id="zImageBatchBadge">1 Adet</span>
+                </div>
+                <div class="batch-pills-row" id="zImageBatchRow">
+                  <button type="button" class="btn-batch-pill active" data-batch="1">1×</button>
+                  <button type="button" class="btn-batch-pill" data-batch="2">2×</button>
+                  <button type="button" class="btn-batch-pill" data-batch="3">3×</button>
+                  <button type="button" class="btn-batch-pill" data-batch="4">4×</button>
+                </div>
+              </div>
+              <div class="zimage-opt-block" id="photoVramBlock">
+                <div class="zimage-opt-header">
+                  <label class="sub-label" for="zImageVramSelect">VRAM modu</label>
+                </div>
+                <select id="zImageVramSelect" class="studio-select">
+                  <option value="offload" selected>Dengeli offload (4-8 GB, önerilen)</option>
+                  <option value="full">Tam VRAM (12 GB+, en hızlı)</option>
+                </select>
+              </div>
+            </div>
+            <label class="zimage-tiling-toggle" for="chkZImageVaeTiling" id="photoTilingBlock">
+              <input type="checkbox" id="chkZImageVaeTiling">
+              <span><strong>VAE tiling (<code>--vae-tiling</code>, yalnız fotoğraf):</strong> 1024 px üstü boyutlarda veya düşük VRAM'de bellek taşmasını önler.</span>
+            </label>
+          </div>
+
+          <!-- Photo: engine overrides -->
+          <div class="adv-block adv-photo-only photo-advanced" id="photoAdvancedBox">
+            <div class="adv-block-head">
+              <span class="sub-label">Motor ayarlarını değiştir</span>
+              <small class="card-hint">boş = motorun varsayılanı</small>
+            </div>
+            <div class="photo-adv-grid">
+              <label class="sub-label" for="photoAdvSteps">Adım (<code>--steps</code>)
+                <input type="number" id="photoAdvSteps" class="studio-input" min="1" max="150" step="1">
+              </label>
+              <label class="sub-label" for="photoAdvCfg">CFG (<code>--cfg-scale</code>)
+                <input type="number" id="photoAdvCfg" class="studio-input" min="0" max="30" step="0.1">
+              </label>
+              <label class="sub-label" for="photoAdvSampler">Örnekleyici
+                <select id="photoAdvSampler" class="studio-select">
+                  <option value="">Varsayılan</option>
+                  <option value="euler">euler</option>
+                  <option value="euler_a">euler_a</option>
+                  <option value="dpm++2m">dpm++2m</option>
+                  <option value="dpm++2m_sde">dpm++2m_sde</option>
+                  <option value="dpm++2s_a">dpm++2s_a</option>
+                  <option value="lcm">lcm</option>
+                </select>
+              </label>
+              <label class="sub-label" for="photoAdvScheduler" id="photoAdvSchedulerWrap">Zamanlayıcı
+                <select id="photoAdvScheduler" class="studio-select">
+                  <option value="">Varsayılan</option>
+                  <option value="discrete">discrete</option>
+                  <option value="karras">karras</option>
+                  <option value="simple">simple</option>
+                  <option value="sgm_uniform">sgm_uniform</option>
+                  <option value="exponential">exponential</option>
+                </select>
+              </label>
+              <label class="sub-label" for="photoAdvFlowShift" id="photoAdvFlowShiftWrap" style="display: none;">Flow shift (<code>--flow-shift</code>)
+                <input type="number" id="photoAdvFlowShift" class="studio-input" min="0.5" max="12" step="0.1" placeholder="Varsayılan: 3">
+              </label>
+            </div>
+            <button type="button" class="btn-tool btn-tool-sm" id="btnPhotoAdvReset">↺ Varsayılana dön</button>
+          </div>
+
+          <!-- Photo (Qwen-Image-Edit): horror transformations of reference 1 -->
+          <div class="adv-block adv-photo-only horror-preset-row" id="horrorPresetRow" style="display: none;">
+            <span class="sub-label">Korku filmi dönüşümleri (Referans 1'deki kişi)</span>
+            <div class="horror-preset-buttons">
+              <button type="button" class="btn-batch-pill" data-horror-preset="vampire">🧛 Vampir</button>
+              <button type="button" class="btn-batch-pill" data-horror-preset="zombie">🧟 Zombi</button>
+              <button type="button" class="btn-batch-pill" data-horror-preset="ghost">👻 Hayalet</button>
+            </div>
+          </div>
+
+          <!-- Seed -->
+          <div class="adv-block">
+            <div class="seed-item">
+              <div class="seed-header-row">
+                <label class="sub-label" for="seedInput">Tohum (seed)</label>
+                <span class="seed-mode-badge" id="seedModeBadge">🎲 Her Seferinde Rastgele</span>
+              </div>
+              <div class="seed-input-wrap">
+                <input type="text" id="seedInput" class="studio-input seed-input-unlocked" placeholder="Rastgele (her üretimde yeni)" inputmode="numeric">
+                <button type="button" id="btnLockSeed" class="btn-icon btn-seed-lock" title="Tohumu kilitle / serbest bırak">
+                  <span id="lockIcon">🔓</span>
+                </button>
+                <button type="button" id="btnDiceSeed" class="btn-icon" title="Yeni rastgele tohum üret ve kilitle">🎲</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom size -->
+          <div class="adv-block" id="customResBlock">
+            <button type="button" class="btn-res btn-res-custom" id="btnResCustom" data-custom="true">
+              <span class="res-name">Özel boyut</span>
+              <span class="res-val" id="customResDisplay">Genişlik × Yükseklik</span>
+              <small class="res-desc">32'nin katı zorunlu</small>
+            </button>
+            <div id="customResInputs" class="custom-res-row" style="display: none;">
+              <div class="custom-input-item">
+                <label for="inputCustomW">Genişlik (W)</label>
+                <input type="number" id="inputCustomW" class="studio-input" value="640" step="32" min="256" max="2048">
+              </div>
+              <div class="custom-input-item">
+                <label for="inputCustomH">Yükseklik (H)</label>
+                <input type="number" id="inputCustomH" class="studio-input" value="384" step="32" min="256" max="2048">
+              </div>
+            </div>
+          </div>
+
+          <!-- Save as template -->
+          <div class="adv-block adv-actions">
+            <button type="button" id="btnOpenSavePresetModal" class="btn-tool" title="Mevcut istem ve ayarları yeni bir hızlı şablon olarak kaydet">＋ Şablon olarak kaydet</button>
+          </div>
+        </div>
+      </details>

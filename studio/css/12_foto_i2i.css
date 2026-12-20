@@ -1,0 +1,102 @@
+/* VideoTurko Studio — Fotoğraf modu, yüz koruma ve I2I
+   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
+/* =========================================================================
+   14. PHOTO MODE, FACE PRESERVATION & I2I CONTROLS
+   ========================================================================= */
+.guide-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+}
+.guide-list li {
+  margin-bottom: 3px;
+}
+.guide-list em {
+  color: var(--accent-amber);
+  font-style: normal;
+}
+
+.aspect-match-banner {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  animation: fadeIn 0.3s ease;
+}
+.aspect-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+.aspect-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+.aspect-text strong {
+  color: var(--accent-emerald);
+}
+.aspect-text span {
+  color: var(--text-muted);
+}
+
+.card-photo-strength {
+  border-color: rgba(234, 179, 8, 0.25);
+  background: rgba(234, 179, 8, 0.03);
+}
+.strength-val-badge {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: #fbbf24;
+  background: rgba(234, 179, 8, 0.15);
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+.strength-slider-container {
+  margin: 14px 0 10px;
+}
+.strength-preset-buttons {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.btn-strength-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  color: var(--text-main);
+  text-align: left;
+  transition: all 0.15s ease;
+}
+.btn-strength-pill strong {
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.btn-strength-pill small {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+.btn-strength-pill:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.btn-strength-pill.active {
+  background: rgba(234, 179, 8, 0.15);
+  border-color: #fbbf24;
+  box-shadow: none;
+}
+.btn-strength-pill.active strong {
+  color: #fbbf24;
+}
+

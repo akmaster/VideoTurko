@@ -32,7 +32,7 @@ Windows 10/11 64-bit, NVIDIA GPU with 4 GB or more (tested: GTX 1050 Ti 4 GB; Di
 - **One GPU job at a time.** Close other GPU programs. About 10-11 GB RAM is used; close browsers.
 - **Patches are LF** (`.gitattributes` protects them). Do not convert them to CRLF; their hashes matter.
 - **Evidence rule:** write "works" only for something you saw run in an empty folder using only these instructions. Label claims as measured / read from a file / guess.
-- **Model license:** the model is not ours. Read `docs/LISANS_UYARISI.md` and `docs/LISANS_KABUL.txt` before downloading. Territory limits apply to outputs too.
+- **Model license:** the model is not ours. Read the license text (address: `lisans_metni` in `scripts/modeller.json`) before downloading. Territory limits apply to outputs too.
 - No personal paths, user names, e-mail addresses or tokens in anything you commit. Use `<ROOT>` and `<MODEL_DIR>`.
 
 ## Install (3 steps)
@@ -41,8 +41,7 @@ Windows 10/11 64-bit, NVIDIA GPU with 4 GB or more (tested: GTX 1050 Ti 4 GB; Di
    - It checks GPU, driver, RAM and disk (at least 32 GiB free on the model drive when models are missing; the old 47 GiB check had no source and was removed), fetches engine and models (new downloads sha256-checked; existing model files size-checked only, `-Dogrula` for sha256), runs a tiny real generation and prints READY only if that worked.
    - Safe to re-run: verified files are skipped. [design: `kur.ps1` has not been run in full in a clean folder; this will be updated after the clean-folder test; the license step was measured] The engine zip comes from the GitHub release v0.1.0 (published 2026-11-19; sha256 pinned in `kur.ps1`).
    - Offline or with your own build, pass local zips instead: `-MotorZip <path> -CudaZip <path>` (built into `dist/`, not stored in the repository).
-3. `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209` (default 209; longer lengths are not supported) (`-Kuru` prints the commands without running them). Sample prompt: `docs/ornek_istem_R0.txt` (one English paragraph, optional `audio:` sentence). Output: `-Cikti <file>.avi`; without it the video goes to `<VT_ROOT>\runs\<date>_<N>kare\video.avi`.
-   Prompt pattern (one continuous shot, four equal time slices, fixed identity, sound layers, two full examples): `docs/ISTEM_YAZIMI.md`.
+3. `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem.txt -Kare 209` (default 209; longer lengths are not supported) (`-Kuru` prints the commands without running them). Prompt: one English paragraph, optional `audio:` sentence. Output: `-Cikti <file>.avi`; without it the video goes to `<VT_ROOT>\runs\<date>_<N>kare\video.avi`.
 
 ## Card class and engine (`kur.ps1` chooses; agent rules)
 `kur.ps1` reads the card (compute capability from `nvidia-smi`; for AMD the Windows display adapter name, VRAM and compute capability are not read) and picks the engine from one table, `scripts/kart_tablosu.json` (reader: `scripts/kart.ps1`, used by `kur.ps1` and `uret.ps1`).
@@ -73,7 +72,6 @@ The Linux path (`./kur.sh`, `./uret.sh`, from PR #8) is EXPERIMENTAL: the mainta
   - (3) the engine, the patches (checked against `patches/SHA256SUMS`) and the quality settings do not change (6 steps, cfg 1, 640x384, non-tiled VAE, frame counts 17k+5); the Windows card table, the stock engine and Vulkan are NOT used on Linux
   - (4) `./uret.sh` follows the rules of `uret.ps1` (exit codes 0 done, 1 error, 2 usage error or stop file, 5 gate RED, 6 gate could not run; the same "Exit 5 or 6 is not accepted" rule)
   - (5) everything lives under the root (`.venv`, `.onbellek/pip`, `engine/src`, `engine/build`, `engine/bin`, `model`, `runs`); the install layout rules below apply unchanged.
-- Steps and options: `docs/KURULUM.md` section 7.
 
 ## Install layout and agent discipline
 These rules apply to you (an AI agent) and to any sub-agent you start. They exist so that installing VideoTurko leaves nothing behind outside its folder and downloads nothing twice.
@@ -134,7 +132,7 @@ Progress: the log files `ham_out_<name>_a1.txt` (DiT stage) and `ham_out_<name>_
 - Stage 1 may print `VAE decode ran out of memory; retrying with temporal tiling`: that tiled output is discarded, the result comes from stage 2 [measured: U209].
 - Stop cleanly by creating `<VT_ROOT>\DUR` (the script prints DURDU, kills the engine and does not resume: it restarts from the beginning) [DUR/DURDU through `uret.ps1`: not tried]. When it ends it prints `TAMAM <seconds>: <file>` and, if Python and OpenCV are present, `KAPI GECTI` or `KAPI RED`.
 
-**License acceptance is the human's decision (rule, no exception):** the `-LisansKabul` flag (and typing `E` at the prompt) may be used ONLY after the user, in this conversation, has been shown `docs/LISANS_KABUL.txt` (full text `docs/LISANS_UYARISI.md`) and has clearly said yes. An earlier "go ahead", "install everything" or "do what is needed" is NOT acceptance; ask again. Before you pass the flag write `LISANS-KABUL: <user's words> | <time>` into `DURUM.md`: `kur.ps1` asks for that line when its input is redirected (a convenience, not proof; `VT_CI=1` skips it). No answer: stop at the model step.
+**License acceptance is the human's decision (rule, no exception):** the `-LisansKabul` flag (and typing `E` at the prompt) may be used ONLY after the user, in this conversation, has been shown the license text (address: `lisans_metni` in `scripts/modeller.json`) and has clearly said yes. An earlier "go ahead", "install everything" or "do what is needed" is NOT acceptance; ask again. Before you pass the flag write `LISANS-KABUL: <user's words> | <time>` into `DURUM.md`: `kur.ps1` asks for that line when its input is redirected (a convenience, not proof; `VT_CI=1` skips it). No answer: stop at the model step.
 - Without acceptance (for example an unattended run that cannot reach the user) `kur.ps1` stops with exit code 2 and downloads no model [measured in a clean-folder test: `-NonInteractive` with closed input, with an empty pipe, and an interactive empty Enter].
 - Run `-Kuru` first, get the acceptance from the user, then run `kur.ps1 -LisansKabul E`. Never create the acceptance record `.lisans_kabul.txt` by hand (the downloader writes it after a real acceptance).
 
@@ -152,7 +150,7 @@ Environment overrides: `VT_ROOT`, `VT_ENGINE_BIN` (a folder other than the one i
 ## Common mistakes
 See `docs/SIK_HATALAR.md` (numbered). Top ones: DLL not found (do not start `sd-cli.exe` by hand), VRAM gate failure at `blocks.0` (use fewer frames), silent tiled-VAE fallback, time cap too short for 209 frames, exit code read too early, RAM pressure.
 **Stable error codes:** every `HATA:`/`UYARI:` line and every `throw` of `kur.ps1`, `uret.ps1` and `modelleri_indir.ps1` carries a code after the heading, for example `HATA: [VT-E-DISK] ...` or `UYARI: [VT-W-DISK-PAY] ...`.
-- Look the code up in `docs/hata_imzalari.json` (EN and TR first step, plain-substring log signatures) and in `docs/SIK_HATALAR.md` (one anchor per code, lowercase, for example `#vt-e-dll`). Headings and exit codes did not change, so existing parsers and the MCP server keep working.
+- Look the code up in `scripts/hata_imzalari.json` (EN and TR first step, plain-substring log signatures). Headings and exit codes did not change, so existing parsers and the MCP server keep working.
 - Quote the code when you report a problem to the user or in an issue. Humans can double-click `kur.cmd` / `uret.cmd` (they wait for a key only when double-clicked); you run `kur.ps1 -Kuru` first, then `kur.ps1`, and never pass `-LisansKabul` for the user.
 - After READY, `kur.ps1` prints the first-video command (56 frames, about 11 min on a GTX 1050 Ti [measured by the authors]).
 
@@ -185,7 +183,7 @@ Local engine zip check: since the release, a local zip is checked against the sh
 `mcp/videoturko_mcp.py` is a local stdio MCP server (`generate_video`, `job_status`, cancel, list); it calls `scripts\uret.ps1` with the fixed quality settings and reports `done` only when the exit code is 0 (5 = `rejected` by the gate, 6 = gate could not run). Setup: `mcp/README.md`; details: `docs/AGENTS_EK.md`.
 **`init_image` is only a file path the user gave you.** Never pick a file yourself: by default (`VT_MCP_INIT_DIR` unset) the server accepts any file it can read and the engine puts it inside the video. `VT_MCP_INIT_DIR` (a folder, or several separated by `;`; `VT_MCP_INIT_DIR=girdi` means only `<ROOT>/girdi/`) restricts it to `<ROOT>/girdi/` plus the listed folders; `VT_MCP_ALLOW_INIT=0` turns `init_image` off completely.
 
-Reporting a run (local, Colab, cloud): `docs/AGENTS_EK.md`, `CONTRIBUTING.md`.
+Reporting a run (local, Colab, cloud): `CONTRIBUTING.md`.
 
 ## Where things are
-`patches/` (list in `docs/YAMALAR.md`), `scripts/`, `docs/KURULUM.md` (build from source), `docs/KANITLAR.md` (evidence, model sha256), `docs/KAPILAR.md` (gates), `docs/OLCUMLER.md` (measurements), `docs/ISTEM_YAZIMI.md` (prompt writing), `docs/ARASTIRMA.md` (background, rejected patches, lessons), `docs/KART_PROFILLERI.md` (per-card results), `docs/RTX5060_SM120_DERLEME.md` and `docs/RTX5060_TEST_RAPORU.md` (RTX 50 build and report), `docs/KLIP_ZINCIRI.md` (clip chaining), `mcp/README.md` (MCP server), `docs/AGENTS_EK.md` (details moved out of this file), `AGENTS_HIZLI.md` (quick card), `llms.txt` (index), `docs/hata_imzalari.json` (error codes).
+`patches/`, `scripts/`, `mcp/README.md` (MCP server), `AGENTS_HIZLI.md` (quick card), `llms.txt` (index), `scripts/hata_imzalari.json` (error codes). The `docs/` folder was removed on purpose (2026-12-20); older notes may still name it.

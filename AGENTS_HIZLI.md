@@ -27,7 +27,7 @@ English first, Türkçe below. Full rules and evidence: [`AGENTS.md`](AGENTS.md)
 4. Exit 3 or any `HATA` in that list: take it to the user with the code and its first step from `docs/hata_imzalari.json`. Do not use `-Zorla` to get past it.
 5. The model license is the human's decision: show `docs/LISANS_KABUL.txt` to the user and let the user answer. Never type `-LisansKabul E` yourself: the flag is allowed ONLY after the user, in this conversation, has been shown that text and clearly said yes (an earlier "go ahead" is not acceptance); first write `LISANS-KABUL: <user's words> | <time>` into `DURUM.md` (`kur.ps1` checks that line when its input is redirected).
 6. After the user accepted: run `scripts\kur.ps1` (safe to re-run; verified files are skipped; an interrupted download continues from its `.part` file). `READY` means the tiny test generation worked.
-7. First video: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem docs\ornek_istem_R0.txt -Kare 56` (about 11 min on a GTX 1050 Ti [measured by the authors]). Long runs: start hidden in the background and poll; do not block.
+7. First video: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem_ilk.txt -Kare 56` (about 11 min on a GTX 1050 Ti [measured by the authors]). Long runs: start hidden in the background and poll; do not block.
 8. Exit 0 means the quality gate passed. The gate does NOT check license compliance or motion: watch the whole clip and tell the user the use of the output is theirs (`docs/LISANS_UYARISI.md`).
 9. Exit 5 (gate RED) or 6 (gate could not run): the clip is NOT accepted. Never report success.
 10. A line with a code: look it up in `docs/hata_imzalari.json`, give the user its first step, quote the code. Same error twice: stop, do not try a third time.
@@ -60,7 +60,7 @@ MCP server (optional, `mcp/README.md`): `job_status` reports `done` only for exi
 4. Çıkış 3 ya da listede herhangi bir `HATA`: kodu ve `docs/hata_imzalari.json`'daki ilk adımı kullanıcıya götür. `-Zorla` ile geçme.
 5. Model lisansı insanın kararıdır: `docs/LISANS_KABUL.txt`'yi kullanıcıya göster, cevabı kullanıcı versin. `-LisansKabul E`'yi asla kendin yazma: bayrak YALNIZ kullanıcıya bu konuşmada metin gösterildikten ve açıkça "evet" dedikten sonra kullanılır (önceki bir "devam et" kabul sayılmaz); önce `DURUM.md`'ye `LISANS-KABUL: <kullanıcının sözü> | <saat>` yaz (`kur.ps1` girdi yönlendirilmişse o satırı arar).
 6. Kullanıcı kabul edince: `scripts\kur.ps1` (tekrar çalıştırmak güvenli; doğrulanmış dosya atlanır; yarım indirme `.part` dosyasından sürer). `HAZIR` küçük deneme üretiminin çalıştığı demektir.
-7. İlk video: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem docs\ornek_istem_R0.txt -Kare 56` (GTX 1050 Ti'de yaklaşık 11 dk [yazarlar ölçtü]). Uzun işleri gizli arka planda başlat, yoklayarak izle; bekleyerek kilitlenme.
+7. İlk video: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\uret.ps1 -Istem istem_ilk.txt -Kare 56` (GTX 1050 Ti'de yaklaşık 11 dk [yazarlar ölçtü]). Uzun işleri gizli arka planda başlat, yoklayarak izle; bekleyerek kilitlenme.
 8. Çıkış 0 kalite kapısının geçtiği demektir. Kapı lisans uygunluğuna ve harekete BAKMAZ: klibin tamamını izle, çıktının kullanımının kullanıcıya ait olduğunu söyle (`docs/LISANS_UYARISI.md`).
 9. Çıkış 5 (kapı RED) ya da 6 (kapı çalışamadı): klip KABUL EDİLMEZ. Asla başarı bildirme.
 10. Kodlu satır: `docs/hata_imzalari.json`'da ara, ilk adımı kullanıcıya ver, kodu yaz. Aynı hata iki kez: dur, üçüncü kez deneme.

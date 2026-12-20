@@ -11,6 +11,11 @@ from unittest import mock
 
 import studio.server as srv
 
+try:  # birleşik index.html / uygulama betikleri / style.css (bkz. tests/_studio_kaynak.py)
+    from tests import _studio_kaynak as kaynak
+except ImportError:  # unittest discover -s tests
+    import _studio_kaynak as kaynak
+
 
 HOST = "127.0.0.1"
 
@@ -245,11 +250,11 @@ PROMPT: One continuous shot with no cuts, steps onto wooden boat deck; creaking 
         self.assertIn("first frame", data["scenes"][1]["prompt"].lower())
 
     def test_07_dom_ids_cache_buster_and_node_smoke(self):
-        html = Path("studio/index.html").read_text(encoding="utf-8")
-        app_js = Path("studio/app.js").read_text(encoding="utf-8")
+        html = kaynak.index_html()  # partials/ açılmış birleşik sayfa
+        app_js = kaynak.app_js()  # js/NN_*.js parçaları + app.js, sayfa sırasıyla
 
-        self.assertIn("style.css?v=20261126_0125", html)
-        self.assertIn("app.js?v=20261126_0125", html)
+        self.assertIn("style.css?v=20261220_0330", html)
+        self.assertIn("app.js?v=20261220_0330", html)
         self.assertEqual(app_js.count("Sabit Karakter / Ortam Notu"), 1)
 
         with urllib.request.urlopen(f"{self.base_url}/favicon.ico", timeout=5) as fav:
@@ -283,8 +288,9 @@ PROMPT: One continuous shot with no cuts, steps onto wooden boat deck; creaking 
         if not node:
             self.skipTest("node ikilisi yüklü değil")
 
-        syntax = subprocess.run([node, "-c", "studio/app.js"], capture_output=True, text=True)
-        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        for js_file in kaynak.app_js_dosyalari():
+            syntax = subprocess.run([node, "-c", js_file], capture_output=True, text=True)
+            self.assertEqual(syntax.returncode, 0, f"{js_file}: {syntax.stderr}")
 
     def test_08_node_dom_film_ai_flows(self):
         node = shutil.which("node")
@@ -296,8 +302,8 @@ const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
 
-const appCode = fs.readFileSync('studio/app.js', 'utf8');
-const html = fs.readFileSync('studio/index.html', 'utf8');
+const APP_FILES = __APP_FILES__;  // js/NN_*.js parçaları + app.js, sayfa sırasıyla
+const html = fs.readFileSync(__INDEX_HTML__, 'utf8');  // birleşik index.html
 
 function createClassList(node) {
   const getSet = () => new Set((node._className || '').split(/\s+/).filter(Boolean));
@@ -536,7 +542,7 @@ const sandbox = {
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(appCode, sandbox, { filename: 'studio/app.js' });
+for (const f of APP_FILES) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
 docListeners['DOMContentLoaded'].forEach(fn => fn());
 
 (async () => {
@@ -586,7 +592,7 @@ docListeners['DOMContentLoaded'].forEach(fn => fn());
   process.exit(1);
 });
 """
-        proc = subprocess.run([node, "-e", smoke_js], capture_output=True, text=True)
+        proc = subprocess.run([node, "-e", kaynak.node_betigi(smoke_js)], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, f"DOM smoke hatası:\n{proc.stderr}\n{proc.stdout}")
 
 

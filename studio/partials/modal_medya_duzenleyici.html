@@ -1,0 +1,143 @@
+  <div class="modal-overlay" id="mediaEditorModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3>✂️ Video Düzenleme Merkezi (Kes / Format / Ses)</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseMediaEditor">✕</button>
+      </div>
+      <div class="modal-body u-flex u-col u-gap-14">
+        <div class="media-editor-preview-wrap">
+          <video id="mediaEditorPreview" controls playsinline style="width:100%;"></video>
+        </div>
+        <div class="media-editor-trim-row">
+          <div class="form-group mb-0 u-flex-1">
+            <label class="form-label" for="meTrimStart">Başlangıç (sn)</label>
+            <div class="u-flex u-gap-6">
+              <input type="number" id="meTrimStart" class="studio-input" step="0.1" min="0" value="0">
+              <button type="button" id="btnMeSetStart" class="btn-tool" title="Oynatıcıdaki şu anki saniyeyi başlangıç yap">📍 Başlat</button>
+            </div>
+          </div>
+          <div class="form-group mb-0 u-flex-1">
+            <label class="form-label" for="meTrimEnd">Bitiş (sn)</label>
+            <div class="u-flex u-gap-6">
+              <input type="number" id="meTrimEnd" class="studio-input" step="0.1" min="0" placeholder="Son">
+              <button type="button" id="btnMeSetEnd" class="btn-tool" title="Oynatıcıdaki şu anki saniyeyi bitiş yap">📍 Bitir</button>
+            </div>
+          </div>
+        </div>
+        <div class="media-editor-trim-row">
+          <div class="form-group mb-0 u-flex-1">
+            <label class="form-label" for="meCropAspect">Ekran Formatı (Kırpma)</label>
+            <select id="meCropAspect" class="studio-select">
+              <option value="original" selected>Orijinal Boyutu Koru</option>
+              <option value="9:16">📱 9:16 Dikey (Reels / Shorts / TikTok)</option>
+              <option value="1:1">⬛ 1:1 Kare (Instagram Gönderi)</option>
+              <option value="16:9">🖥️ 16:9 Geniş Ekran (YouTube)</option>
+            </select>
+          </div>
+          <div class="form-group mb-0 u-flex-1">
+            <label class="form-label" for="meSpeed">Oynatma Hızı</label>
+            <select id="meSpeed" class="studio-select">
+              <option value="0.5">0.5x (Yavaş Çekim)</option>
+              <option value="1" selected>1.0x (Normal Hız)</option>
+              <option value="1.5">1.5x (Hızlı)</option>
+              <option value="2">2.0x (Çok Hızlı)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group mb-0">
+          <div class="toggle-wrapper">
+            <input type="checkbox" id="chkMeReverse" class="toggle-input">
+            <label for="chkMeReverse" class="toggle-label"></label>
+            <span class="toggle-text">⏪ Videoyu Tersten Oynat (Reverse) <small class="toggle-hint">— Görüntü ve sesi sondan başa çevirir.</small></span>
+          </div>
+        </div>
+        <div class="form-group mb-0">
+          <label class="form-label" for="meAudioMode">Ses Ayarı</label>
+          <select id="meAudioMode" class="studio-select">
+            <option value="keep" selected>🔊 Orijinal Sesi Koru</option>
+            <option value="mute">🔇 Sesi Tamamen Kapat (Sessiz)</option>
+            <option value="replace">🎵 Dışarıdan Müzik / Ses Ekle (.mp3 / .wav)</option>
+            <option value="ai_audio">🎙️ Yapay Zekâ ile Ses & Efekt Üret (TTS + Foley)</option>
+          </select>
+        </div>
+        <div id="meAudioUploadRow" style="display:none;">
+          <input type="file" id="meAudioFileInput" accept=".mp3,.wav,.aac,.m4a,.ogg" class="studio-input">
+          <span id="meAudioFileStatus" class="file-name-hint">Dosya seçilmedi</span>
+        </div>
+        <div id="meAiAudioPanel" style="display:none;">
+          <div class="media-editor-trim-row">
+            <div class="form-group mb-0 u-flex-2">
+              <label class="form-label" for="meTtsText">🎙️ Konuşma / Anlatıcı Metni (TTS)</label>
+              <input type="text" id="meTtsText" class="studio-input" placeholder="Örn: Yağmurlu gecede gizemli bir yolculuk başlıyor...">
+            </div>
+            <div class="form-group mb-0 u-flex-1">
+              <label class="form-label" for="meTtsLang">Dil</label>
+              <select id="meTtsLang" class="studio-select">
+                <option value="tr" selected>🇹🇷 Türkçe</option>
+                <option value="en">🇬🇧 İngilizce</option>
+              </select>
+            </div>
+          </div>
+          <div class="media-editor-trim-row">
+            <div class="form-group mb-0 u-flex-1">
+              <label class="form-label" for="meTtsEngine">Seslendirme Motoru</label>
+              <select id="meTtsEngine" class="studio-select">
+                <option value="chatterbox" selected>🎭 Stüdyo Kalite (Chatterbox AI • Duygulu)</option>
+                <option value="mms">⚡ Hızlı (MMS-TTS • Sabit)</option>
+              </select>
+            </div>
+            <div class="form-group mb-0 u-flex-1">
+              <label class="form-label" for="meExaggeration">Duygu & Vurgu Şiddeti</label>
+              <select id="meExaggeration" class="studio-select">
+                <option value="0.3">😌 Sakin / Anlatıcı (0.3)</option>
+                <option value="0.5" selected>🙂 Doğal Konuşma (0.5)</option>
+                <option value="0.85">🔥 Güçlü / Sinirli / Heyecanlı (0.85)</option>
+              </select>
+            </div>
+          </div>
+          <div class="media-editor-trim-row">
+            <div class="form-group mb-0 u-flex-1">
+              <label class="form-label" for="meVoicePitch">Ses Tonu (Kadın / Erkek)</label>
+              <select id="meVoicePitch" class="studio-select">
+                <option value="natural" selected>Doğal Ton</option>
+                <option value="male">👨 Erkek (Kalın Ton)</option>
+                <option value="female">👩 Kadın (İnce Ton)</option>
+              </select>
+            </div>
+            <div class="form-group mb-0 u-flex-1">
+              <label class="form-label" for="meRefAudioInput">Ses Klonlama Örneği (İsteğe Bağlı .wav/.mp3)</label>
+              <input type="file" id="meRefAudioInput" accept=".wav,.mp3,.m4a,.ogg" class="studio-input">
+              <span id="meRefAudioStatus" class="file-name-hint">Örnek ses yok (varsayılan ses)</span>
+            </div>
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="meSfxPrompt">🔊 Ortam / Ses Efekti Tarifi (Foley AI — İngilizce önerilir)</label>
+            <input type="text" id="meSfxPrompt" class="studio-input" placeholder="Örn: heavy rain falling on wet street, footsteps, distant thunder">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label" for="meAiMixMode">MiniMax Sesi ile Karışım</label>
+            <select id="meAiMixMode" class="studio-select">
+              <option value="replace" selected>🧹 MiniMax Sesini Sil, Yerine Yeni AI Sesini Koy</option>
+              <option value="mix">🎛️ Mevcut Videonun Sesiyle Karıştır</option>
+            </select>
+          </div>
+          <button type="button" id="btnRunAiAudioGen" class="btn-modal-primary" style="width:100%;">🎙️ Yapay Zekâ ile Ses Üret ve Videoya Ekle</button>
+        </div>
+        <div id="meProgressBox" class="fps-boost-progress" style="display:none;">
+          <div class="fps-progress-head">
+            <div class="fps-pulse-spinner"></div>
+            <span id="meStatusText">Hazırlanıyor...</span>
+            <span id="mePctText" class="fps-pct-badge">0%</span>
+          </div>
+          <div class="fps-track"><div class="fps-track-fill" id="meBarFill" style="width:0%;"></div></div>
+        </div>
+      </div>
+      <div class="modal-footer u-justify-between">
+        <button type="button" class="btn-tool" id="btnMeSwitchToEnhance">✨ Kalite & AI Netleştirmeye Geç</button>
+        <div class="u-flex u-gap-8">
+          <button type="button" class="btn-modal-cancel" id="btnCancelMediaEditor">Vazgeç</button>
+          <button type="button" class="btn-modal-primary" id="btnRunMediaEdit">✂️ Uygula ve Kaydet</button>
+        </div>
+      </div>
+    </div>
+  </div>

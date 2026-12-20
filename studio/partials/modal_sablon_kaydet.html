@@ -1,0 +1,25 @@
+  <div class="modal-overlay" id="savePresetModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>💾 Yeni Şablon Olarak Kaydet</h3>
+        </div>
+        <button type="button" class="btn-modal-close" id="btnCloseSavePresetModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="presetTitleInput">Şablon Başlığı</label>
+          <input type="text" id="presetTitleInput" class="studio-input" placeholder="Örn: Cyberpunk Gece Sürüşü, Doğa Belgeseli..." maxlength="60" />
+        </div>
+        <div class="form-group u-mt-10">
+          <label class="form-label">Kaydedilecek İstem Özeti</label>
+          <textarea id="presetPromptPreview" class="studio-textarea" rows="3" readonly></textarea>
+        </div>
+        <p class="u-fs-11 u-muted u-mt-8">💡 Bu şablon yalnızca yerel bilgisayarınızda (<code>girdi/sablonlar.json</code>) saklanır; asla internete veya GitHub'a yüklenmez.</p>
+      </div>
+      <div class="modal-footer u-flex u-justify-end u-gap-8">
+        <button type="button" class="btn-secondary" id="btnCancelSavePresetModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmSavePreset">💾 Kaydet</button>
+      </div>
+    </div>
+  </div>

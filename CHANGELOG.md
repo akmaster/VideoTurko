@@ -2,6 +2,167 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-126 | 2026-12-20 01:05 | [FEAT/PHOTO] Fotoğraf Modu Gelişmiş Ayarlar (Adım, CFG, Örnekleyici, Zamanlayıcı, Ek Negatif İstem) ve 4. Qwen Referans Yuvası
+- **Backend (`studio/server.py`):**
+  - `parse_photo_overrides()`: isteğe bağlı `steps` (1–150), `cfg_scale` (0–30), `sampling_method` (euler, euler_a, dpm++2m, dpm++2m_sde, dpm++2s_a, lcm), `scheduler` (discrete, karras, simple, sgm_uniform, exponential), `negative_prompt` (≤2000). Geçersiz/boş alan yok sayılır → motorun varsayılanı; varsayılan davranış birebir aynı.
+  - `apply_photo_overrides()` z_image / qwen_edit(_2511) / realvis_xl `photo_args`'a uygular (Qwen'de zamanlayıcı yoksa eklenir). RealVisXL ek negatif istemi yerleşik `REALVIS_NEGATIVE`'in **sonuna** eklenir; nsfw/nudity koruması her zaman kalır; diğer motorlarda yok sayılır.
+  - `start_generation_job(photo_overrides=...)`; `/api/generate`, `/api/queue/add` ve kuyruk işçisi alanları taşır (kuyruk artık `ref_images`'i de saklayıp iletir); `job.json`'a `photo_overrides`; kuru test çıktısına "Gelismis Ayarlar" satırı.
+- **Frontend (`studio/photo_advanced.js` yeni, `studio/index.html`, `studio/app.js`, `studio/style.css`):** Fotoğraf motoru kartında katlanır `⚙ Gelişmiş Ayarlar` (motor varsayılanları yer tutucu olarak; MiniMax H3'te gizli; "Ek negatif istem" yalnız RealVisXL'de, yerleşik liste salt okunur ipucu; "↺ Varsayılana dön"; `localStorage` ile kalıcı). Qwen-Image-Edit için 4. referans yuvası (`data-ref-idx="3"`).
+- **MCP (`mcp/videoturko_studio_mcp.py`):** `generate_photo` / `queue_add_photo` isteğe bağlı `steps`, `cfg_scale`, `sampling_method`, `scheduler`, `negative_prompt`.
+- **Test (`tests/test_foto_modelleri_backend.py`):** `TestFotoGelismisAyarlar` 7 test (varsayılan değişmez, run.ps1'de değerler, Qwen'e zamanlayıcı ekleme, geçersiz değer yok sayma/sınırlama, RealVisXL negatif ekleme + koruma, diğer motorlarda negatif yok, kuru test satırı).
+
+### [v0.1.4] - CHG-125 | 2026-12-20 00:50 | [FEAT/SERIES] Mini Dizi Storyboard Çizimine Qwen-Image-Edit 2511 ve RealVisXL V5.0 Motorları
+- **Backend (`studio/series_manager.py`, `studio/series_routes.py`):**
+  - `ALLOWED_SB_ENGINES` += `qwen_edit_2511`, `realvis_xl`.
+  - `_render_still_image()`: `qwen_edit_2511` 2509 ile aynı yol (referans zorunlu, Cast referansları birleşir) ama 2511 DiT ve `--model-args qwen_image_zero_cond_t=true`.
+  - `realvis_xl`: SDXL kovasında (1344×768 / dikeyde 768×1344) `-m RealVisXL --vae fp16-fix`, negatif istem, CFG 5.0, 30 adım, DPM++ 2M Karras, CPU offload; sonra OpenCV ile sahne en-boy oranına ortadan kırpılıp bölüm boyutuna (ör. 640×384) küçültülür (video `-InitImg` karesiyle aynı boyut). Metinden çizer (referans kullanmaz); zaman aşımı 600 sn.
+  - Hazır değilse Türkçe ileti `scripts/indir_foto_modelleri.py --qwen2511 / --realvis`'e yönlendirir. CHG-124 kilidi ve geçici-dosya-sonra-değiştir mantığı aynen geçerli.
+- **Frontend (`studio/index.html`, `studio/series.js`):** `#seriesStoryboardDrawModel`, `#seriesMetaEngine`, `#newSeriesEngineSelect`, `#autoSetupEngineSelect` listelerine iki motor; Qwen referans kutusu ve tamamlandı etiketi 2511'i de tanır.
+- **MCP (`mcp/videoturko_studio_mcp.py`):** `generate_photo` ve `series_create` açıklamalarında yeni motor adları.
+- **Test (`tests/test_series_kare_sil.py`):** `TestSeriesYeniMotorlar` 6 test (2511 DiT + zero_cond, 2509'da bayrak yok, hazır değil iletileri, RealVisXL SDXL kovası + 640×384'e sığdırma, izinli motorlar).
+
+### [v0.1.4] - CHG-124 | 2026-12-19 23:58 | [FEAT/SERIES] Sahne Karesi Silme, Güvenli Yeniden Üretim, Toplu Storyboard Kilidi ve F5 Kurtarma
+- **Backend (`studio/series_routes.py`, `studio/series_manager.py`):**
+  - `POST /api/series/episode/storyboard/delete` (`series_id`, `episode_no`, `scene_no`, `target=hero|end`): kare silinmez, `runs/series/<dizi>/_silinen/ep<N>_<ad>_<zaman>.png` olarak taşınır (geri alınabilir); `hero_image/hero_url` veya `end_image/end_url` temizlenir (son karede `use_flf` istemine göre). Sahne o an çiziliyorsa 409.
+  - `trash_series_file()` yalnız ilgili bölüm klasöründeki dosyayı taşır (`is_safe_subpath` + üst klasör eşitliği).
+  - Yeniden üretim artık önce `sb_scene_N.yeni.png` geçici dosyasına çizer; başarılıysa eski kare `_silinen/`'e taşınıp yenisi yerine konur, başarısızsa eski kare olduğu gibi kalır.
+  - Sunucu tarafı storyboard kilidi (`_ACTIVE_SB`): bir kare çizilirken (sayfa yenilense de sunucuda süren) ikinci istek GPU'ya gitmez, anlaşılır Türkçe 409 döner; `uret.ps1` `[VT-E-KILIT]` hatası da 409 "GPU meşgul" iletisine çevrilir.
+- **Frontend (`studio/series_scene_tools.js` yeni, `studio/series.js`, `studio/series_import.js`, `studio/index.html`):**
+  - Çizilmiş her sahne kartına `🗑️ Kareyi Sil`, son karesi olana `🗑️ Son Kareyi Sil` (onay penceresiyle); mevcut `🔄 Kareyi Yenile` yeniden üretim olarak kalır. İstek sürerken kartın tüm butonları kilitlenir.
+  - "Tüm Eksik Kareleri Çiz" sürerken sayfa yenileme/kapatma tarayıcı uyarısı; yarıda kalırsa izi `localStorage`'da tutulur ve açılışta dizi/bölüm seçilip "X/Y kare çizildi" uyarısı gösterilir (kendiliğinden çizim başlatmaz).
+- **İndirici (`scripts/indir_foto_modelleri.py`):** `--parca N` (varsayılan 12) paralel Range indirme; parçalar kendi devam desteğiyle `.part`'a sırayla eklenir, 206 yoksa tek akışa düşer, farklı parça sayısıyla yeniden başlatmada önceki düzenin kesintisiz kısmı kurtarılır.
+- **Test (`tests/test_series_kare_sil.py`):** 9 test, geçici klasörde (silme/taşıma, son kare, çizim sürerken 409, geçersiz sahne/dizi, klasör dışı dosya reddi, yeniden üretim başarı/başarısızlık, meşgul 409, KILIT→409).
+
+### [v0.1.4] - CHG-123 | 2026-12-19 23:10 | [FEAT/PHOTO] Qwen-Image-Edit 2511 ve RealVisXL V5.0 (SDXL) Fotoğraf Motorları, Korku Dönüşüm Şablonları
+- **Backend (`studio/server.py`):**
+  - `photo_model="qwen_edit_2511"`: 2509 ile aynı Qwen2.5-VL/mmproj/VAE dosyaları, `qwen-image-edit-2511-Q4_K_M.gguf` DiT ve zorunlu `--model-args qwen_image_zero_cond_t=true`.
+  - `photo_model="realvis_xl"`: `-m RealVisXL_V5.0_fp16.safetensors` + `sdxl_vae_fp16_fix.safetensors`, 30 adım, CFG 5.0, DPM++ 2M Karras, yerleşik negatif istem (nsfw/nudity dahil), img2img (`-i/--strength`). 1024 pikselden küçük istekler 832×1216 / 1216×832 / 1024² SDXL kovasına büyütülür.
+  - `/api/status` yanıtına `qwen_edit_2511_ready` ve `realvis_ready`; `PHOTO_ENGINE_NAMES` ile galeri ve `job.json` etiketleri; kuru test çıktısı yeni motorları tanır.
+- **İndirici (`scripts/indir_foto_modelleri.py`):** `--realvis` / `--qwen2511`; sabit HF revizyonları, `.part` devam, Content-Length boyut doğrulaması, RealVisXL için SHA-256. Lisanslar kullanıcı adına kabul edilmez.
+- **Frontend (`studio/index.html`, `studio/app.js`, `studio/style.css`):** `#photoEngineSelect` içine iki yeni motor; referans kutusunda rıza uyarısı (`#photoConsentWarning`) ve 🧛 Vampir / 🧟 Zombi / 👻 Hayalet korku dönüşüm şablonları (`#horrorPresetRow`, kimlik koruyan İngilizce istemler).
+- **Test (`tests/test_foto_modelleri_backend.py`):** 7 test (eksik model mesajları, 2511 DiT + zero_cond bayrağı, 2509'da bayrak yok, SDXL komutu ve çözünürlük kovası).
+
+### [v0.1.4] - CHG-122 | 2026-12-19 20:41 | [FEAT/STUDIO] Her Yerden Erişilebilir "Tümünü İptal" (`POST /api/cancel_all`) Özelliği
+- **Backend (`studio/series_routes.py`, `studio/server.py`):**
+  - `_render_still_image()` içindeki `sd-cli` ve `uret.ps1` çağrıları `Popen` ile izlenir (`_ACTIVE_STILL_PROCS`) ve `cancel_active_still_renders()` ile anında sonlandırılır.
+  - `POST /api/cancel_all` eklendi: aktif referans/storyboard çizimlerini, aktif video/fotoğraf işini, aktif filmi ve bekleyen kuyruğu tek seferde durdurup temizler.
+- **Frontend (`studio/index.html`, `studio/style.css`, `studio/app.js`):**
+  - Üst HUD çubuğuna (tüm sekmelerden görünür) `#btnCancelAllJobs` (`🛑 Tümünü İptal`) butonu eklendi.
+- **Test (`tests/test_studio_backend.py`):** `TestCancelAllStillRenders` eklendi.
+
+### [v0.1.4] - CHG-121 | 2026-12-19 20:30 | [FEAT/STUDIO] Fotoğraf & Storyboard Listelerine `MiniMax H3` Eklendi ve Mini Dizi İçin Qwen Referans Yükleme Alanı Açıldı
+- **Backend (`studio/server.py`, `studio/series_manager.py`, `studio/series_routes.py`):**
+  - `ALLOWED_SB_ENGINES` ve `_render_still_image()` içine `minimax_h3` (56 kare `uret.ps1` → OpenCV ile 28. orta kare PNG ayıklama) desteği eklendi.
+  - `POST /api/series/episode/storyboard` isteği artık isteğe bağlı `ref_images` listesini kabul edip Cast referanslarıyla birleştirir (en fazla 4 `-r`).
+  - `start_generation_job()` içinde `mode="photo"` + `photo_model="minimax_h3"` desteği açıldı (56 kare, 640×384 / 384×640 güvenli alan); `job.json` içindeki sabit `z_image_turbo` etiketi `qwen_edit` seçildiğinde doğru yazılacak şekilde düzeltildi.
+  - Kuru test (`dry_run`) fotoğraf çıktısına `minimax_h3` bilgisi eklendi.
+- **Frontend (`studio/index.html`, `studio/app.js`, `studio/series.js`, `studio/series_import.js`):**
+  - `#photoEngineSelect`, `#seriesMetaEngine`, `#seriesStoryboardDrawModel`, `#newSeriesEngineSelect` ve `#autoSetupEngineSelect` listelerine `VideoTurko / MiniMax H3 (56 Kare → Orta Kare)` (ve ilgili modal listelerine `Qwen-Image-Edit 2509`) eklendi.
+  - Mini Dizi Stüdyosu'nda `#seriesStoryboardDrawModel` / `#seriesMetaEngine` üzerinden `qwen_edit` seçildiğinde açılan 3 yuvalı `#seriesQwenRefsBox` (`-r 1..3`) referans yükleme alanı eklendi; tekil, toplu ve FLF son kare çizimlerine bağlandı.
+
+### [v0.1.4] - CHG-120 | 2026-12-19 20:25 | [FEAT/STUDIO] Mini Dizi Storyboard Çizimi İçin Model Seçim Listesi (`Z-Image-Turbo` / `Qwen-Image-Edit 2509`)
+- **Frontend (`studio/index.html`, `studio/series.js`, `studio/series_import.js`):**
+  - `btnSeriesDrawAllStoryboards` yanına `#seriesStoryboardDrawModel` seçici eklendi ve `#seriesMetaEngine` ile çift yönlü senkronize edildi.
+  - Tekil sahne karesi, toplu sıralı çizim ve FLF son kare çizimi seçilen modeli kullanır.
+- **Backend (`studio/series_manager.py`, `studio/series_routes.py`):**
+  - `ALLOWED_SB_ENGINES` içine `qwen_edit` eklendi.
+  - `_render_still_image()` `qwen_edit` modunda 1–4 referans görsel (`-r`) ile `sd-cli` çağrısını destekleyecek şekilde genişletildi (referans görsel yoksa anlaşılır Türkçe hata döner).
+
+### [v0.1.4] - CHG-119 | 2026-12-19 19:22 | [FIX/BACKEND] Film İptalinden Kalan `DUR` Dosyasının Sonraki Tüm Filmleri Anında Durdurması Giderildi
+- **Kök Neden:** `/api/film/cancel` kökteki `DUR` dosyasını yazıyor ama silmiyordu; `otomatik_film.py` her sahneden önce bu dosyaya baktığı için iptalden sonraki her film 1. sahneden önce duruyordu.
+- **Backend (`studio/server.py`):**
+  - `_film_dur_temizle()`: film iş parçacığı bittiğinde (iki başlatma yolunda da) kökteki `DUR` yalnızca içeriği tam `DUR` ise (film iptal imzası) ve film klasöründeki `DUR` silinir; elle oluşturulan veya `/api/cancel` (`studio_cancel`) sinyaline dokunulmaz.
+  - `_film_eski_dur_temizle()`: yeni film başlatılırken aktif GPU işi ve film iş parçacığı yoksa eski kalmış `DUR` temizlenir (`/api/film/start` ve Mini Dizi `_launch_film_job`).
+- **Test (`tests/test_studio_backend.py`):** `TestFilmDurTemizligi` sınıfı (4 test) eklendi.
+
+### [v0.1.4] - CHG-118 | 2026-12-19 18:09 | [REFACTOR/DOCS] Ajana Ver Promptunda Karakter, Mekân ve Geçiş Devamlılık Kuralları Sıkılaştırıldı
+- **Prompt & Modal (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
+  - `metin` vs `kesme` kuralı netleştirildi (`hero_prompt` varsa Klip 1 dahil `kesme`, saf `metin` ise `hero_prompt: ""`).
+  - `zincir` kliplerde `hero_prompt` yedek rolü ve `use_flf: true` kamera/kadraj uyumu eklendi.
+  - `hero_prompt` ve `end_prompt` içinde `char_*`, `loc_*` ve `prop_*` `identity_en` metinlerinin kısaltılmadan birebir tekrarlanması zorunlu kılındı.
+  - `prompt` içi sıfır fiziksel betimleme kuralına saf `metin` istisnası ve `ozet` alanına yalnızca ilgili klibin `0s-8s` süresini kapsama sınırı eklendi.
+
+### [v0.1.4] - CHG-117 | 2026-12-19 17:30 | [FIX/BACKEND] `_launch_film_job` İçindeki `otomatik_film.film_uret` Çağrı Hatası Giderildi
+- **Backend (`studio/server.py`):**
+  - Mini Dizi Stüdyosu render hattının çağırdığı `_launch_film_job()` içindeki hatalı `otomatik_film.film_uret(...)` çağrısı, mevcut `otomatik_film.calistir_senaryo(...)` fonksiyonu ile değiştirildi.
+  - Doğrulama/başlatma hatası döndüğünde `film_durum.json` yoksa hata mesajının arayüze iletilmesi sağlandı.
+
+### [v0.1.4] - CHG-116 | 2026-12-19 17:23 | [FEAT/STUDIO] Karakter Devamlılığı İçin `cast[].id` ve `cast_ids` Otomatik Eşleme
+- **JSON İçe Aktarıcı (`studio/series_import.js`):**
+  - `cast[]` kayıtlarında `id`/`asset_id` desteği (`char_*`, `loc_*`, `prop_*`) ve sahnelerdeki `cast_ids` listesinin kaydedilen gerçek cast kimlikleriyle 1:1 otomatik eşlenmesi eklendi.
+- **Ajana Ver Promptu (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
+  - Şemaya `cast[].id` ve `scenes[].cast_ids` eklendi; kesme geçişlerinde tutarlılık için `identity_en` metninin `hero_prompt` ve `end_prompt` içinde birebir tekrarlanması kuralı eklendi.
+
+### [v0.1.4] - CHG-115 | 2026-12-19 17:18 | [REFACTOR/DOCS] Ajana Ver Promptu 3 Turlu Akıllı Yönetmen Akışına Çevrildi
+- **Prompt & Modal (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`, `studio/index.html`):**
+  - Toplu 11 soru yerine 3 kısa sohbet turu getirildi: Tur 1 (fikir + isteğe bağlı süre), Tur 2 (ajanın hikâyeye göre en uygun süreyi gerekçeli hesaplaması + format/stil/sansür/başlık kartı seçimleri), Tur 3 (karakter, mekân, geçişler ve FLF planı önerisi + onay → JSON).
+
+### [v0.1.4] - CHG-114 | 2026-12-19 17:11 | [FEAT/DOCS] Ajana Ver Promptuna Yumuşatma / Sansür Tercihi Sorusu (Soru 11)
+- **Prompt & Modal (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`, `studio/index.html`):**
+  - 1. aşama mülakatına 11. soru olarak `yumuşatılmış / güvenli` vs `ham / sansürsüz` dil tercihi eklendi; 2. aşama JSON üretim kurallarına bu tercihi `hero_prompt`, `end_prompt` ve `prompt` metinlerine uygulayan açık yönerge eklendi.
+
+### [v0.1.4] - CHG-113 | 2026-12-19 17:10 | [FEAT/UI] Mini Dizi Stüdyosu "Ajana Ver" Prompt Modalı ve Dokümanı
+- **Dokümantasyon (`docs/MINI_DIZI_AJAN_PROMPTU.md`):**
+  - 2 aşamalı (önce 10 soruluk Türkçe mülakat, onay sonrası VideoTurko tam şemalı JSON) ajan yönetmen promptu projeye kalıcı olarak kaydedildi.
+- **UI & Frontend (`studio/index.html`, `studio/series_agent_prompt.js`):**
+  - Mini Dizi Stüdyosu boş durum kartına, bölüm araç çubuğuna ve JSON içe aktarma modalına `🤖 Ajana Ver` butonları eklendi.
+  - Promptu salt okunur görüntüleyen ve tek tıkla kopyalayan (`clipboard` API + `execCommand` fallback) `#seriesAgentPromptModal` penceresi eklendi.
+
+### [v0.1.4] - CHG-112 | 2026-12-19 17:05 | [FEAT/STUDIO] Mini Dizi Stüdyosu FLF (-EndImg), Geçiş Notu ve Cast Toplu İçe Aktarma
+- **Backend (`studio/series_manager.py`, `studio/series_routes.py`):**
+  - Sahne şemasına `end_prompt`, `end_image`, `end_url`, `use_flf` ve `transition_note_tr` alanları ile `set_scene_end_image()` fonksiyonu eklendi (FLF aktifken 192 kare tavanı uygulanır).
+  - `/api/series/episode/storyboard` uç noktası `target: "hero" | "end"` parametresini destekleyecek şekilde genişletildi (`sb_scene_N_end.png`, varsa ilk kareyi referans alır).
+  - `/api/series/episode/render` uç noktası `end_image` mevcut olduğunda `otomatik_film.py` motoruna `son_kare` (`-EndImg`) alanını iletecek şekilde bağlandı.
+- **Frontend (`studio/series_import.js`):**
+  - Toplu JSON içe aktarmaya `aspect`, `visual_style`, `include_title_card`, `cast[]`, `end_prompt`, `use_flf` ve `transition_note_tr` desteği eklendi.
+  - `window.vtSeriesAutoHook` sarmalanarak her sahne kartına geçiş notu rozeti, Son Kare (`-EndImg`) istem kutusu, önizleme ve `🏁 Son Kareyi Çiz (FLF)` butonu eklendi.
+
+### [v0.1.4] - CHG-111 | 2026-12-19 17:00 | [FEAT/UI] Mini Dizi Stüdyosu JSON'dan Toplu Klip Yükleme
+- **HTML (`studio/index.html`):**
+  - Mini Dizi Stüdyosu bölüm kontrol çubuğuna ve boş durum kartına `📥 JSON'dan Toplu Klip Yükle` butonları ile `#seriesJsonImportModal` içe aktarma modalı (`.json` dosya seçimi, doğrudan yapıştırma, değiştir/ekle modu ve canlı önizleme) eklendi.
+- **Frontend JS (`studio/series_import.js`):**
+  - `window.vtSeriesBridge` üzerinden çalışan, kod bloğu (```` ```json ````) temizleyen, Türkçe/İngilizce alan takma adlarını (`scenes`/`sahneler`/`clips`, `prompt`/`istem`, `hero_prompt`/`ilk_kare_istem`, `frames`/`kare`/`duration`/`sure`) destekleyen, 17k+5 kare ızgarasını ve 12 sahne sınırını koruyan toplu içe aktarma modülü eklendi. Dizi seçili değilse otomatik yeni dizi oluşturarak klipleri 1. bölüme aktarır.
+
+### [v0.1.4] - CHG-110 | 2026-12-17 06:28 | [FEAT/MCP] MuseTalk v1.5 Dudak Senkronizasyonu MCP Entegrasyonu
+- **Dudak Senkronizasyonu Çalıştırıcısı (`mcp/musetalk_runner.py`):**
+  - `toolchain/MuseTalk` için izole çalıştırıcı, 11 model dosyası denetimi, tek GPU kilidi, yol güvenliği (`runs/` ve `girdi/`), parametre doğrulama ve arka plan iş takibi (`runs/lipsync/`) eklendi.
+- **MCP Araçları (`mcp/videoturko_studio_mcp.py`, `mcp/STUDIO_MCP.md`):**
+  - 6 yeni araç eklendi (toplam 66 araç): `lipsync_models_status`, `lipsync_generate` (video ve portre fotoğraf desteği, `jaw`/`raw` maske, `bbox_shift`, `extra_margin`, `cheek_width`, FP16, koordinat önbelleği), `lipsync_batch` (2–20 klip toplu işleme), `lipsync_job_status`, `lipsync_cancel`, `lipsync_list`.
+- **Testler (`tests/test_musetalk_mcp.py`):**
+  - Ortam/model hazırlığı, parametre sınırları ve yol güvenliği için birim testleri eklendi.
+
+### [v0.1.4] - CHG-109 | 2026-12-17 03:52 | [FIX/MCP] Windows cp1254 Redirected Stdout Emoji UnicodeEncodeError Giderimi
+- **Çoklu Sahne Motoru (`scripts/otomatik_film.py`):**
+  - `log_yaz()` fonksiyonu yönlendirilmiş Windows `cp1254` çıktılarında emoji karakterleri nedeniyle `UnicodeEncodeError` vermeyecek şekilde güvenli kodlama geri dönüşüyle güncellendi.
+- **MCP Sunucusu & Studio (`mcp/videoturko_studio_mcp.py`, `studio/server.py`):**
+  - `_start_studio()` içinde Studio arka ucu başlatılırken `PYTHONUTF8=1` ve `PYTHONIOENCODING=utf-8:replace` ortam değişkenleri enjekte edildi; `studio/server.py` açılışında `sys.stdout`/`sys.stderr` UTF-8 (`errors="replace"`) olarak yeniden yapılandırıldı.
+
+### [v0.1.4] - CHG-108 | 2026-12-17 03:05 | [FEAT/MCP] Antigravity MCP Entegrasyonu ve Kurulum Betigi Destegi
+- **Kurulum Betiği (`mcp/kur_studio_mcp.ps1`):**
+  - Claude Desktop ayarına ek olarak mevcut `~/.gemini/config/mcp_config.json` (Google Antigravity) yapılandırmasını da yedekleyip `videoturko-studio` sunucu kaydını (`VT_ROOT`, `VT_MCP_INIT_DIR=girdi`, `disabled: false`) ekleyecek şekilde güncellendi.
+- **Dokümantasyon (`mcp/STUDIO_MCP.md`):**
+  - Kurulum bölümüne Google Antigravity (`~/.gemini/config/mcp_config.json`) örnek yapılandırması ve yenileme talimatı eklendi.
+
+### [v0.1.4] - CHG-107 | 2026-12-07 19:12 | [FEAT/UI] Otomatik Film Zinciri (Storyboard) Modern & Minimalist Yenileme
+- **HTML & CSS (`studio/index.html`, `studio/style.css`):**
+  - Üst kontrol kartı (`.af-minimal-header`) sadeleştirildi: başlık satırı, kompakt hap mod anahtarları (`⚡ Turbo`, `✋ Onaylı Mod`), özet süre rozeti, tek satırlık karakter/stil notu (`.af-char-row`) ve gruplanmış araç çubuğu (`Sahne`, `✨ AI Senaryo Yaz`, `🌐 Tümünü Çevir` | `📋 Yapıştır`, `💡 Örnek`, `Temizle` | `Filmi Üret`) eklendi.
+- **Frontend JS (`studio/app.js`):**
+  - `renderScenes()` sadeleştirildi: `01`, `02` numaralı sahne adımları, kısa ve anlaşılır geçiş etiketleri (`Başlangıç`, `🔗 Zincir`, `✂️ Kesme`, `✨ Erime`), `192k · 8.0s` kompakt bilgi, `✨ Çevir` / `✕` aksiyonları ve liste sonuna `+ Yeni Sahne Ekle` butonu eklendi.
+
+### [v0.1.4] - CHG-106 | 2026-12-07 16:04 | [FEAT/UI] İlk Kare Önizleme ve YouTube Tarzı Sıfır-Kasma Hover Oynatma
+- **Backend (`studio/server.py`):**
+  - `GET /api/video_thumb?path=...` uç noktası eklendi (`resolve_media_path` korumalı): Videonun yalnızca ilk karesini (`cv2.VideoCapture` veya `ffmpeg`) çıkarıp `runs/.thumbs/` altında önbellekler (`Cache-Control: max-age=86400`).
+- **Frontend (`studio/app.js`, `studio/style.css`):**
+  - Hem Video Seçici Havuzunda hem de Zaman Çizelgesinde pafta/ağır `<video>` yerine tekil **ilk kare** gösterilir; fare üzerine gidildiğinde (`120 ms` debounce) yalnızca o kartta `.vt-hover-video` oynatılır ve fare ayrıldığında bellekten temizlenir.
+
+### [v0.1.4] - CHG-105 | 2026-12-07 16:01 | [FEAT/UI] Manuel Galeri Montajı Video Seçici ve Zaman Çizelgesi Yenilemesi
+- **HTML & CSS (`studio/index.html`, `studio/style.css`):**
+  - **Video Seçici Havuzu (`#sbPickerGrid`):** Canlı arama (`#sbPickerSearch`), durum filtresi (`Tümü / Sadece KAPI GECTI / Kurguda Olanlar`), sıralama (`En Yeni / En Eski / En Uzun`), çoklu seçim araç çubuğu (`#sbBatchBar`: `Görünenleri Seç`, `Seçimi Bırak`, `Seçilenleri Kurguya Ekle`) ve zaman çizelgesi `⇄ Ters Çevir` (`#btnReverseStoryboard`) butonu eklendi.
+  - **Kart Tasarımı:** Her video kartına hızlı `pafta` önizleme görseli, `GEÇTİ / RED` kapı rozeti, süre/kare rozeti, `✓ #1, #3` kurgu sıra rozeti, 2 satırlı istem önizlemesi ve `▶ Önizle` / `+ Ekle` butonları eklendi.
+- **Frontend JS (`studio/app.js`):**
+  - `renderStoryboardPicker` fotoğraf (`is_photo`) ve videosuz kayıtları filtreler, `duration_s` / `duration_sec` / `frames/24` üzerinden doğru süre hesaplar (`buildClipFromRun`), kart içi video önizlemeyi talep üzerine yükler ve çoklu seçilen videoları tek tıkla zaman çizelgesine aktarır.
+  - `renderStoryboard` sürükle-bırak (drag & drop) ile klip sıralamayı, kart içi oynatmayı (`▶`), klip çoğaltmayı (`⧉`) ve `⇄ Ters Çevir` aksiyonunu destekler.
+
 ### [v0.1.4] - CHG-104 | 2026-12-07 09:25 | [FEAT/GALLERY] Fotoğraf Modu Çıktılarının Geçmiş Galerisinde Sergilenmesi
 - **Backend (`studio/server.py`):**
   - `handle_get_runs` (`/api/runs`) artık `video.avi` olmayan `studio_jobs` klasörlerinde `photo.png` / `photo_*.png` çıktılarını da tarayarak `is_photo: True`, `photo_url`, `photo_urls` ve `photo_model` bilgileriyle galeriye dahil eder.

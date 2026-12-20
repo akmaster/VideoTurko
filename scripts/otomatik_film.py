@@ -62,7 +62,12 @@ def log_yaz(mesaj: str, seviye: str = "BILGI"):
         "HATA": "❌",
         "ADIM": "🎬",
     }.get(seviye, "•")
-    print(f"[{zaman}] {ikon} {mesaj}", flush=True)
+    satir = f"[{zaman}] {ikon} {mesaj}"
+    try:
+        print(satir, flush=True)
+    except UnicodeEncodeError:
+        enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+        print(satir.encode(enc, errors="replace").decode(enc, errors="replace"), flush=True)
 
 
 def kare_gecerli(n: int) -> bool:

@@ -20,6 +20,9 @@ KOK = Path(__file__).resolve().parents[1]
 PS = shutil.which("powershell")
 CF = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 HIZLI = (KOK / "AGENTS_HIZLI.md").read_text(encoding="utf-8")
+_ISTEM_KLASOR = tempfile.mkdtemp(prefix="vt_istem_")
+ORNEK_ISTEM = Path(_ISTEM_KLASOR) / "ornek_istem.txt"
+ORNEK_ISTEM.write_text("A calm lake at dawn, slow camera push-in.\n", encoding="utf-8")
 GOOD = "disk=100;ram=16;bos_ram=12;vc=var;python=var;gpu=GTX;vram=4096;cc=6.1"
 
 
@@ -84,20 +87,20 @@ class KartCalisiyor(unittest.TestCase):
         self.assertEqual(yazilan, [], "dry run wrote files")
 
     def test_uret_kare_gecersiz_exit1(self):
-        self.uret_hata("VT-E-KARE", "-Istem", str(KOK / "docs" / "ornek_istem_R0.txt"), "-Kare", "57")
+        self.uret_hata("VT-E-KARE", "-Istem", str(ORNEK_ISTEM), "-Kare", "57")
 
     def test_uret_boyut_gecersiz_exit1(self):
-        self.uret_hata("VT-E-BOYUT", "-Istem", str(KOK / "docs" / "ornek_istem_R0.txt"), "-Kare", "56", "-W", "700",
+        self.uret_hata("VT-E-BOYUT", "-Istem", str(ORNEK_ISTEM), "-Kare", "56", "-W", "700",
                        "-H", "384")
 
     def test_uret_kare_39_gecerli_40_gecersiz(self):
         """Issue #23: the docs list 39 as a valid frame count (17k+5 grid from 5); the script agrees: 39 passes, 40 is VT-E-KARE."""
-        cikis, _, out, _ = kos("uret.ps1", "-Kuru", "-Istem", str(KOK / "docs" / "ornek_istem_R0.txt"), "-Kare", "39")
+        cikis, _, out, _ = kos("uret.ps1", "-Kuru", "-Istem", str(ORNEK_ISTEM), "-Kare", "39")
         self.assertEqual(cikis, 0, out[-600:])
-        self.uret_hata("VT-E-KARE", "-Istem", str(KOK / "docs" / "ornek_istem_R0.txt"), "-Kare", "40")
+        self.uret_hata("VT-E-KARE", "-Istem", str(ORNEK_ISTEM), "-Kare", "40")
 
     def test_uret_ilk_video_komutu_kabul_edilir_exit0(self):
-        cikis, _, out, _ = kos("uret.ps1", "-Kuru", "-Istem", str(KOK / "docs" / "ornek_istem_R0.txt"), "-Kare", "56")
+        cikis, _, out, _ = kos("uret.ps1", "-Kuru", "-Istem", str(ORNEK_ISTEM), "-Kare", "56")
         self.assertEqual(cikis, 0, out[-600:])
 
 

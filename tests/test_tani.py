@@ -176,7 +176,7 @@ class Gizlilik(unittest.TestCase):
 
 @unittest.skipUnless(PS, "Windows PowerShell gerekir")
 class ImzaEslestirme(unittest.TestCase):
-    """5 fake errors must give the right VT-E code; a clean log gives none (matching = plain sub-strings of docs/hata_imzalari.json)."""
+    """5 fake errors must give the right VT-E code; a clean log gives none (matching = plain sub-strings of scripts/hata_imzalari.json)."""
     VAKALAR = (
         ("VT-E-GPU", "'nvidia-smi' is not recognized as an internal or external command, operable program or batch file."),
         ("VT-E-DLL", "sd-cli.exe exited with code 0xC0000135 (STATUS_DLL_NOT_FOUND) while loading"),
@@ -229,10 +229,10 @@ class TaniCmd(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="vt_tani_cmd_") as d:
             kok = Path(d) / ("T" + chr(252) + "rk" + chr(231) + "e Klas" + chr(246) + "r")
             (kok / "scripts").mkdir(parents=True)
-            (kok / "docs").mkdir()
+            (kok / "docs").mkdir()  # tani.cmd cikti klasoru icin; hata tablosu scripts/ altinda
             shutil.copy(KOK / "tani.cmd", kok / "tani.cmd")
             shutil.copy(TANI, kok / "scripts" / "tani.ps1")
-            shutil.copy(KOK / "docs" / "hata_imzalari.json", kok / "docs" / "hata_imzalari.json")
+            shutil.copy(KOK / "scripts" / "hata_imzalari.json", kok / "scripts" / "hata_imzalari.json")
             shutil.copy(KOK / "CHANGELOG.md", kok / "CHANGELOG.md")
             env = dict(os.environ, VT_NO_PAUSE="1")
             p = subprocess.run(["cmd.exe", "/c", str(kok / "tani.cmd"), "-KuruAtla"], capture_output=True, env=env, cwd=str(kok),

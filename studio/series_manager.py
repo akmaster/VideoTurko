@@ -27,7 +27,7 @@ except ImportError:
 ALLOWED_SERIES_STYLES = series_ai.ALLOWED_SERIES_STYLES
 ALLOWED_MODEL_VARIANTS = {"censored", "uncensored"}
 ALLOWED_ASPECTS = {"landscape": (640, 384), "portrait": (384, 640)}
-ALLOWED_SB_ENGINES = {"z_image_turbo"}
+ALLOWED_SB_ENGINES = {"z_image_turbo", "qwen_edit", "qwen_edit_2511", "realvis_xl", "minimax_h3"}
 ALLOWED_CAST_KINDS = {"character", "location", "prop"}
 ALLOWED_EPISODE_LINK_MODES = series_ai.ALLOWED_EPISODE_LINK_MODES
 ALLOWED_CAMERA_MOVES = series_ai.ALLOWED_CAMERA_MOVES
@@ -432,13 +432,18 @@ def save_episode_draft(
             if baglanti not in ("metin", "zincir", "kesme", "erime"):
                 baglanti = "kesme"
             hero_img = str(sc.get("hero_image") or "").strip()
+            end_img = str(sc.get("end_image") or "").strip()
+            end_prompt = str(sc.get("end_prompt") or "").strip()[:4000]
+            use_flf = bool(sc.get("use_flf") or end_img or end_prompt)
+            transition_note_tr = str(sc.get("transition_note_tr") or "").strip()[:400]
             has_hero = bool(hero_img)
-            default_frames = 192 if (has_hero or baglanti == "zincir") else 209
+            has_end = bool(end_img)
+            default_frames = 192 if (has_hero or has_end or use_flf or baglanti == "zincir") else 209
             try:
                 frames = int(sc.get("frames") or default_frames)
             except (TypeError, ValueError):
                 frames = default_frames
-            if (has_hero or baglanti == "zincir") and frames > 192:
+            if (has_hero or has_end or use_flf or baglanti == "zincir") and frames > 192:
                 frames = 192
             cam = sc.get("camera_move") if sc.get("camera_move") in ALLOWED_CAMERA_MOVES else "auto"
             anl = sc.get("anlatim_tr")
@@ -450,12 +455,17 @@ def save_episode_draft(
                 "scene_no": idx,
                 "name": str(sc.get("name") or f"Sahne {idx}").strip()[:80],
                 "baglanti": baglanti,
+                "transition_note_tr": transition_note_tr,
                 "frames": frames,
                 "camera_move": cam,
+                "use_flf": use_flf,
                 "cast_ids": [str(c) for c in (sc.get("cast_ids") or []) if str(c).strip()][:8],
                 "hero_prompt": str(sc.get("hero_prompt") or "").strip()[:4000],
                 "hero_image": hero_img,
                 "hero_url": media_url_from_rel(hero_img) if hero_img else "",
+                "end_prompt": end_prompt,
+                "end_image": end_img,
+                "end_url": media_url_from_rel(end_img) if end_img else "",
                 "prompt": str(sc.get("prompt") or "").strip()[:10000],
                 "anlatim_tr": anl,
             })
@@ -479,6 +489,79 @@ def set_scene_storyboard_image(
     clean_rel = str(rel_img_path).replace("\\", "/").lstrip("/")
     scenes[idx]["hero_image"] = clean_rel
     scenes[idx]["hero_url"] = media_url_from_rel(clean_rel)
+    if int(scenes[idx].get("frames", 209)) > 192:
+        scenes[idx]["frames"] = 192
+    return save_series(series_root, data)
+
+
+def trash_series_file(series_root: Path, series_id: str, episode_no: int, file_path: Path) -> str:
+    """Bolum klasorundeki bir kareyi silmeden runs/series/<dizi>/_silinen/ altina
+    zaman damgasiyla tasir (geri alinabilir). Dosya bolum klasorunun disindaysa
+    veya yoksa hicbir sey yapmaz. Donus: tasinan dosyanin goreli yolu veya bos."""
+    ser_dir = (series_root / series_id).resolve()
+    ep_dir = (ser_dir / f"ep_{int(episode_no)}").resolve()
+    try:
+        src = Path(file_path).resolve()
+    except OSError:
+        return ""
+    if src.parent != ep_dir or not is_safe_subpath(src, [ser_dir]) or not src.is_file():
+        return ""
+    trash = ser_dir / "_silinen"
+    trash.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    dst = trash / f"ep{int(episode_no)}_{src.stem}_{stamp}{src.suffix}"
+    n = 1
+    while dst.exists():
+        dst = trash / f"ep{int(episode_no)}_{src.stem}_{stamp}_{n}{src.suffix}"
+        n += 1
+    src.replace(dst)
+    return f"runs/series/{series_id}/_silinen/{dst.name}"
+
+
+def clear_scene_image(
+    series_root: Path,
+    series_id: str,
+    episode_no: int,
+    scene_no: int,
+    target: str = "hero",
+) -> tuple[dict[str, Any], str]:
+    """Sahnenin storyboard (hero) veya son (end) karesini kaldirir; dosya
+    _silinen/ klasorune tasinir. Donus: (dizi, tasinan dosyanin goreli yolu veya bos)."""
+    data, ep = ensure_episode(series_root, series_id, episode_no)
+    scenes = ep.get("scenes", [])
+    idx = int(scene_no) - 1
+    if idx < 0 or idx >= len(scenes):
+        raise ValueError("Geçersiz sahne numarası")
+    sc = scenes[idx]
+    key_img, key_url = ("end_image", "end_url") if target == "end" else ("hero_image", "hero_url")
+    rel = str(sc.get(key_img) or "")
+    moved = ""
+    if rel:
+        ep_dir = series_root / series_id / f"ep_{int(episode_no)}"
+        moved = trash_series_file(series_root, series_id, episode_no, ep_dir / Path(rel).name)
+    sc[key_img] = ""
+    sc[key_url] = ""
+    if target == "end":
+        sc["use_flf"] = bool(str(sc.get("end_prompt") or "").strip())
+    return save_series(series_root, data), moved
+
+
+def set_scene_end_image(
+    series_root: Path,
+    series_id: str,
+    episode_no: int,
+    scene_no: int,
+    rel_img_path: str,
+) -> dict[str, Any]:
+    data, ep = ensure_episode(series_root, series_id, episode_no)
+    scenes = ep.get("scenes", [])
+    idx = int(scene_no) - 1
+    if idx < 0 or idx >= len(scenes):
+        raise ValueError("Geçersiz sahne numarası")
+    clean_rel = str(rel_img_path).replace("\\", "/").lstrip("/")
+    scenes[idx]["end_image"] = clean_rel
+    scenes[idx]["end_url"] = media_url_from_rel(clean_rel)
+    scenes[idx]["use_flf"] = True
     if int(scenes[idx].get("frames", 209)) > 192:
         scenes[idx]["frames"] = 192
     return save_series(series_root, data)

@@ -1,0 +1,78 @@
+        <div class="manual-stitch-container" id="manualStitchContainer" style="display: none;">
+          <div class="storyboard-header">
+            <div class="sb-title-group">
+              <h3>🎬 Manuel Film Kurgu & Montaj</h3>
+              <p class="sb-desc">Videoları arayın, çoklu seçip tek tıkla zaman çizelgesine ekleyin, sürükleyip sıralayın ve birleştirin.</p>
+            </div>
+            <div class="sb-actions">
+              <span class="sb-counter" id="sbTotalDuration">0 Klip • 0.0 sn</span>
+              <button type="button" class="btn-tool" id="btnReverseStoryboard" title="Zaman çizelgesindeki kliplerin sırasını ters çevir" disabled>⇄ Ters Çevir</button>
+              <button type="button" class="btn-tool btn-tool-danger" id="btnClearStoryboard">Tümünü Temizle</button>
+              <button type="button" class="btn-primary-generate" id="btnStitchFilm" disabled>
+                <span class="btn-spinner" id="stitchSpinner" style="display: none;"></span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Tek Parça Film Yap</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Storyboard Timeline Sequence -->
+          <div class="storyboard-timeline-track" id="storyboardTrack">
+            <div class="sb-empty-state" id="sbEmptyState">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+                <line x1="7" y1="2" x2="7" y2="22"></line>
+                <line x1="17" y1="2" x2="17" y2="22"></line>
+              </svg>
+              <p>Zaman çizelgesine henüz klip eklenmedi.</p>
+              <small>Aşağıdaki galeriden videoları tek tıkla <strong>+ Ekle</strong> ile ekleyin veya birden fazla seçip topluca aktarın.</small>
+            </div>
+          </div>
+
+          <!-- Available Clips Picker Grid -->
+          <div class="sb-picker-section">
+            <div class="sb-picker-head">
+              <div class="sb-picker-title-row">
+                <h4 class="section-subtitle u-mb-0">🎞️ Video Seçici Havuzu</h4>
+                <span class="sb-picker-count" id="sbPickerCountLabel">0 Video</span>
+              </div>
+              <div class="sb-picker-toolbar">
+                <div class="sb-picker-search-wrap">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="sbPickerSearch" class="studio-input sb-picker-search" placeholder="İstem veya klip adıyla ara...">
+                </div>
+                <select id="sbPickerFilter" class="studio-select sb-picker-select" aria-label="Durum Filtresi">
+                  <option value="all">Tüm Videolar</option>
+                  <option value="pass">Sadece KAPI GECTI</option>
+                  <option value="in_timeline">Kurguda Olanlar</option>
+                </select>
+                <select id="sbPickerSort" class="studio-select sb-picker-select" aria-label="Sıralama">
+                  <option value="newest">En Yeni</option>
+                  <option value="oldest">En Eski</option>
+                  <option value="longest">En Uzun Süre</option>
+                </select>
+                <button type="button" class="btn-tool" id="btnRefreshPicker" title="Video listesini yenile">↻ Yenile</button>
+              </div>
+            </div>
+
+            <div class="sb-batch-bar" id="sbBatchBar">
+              <div class="sb-batch-left">
+                <button type="button" class="btn-tool" id="btnSelectAllVisiblePicker">☑ Görünenleri Seç</button>
+                <button type="button" class="btn-tool" id="btnClearPickerSelection" style="display:none;">Seçimi Bırak</button>
+                <span class="sb-batch-hint" id="sbBatchHint">Toplu eklemek için kartlara veya kutucuklara tıklayın</span>
+              </div>
+              <button type="button" class="btn-tool sb-batch-add-btn" id="btnAddSelectedToSb" disabled>
+                ➕ Seçilenleri Kurguya Ekle (<span id="sbSelectedCount">0</span>)
+              </button>
+            </div>
+
+            <div class="sb-picker-grid" id="sbPickerGrid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>

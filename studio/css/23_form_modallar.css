@@ -1,0 +1,119 @@
+/* VideoTurko Studio — Form modalları ve yardımcı bileşenler
+   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
+/* Form Modals & Eksik Yardımcı Bileşen Stilleri */
+.modal-body:has(.form-group),
+.modal-body:has(form),
+.modal-body:has(.enhance-options),
+#characterModal .modal-body,
+#savePresetModal .modal-body,
+#enhanceModal .modal-body,
+#promptGuideModal .modal-body,
+#autoFilmImportModal .modal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  max-height: 75dvh;
+  overflow-y: auto;
+}
+
+#charForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.modal-content-sm .modal-footer,
+#characterModal .modal-footer,
+#enhanceModal .modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.char-face-uploader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.enhance-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.enh-step-name {
+  font-size: 12px;
+  color: var(--text-main);
+}
+
+.enh-telem-item {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.fps-options-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.sp-hint-text {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.photo-empty-state {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 20px;
+  font-size: 12px;
+}
+
+.auto-film-container,
+.manual-stitch-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.film-scene-header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mb-0 {
+  margin-bottom: 0 !important;
+}
+
+.btn-media-avi {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e8eaee;
+}
+
+.collage-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+

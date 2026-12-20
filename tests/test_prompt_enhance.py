@@ -42,6 +42,11 @@ from studio.server import (
     ALLOWED_MODEL_VARIANTS,
 )
 
+try:  # birleşik index.html / uygulama betikleri / style.css (bkz. tests/_studio_kaynak.py)
+    from tests import _studio_kaynak as kaynak
+except ImportError:  # unittest discover -s tests
+    import _studio_kaynak as kaynak
+
 
 class TestPromptEnhanceAPI(unittest.TestCase):
     """Qwen 2.5 7B Entegrasyonu Birim ve Entegrasyon Testleri."""
@@ -185,8 +190,8 @@ class TestPromptEnhanceAPI(unittest.TestCase):
 
     def test_09_modal_dom_and_whitelist_parity(self):
         """Arayüz modalındaki mod/referans/stil seçenekleri backend beyaz listeleriyle birebir eşleşmelidir."""
-        html = (STUDIO_DIR / "index.html").read_text(encoding="utf-8")
-        js = (STUDIO_DIR / "app.js").read_text(encoding="utf-8")
+        html = kaynak.index_html()  # partials/ açılmış birleşik sayfa
+        js = kaynak.app_js()  # js/NN_*.js parçaları + app.js, sayfa sırasıyla
         self.assertIn('id="aiPromptModal"', html)
         self.assertIn("openAiPromptModal", js)
         for m in ALLOWED_PROMPT_MODES:
@@ -205,8 +210,8 @@ class TestPromptEnhanceAPI(unittest.TestCase):
         )
 
     def test_10_js_dom_ready_no_tdz_reference_error(self):
-        """studio/app.js DOMContentLoaded baslatmasinda TDZ/ReferenceError olusmamalidir."""
-        js = (STUDIO_DIR / "app.js").read_text(encoding="utf-8")
+        """Uygulama betikleri (js/NN_*.js + app.js) DOMContentLoaded baslatmasinda TDZ/ReferenceError olusturmamalidir."""
+        js = kaynak.app_js()  # sayfa sirasiyla birlesik
         self.assertLess(
             js.index("const AI_MODE_LABELS"),
             js.index("initPromptEvents();"),
@@ -217,7 +222,7 @@ class TestPromptEnhanceAPI(unittest.TestCase):
             smoke_script = r"""
 const fs = require('fs');
 const vm = require('vm');
-const code = fs.readFileSync('studio/app.js', 'utf8');
+const APP_FILES = __APP_FILES__;  // js/NN_*.js parcalari + app.js, sayfa sirasiyla
 let domReadyCb = null;
 const mkEl = (id) => ({
   id: id || '', style: {}, value: '', textContent: '', innerHTML: '',
@@ -244,12 +249,13 @@ const ctx = {
   setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 1, clearTimeout: () => {},
   console, navigator: {}, URL, JSON, Math, Date, parseInt, parseFloat, isNaN, Number, String, Boolean, Array, Object, Promise, RegExp, Error,
 };
-vm.runInNewContext(code, ctx);
+vm.createContext(ctx);
+for (const f of APP_FILES) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
 domReadyCb();
 openFn();
 if (stubDoc.getElementById('aiPromptModal').style.display !== 'flex') throw new Error('Modal acilmadi');
 """
-            proc = subprocess.run([node_bin, "-e", smoke_script], cwd=str(ROOT_DIR), capture_output=True, text=True, timeout=10)
+            proc = subprocess.run([node_bin, "-e", kaynak.node_betigi(smoke_script)], cwd=str(ROOT_DIR), capture_output=True, text=True, timeout=10)
             self.assertEqual(proc.returncode, 0, f"Node DOM smoke test hatasi:\n{proc.stderr}")
 
 

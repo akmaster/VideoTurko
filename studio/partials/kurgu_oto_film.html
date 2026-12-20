@@ -1,0 +1,208 @@
+        <div class="auto-film-container" id="autoFilmContainer">
+          <div class="auto-film-header-card af-minimal-header">
+            <div class="af-top-bar">
+              <div class="film-title-input-group af-title-group">
+                <span class="af-title-icon" aria-hidden="true">🎬</span>
+                <input type="text" id="autoFilmTitle" class="studio-input af-title-input" value="Yıldızların Yolculuğu" placeholder="Film başlığı..." aria-label="Film Başlığı">
+              </div>
+
+              <div class="af-toggles-group">
+                <label class="af-pill-toggle" title="8GB+ kartlar için tek süreçte hızlı üretim">
+                  <input type="checkbox" id="autoFilmSingleProcess" checked>
+                  <span class="af-pill-dot"></span>
+                  <span>⚡ Turbo</span>
+                </label>
+                <label class="af-pill-toggle af-pill-gold" title="Her sahne sonrası önizleme için durur; onaylamadan sonrakine geçmez">
+                  <input type="checkbox" id="autoFilmApprovalMode">
+                  <span class="af-pill-dot"></span>
+                  <span>✋ Onaylı Mod</span>
+                </label>
+                <div class="auto-film-est-badge" id="autoFilmEstBadge">
+                  <span>3 Sahne • ~24.6 sn • ⚡ ~9 Dk</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="auto-film-char-row af-char-row">
+              <span class="af-char-icon" title="Sabit Karakter / Ortam Notu (AI çevirilerinde korunur)">🎭</span>
+              <input type="text" id="autoFilmCharacterNote" class="studio-input af-char-input" placeholder="Sabit karakter / stil notu (opsiyonel — örn: 30s man in dark coat, rainy Istanbul street, 35mm)">
+            </div>
+
+            <div class="auto-film-actions-row af-actions-row">
+              <div class="actions-left">
+                <button type="button" class="btn-tool af-btn-subtle" id="btnAutoFilmAddScene">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span>Sahne</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-ai-enhance" id="btnAutoFilmAiWriter" title="Kısa Türkçe hikâyenizden Qwen 2.5 7B ile çok sahneli senaryo üretir">
+                  <span>✨ AI Senaryo Yaz</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-ai-film" id="btnAutoFilmBatchEnhance" title="Tüm sahnelerdeki Türkçe metinleri sırayla İngilizceye çevirir">
+                  <span>🌐 Tümünü Çevir</span>
+                </button>
+                <span class="af-divider" aria-hidden="true"></span>
+                <button type="button" class="btn-tool af-btn-ghost" id="btnAutoFilmImport" title="Hazır JSON veya çok sahneli senaryo yapıştır">
+                  <span>📋 Yapıştır</span>
+                </button>
+                <button type="button" class="btn-tool af-btn-ghost" id="btnAutoFilmSample" title="Örnek 3 sahneli senaryo yükle">
+                  <span>💡 Örnek</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-danger af-btn-ghost" id="btnAutoFilmClear" title="Tüm sahneleri temizle">
+                  <span>Temizle</span>
+                </button>
+              </div>
+              <div class="actions-right">
+                <button type="button" class="btn-primary-generate btn-film-start" id="btnAutoFilmStart">
+                  <span class="btn-spinner" id="autoFilmSpinner" style="display: none;"></span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                  <span>Filmi Üret</span>
+                </button>
+                <button type="button" class="btn-tool btn-tool-danger" id="btnAutoFilmCancel" style="display: none;">
+                  <span>⛔ Durdur</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Canlı Film İlerleme Paneli (Üretim Sırasında Görünür - 2026 Bento Dual Cockpit) -->
+          <div class="auto-film-progress-box" id="autoFilmProgressBox" style="display: none;">
+            <div class="film-cockpit-header">
+              <div class="film-cockpit-main">
+                <div class="film-cockpit-title-row">
+                  <span class="film-live-pill" id="filmLivePill">🎬 Üretiliyor</span>
+                  <div class="film-title-wrap">
+                    <h4 class="film-progress-text" id="filmProgressText">Sahne 1/3 hazırlanıyor...</h4>
+                    <span class="film-live-step-info" id="filmLiveStepInfo">Adım: 0/6</span>
+                  </div>
+                </div>
+              </div>
+              <div class="film-cockpit-badges">
+                <span class="film-tele-pill eta-pill" id="filmEtaBadge">⏳ ETA: Hesaplanıyor...</span>
+                <div class="film-pct-badge" id="filmPctBadge">
+                  <span class="pct-num" id="filmOverallPctNum">0</span><span class="pct-sym">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Film progress: whole film + active scene -->
+            <div class="dual-progress-cockpit film-dual-cockpit" id="filmDualCockpit">
+              <div class="dual-bar-item dual-bar-overall film-bar-overall">
+                <div class="dual-bar-meta">
+                  <div class="dual-bar-title-wrap">
+                    <span class="dual-bar-tag tag-overall">Film</span>
+                    <span class="dual-bar-info" id="filmOverallInfo">Sahne 1/3 • Hazırlık</span>
+                  </div>
+                  <div class="dual-bar-metrics">
+                    <strong class="dual-bar-pct" id="filmOverallPct">0%</strong>
+                    <span class="dual-bar-eta" id="filmOverallEta">ETA: --:--</span>
+                  </div>
+                </div>
+                <div class="dual-bar-track">
+                  <div class="dual-bar-fill fill-overall" id="filmOverallFill" style="width: 0%;"></div>
+                </div>
+                <!-- Scene pipeline badges -->
+                <div class="film-pipeline-tracker" id="filmPipelineTracker"></div>
+              </div>
+
+              <div class="dual-bar-item dual-bar-step film-bar-step">
+                <div class="dual-bar-meta">
+                  <div class="dual-bar-title-wrap">
+                    <span class="dual-bar-tag tag-step">Aktif sahne</span>
+                    <span class="dual-bar-info" id="filmStepInfo">Hazırlanıyor...</span>
+                  </div>
+                  <div class="dual-bar-metrics">
+                    <strong class="dual-bar-pct highlight-step" id="filmStepPct">0%</strong>
+                    <span class="dual-bar-speed" id="filmStepSpeed">-- s/adım</span>
+                  </div>
+                </div>
+                <div class="dual-bar-track">
+                  <div class="dual-bar-fill fill-step" id="filmStepProgressFill" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sahne Onay Kokpiti (Approval Cockpit - Video Önizlemeli ve Yeniden Çekim Destekli) -->
+            <div class="auto-film-approval-cockpit" id="autoFilmApprovalCockpit" style="display: none;">
+              <div class="approval-cockpit-header">
+                <div class="approval-badge-wrap">
+                  <span class="approval-badge">✋ Onayınız Bekleniyor</span>
+                  <span class="approval-scene-title" id="approvalSceneTitle">Sahne 1 Hazır</span>
+                </div>
+                <div class="approval-meta-info" id="approvalMetaInfo">209 Kare • ~8.7 sn</div>
+              </div>
+
+              <div class="approval-content-grid">
+                <!-- Sol: Video Önizleme Oynatıcısı -->
+                <div class="approval-video-wrap">
+                  <video id="approvalVideoPlayer" class="approval-video" controls loop playsinline></video>
+                </div>
+
+                <!-- Sağ: İnceleme Notu, İstem Revizyonu ve Aksiyon Butonları -->
+                <div class="approval-actions-panel">
+                  <p class="approval-desc">
+                    Sahneyi oynatıp gözle inceleyin. Görsel kalite ve hareket istediğiniz gibiyse onaylayıp sonraki sahneye geçebilir, beğenmezseniz <strong>eski çıktıyı silerek aynı sahneyi yeniden üretebilirsiniz</strong>.
+                  </p>
+
+                  <div class="approval-prompt-box">
+                    <div class="approval-prompt-header">
+                      <label for="approvalPromptInput" class="approval-label">İstem Metnini Revize Et (Opsiyonel):</label>
+                      <button type="button" class="btn-tool btn-tool-ai-enhance btn-tool-scene-ai" id="btnApprovalAiEnhance" title="Türkçe revizyon notunuzu Qwen 2.5 7B ile İngilizceye çevirir">
+                        <span id="btnApprovalAiEnhanceText">✨ Revizeyi AI ile Çevir</span>
+                      </button>
+                    </div>
+                    <textarea id="approvalPromptInput" class="studio-input approval-textarea" rows="3" placeholder="Yeniden çekerken promptu değiştirmek isterseniz buraya Türkçe veya İngilizce yazın..."></textarea>
+                  </div>
+
+                  <div class="approval-btn-group">
+                    <button type="button" class="btn-primary-generate btn-approve-scene" id="btnApproveScene">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                      <span id="btnApproveSceneText">✅ Onayla ve Sıradaki Sahneye Geç</span>
+                    </button>
+                    <button type="button" class="btn-tool btn-retry-scene" id="btnRetryScene">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                      <span>🔄 Beğenmedim, Sil ve Yeniden Çek</span>
+                    </button>
+                    <button type="button" class="btn-tool btn-tool-stitch-early" id="btnStitchEarly" title="Kalan sahneleri üretmeden, şu ana kadar onaylanan sahneleri birleştirip filmi bitirir">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg>
+                      <span>✂️ Buraya Kadarki Sahnelerle Filmi Bitir</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Detaylı Teşhis ve Hata Kartı (Hata Durumunda Görünür) -->
+            <div class="auto-film-error-card" id="autoFilmErrorCard" style="display: none;">
+              <div class="error-card-header">
+                <span class="error-icon">⚠️</span>
+                <strong id="autoFilmErrorTitle">Ekran Kartı Belleği (VRAM) Yetersizliği</strong>
+              </div>
+              <p class="error-desc" id="autoFilmErrorDesc">Açıklama yükleniyor...</p>
+              <div class="error-solution-box" id="autoFilmErrorSolution">
+                <strong class="solution-heading">💡 Çözüm ve Kurtarma:</strong>
+                <p class="solution-text" id="autoFilmErrorFix">Çözüm önerisi yükleniyor...</p>
+              </div>
+            </div>
+
+            <!-- Canlı Log Terminali -->
+            <div class="film-log-section">
+              <div class="film-log-header">
+                <div class="film-log-title-wrap">
+                  <span class="film-log-icon">📟</span>
+                  <span class="film-log-title">Canlı Çıkarım Logları & Telemetri</span>
+                </div>
+                <button type="button" class="btn-tool" id="btnToggleFilmLogs">
+                  <span>Logları Gizle/Göster</span>
+                </button>
+              </div>
+              <div class="auto-film-terminal-box" id="autoFilmTerminalBox">
+                <pre class="auto-film-terminal-output" id="autoFilmTerminalOutput">Loglar bekleniyor...</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sahne Kartları Listesi -->
+          <div class="auto-film-scenes-list" id="autoFilmScenesList">
+            <!-- JS ile dinamik üretilir -->
+          </div>
+        </div>

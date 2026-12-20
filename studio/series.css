@@ -8,7 +8,7 @@
 
 .series-card {
   background: rgba(13, 18, 30, 0.88);
-  border: 1px solid rgba(0, 242, 254, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.16);
   border-radius: 14px;
   padding: 1rem 1.15rem;
   backdrop-filter: blur(10px);
@@ -83,15 +83,15 @@
   font-size: 0.72rem;
   padding: 0.16rem 0.52rem;
   border-radius: 999px;
-  background: rgba(0, 242, 254, 0.14);
-  color: #00f2fe;
-  border: 1px solid rgba(0, 242, 254, 0.3);
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
 .series-badge-pink {
-  background: rgba(247, 37, 133, 0.14);
+  background: rgba(255, 255, 255, 0.07);
   color: #ff6aa8;
-  border-color: rgba(247, 37, 133, 0.35);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 /* Cast & Mekan Kasasi */
@@ -114,7 +114,7 @@
 }
 
 .series-cast-card:hover {
-  border-color: rgba(0, 242, 254, 0.45);
+  border-color: rgba(16, 185, 129, 0.45);
 }
 
 .series-cast-thumb {
@@ -131,7 +131,7 @@
   width: 62px;
   height: 62px;
   border-radius: 9px;
-  background: linear-gradient(135deg, rgba(0, 242, 254, 0.08), rgba(247, 37, 133, 0.08));
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(255, 255, 255, 0.04));
   border: 1px dashed rgba(148, 163, 184, 0.3);
   display: flex;
   align-items: center;
@@ -157,7 +157,7 @@
 
 .series-cast-kind {
   font-size: 0.69rem;
-  color: #00f2fe;
+  color: #10b981;
   text-transform: uppercase;
   margin-bottom: 0.2rem;
 }
@@ -219,9 +219,9 @@
 }
 
 .btn-ep-tab.active {
-  background: rgba(0, 242, 254, 0.16);
-  border-color: #00f2fe;
-  color: #00f2fe;
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
+  color: #10b981;
 }
 
 .btn-ep-tab.completed::after {
@@ -292,7 +292,7 @@
 .sb-scene-num {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #00f2fe;
+  color: #10b981;
 }
 
 .sb-frame-stage {
@@ -393,8 +393,8 @@
 .sb-tr-ozet {
   font-size: 0.75rem;
   color: #a5f3fc;
-  background: rgba(6, 182, 212, 0.08);
-  border-left: 2px solid #06b6d4;
+  background: rgba(16, 185, 129, 0.08);
+  border-left: 2px solid #10b981;
   border-radius: 6px;
   padding: 0.35rem 0.5rem;
   line-height: 1.35;
@@ -430,7 +430,7 @@
 }
 
 .btn-ep-tab:hover {
-  border-color: rgba(0, 242, 254, 0.55);
+  border-color: rgba(16, 185, 129, 0.55);
   color: #f8fafc;
 }
 
@@ -487,8 +487,17 @@
 }
 
 .mini-series-container :is(button, input, select, textarea):focus-visible {
-  outline: 2px solid #00f2fe;
+  outline: 2px solid #10b981;
   outline-offset: 2px;
 }
 
 
+
+/* Storyboard bar: the single storyboard engine field sits next to "draw all" */
+.series-engine-label { margin: 0; white-space: nowrap; }
+.series-engine-select { width: auto; min-width: 230px; padding: 0.4rem 0.65rem; font-size: 0.78rem; }
+#seriesQwenRefsBox .qwen-refs-grid { grid-template-columns: repeat(4, 1fr); }
+#seriesQwenRefsBox .consent-warning { margin: 6px 0 8px; }
+.series-card.series-subcard { background: rgba(10, 13, 20, 0.65); }
+.series-auto-hint.u-mt-0 { margin-top: 0; }
+.series-auto-hint.u-m-0 { margin: 0; }

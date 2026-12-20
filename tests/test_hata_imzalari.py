@@ -1,4 +1,4 @@
-"""Tests for the stable error codes (KL-13): docs/hata_imzalari.json, SIK_HATALAR anchors, script tags, exit codes.
+"""Tests for the stable error codes (KL-13): scripts/hata_imzalari.json, script tags, exit codes (the SIK_HATALAR anchor test went away with docs/, 2026-12-20).
 Stdlib unittest, no network, no GPU. PowerShell tests (Windows only) run the scripts in -Kuru (dry) mode in throw-away folders.
 
     python -I -X utf8 -m unittest discover -s tests -v
@@ -18,8 +18,7 @@ import unittest
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parents[1]
-JSON_YOL = KOK / "docs" / "hata_imzalari.json"
-SIK = KOK / "docs" / "SIK_HATALAR.md"
+JSON_YOL = KOK / "scripts" / "hata_imzalari.json"
 BETIKLER = [KOK / "scripts" / "kur.ps1", KOK / "scripts" / "uret.ps1", KOK / "scripts" / "modelleri_indir.ps1"]
 KOD_RE = re.compile(r"VT-[EW]-[A-Z0-9]+(?:-[A-Z0-9]+)*")
 PS = shutil.which("powershell.exe") if os.name == "nt" else None
@@ -57,7 +56,7 @@ class JsonSekli(unittest.TestCase):
 
     def test_json_ascii(self):
         veri = JSON_YOL.read_bytes()
-        self.assertTrue(all(b < 128 for b in veri), "docs/hata_imzalari.json ASCII olmali")
+        self.assertTrue(all(b < 128 for b in veri), "scripts/hata_imzalari.json ASCII olmali")
         self.assertFalse([b for b in veri if b < 32 and b not in (9, 10, 13)])
 
     def test_her_imzanin_ornegi_eslesir(self):
@@ -91,15 +90,6 @@ class JsonSekli(unittest.TestCase):
 
 
 class CapaVeBetik(unittest.TestCase):
-    def test_capalar_sik_hatalar_icinde(self):
-        d = yukle()["kodlar"]
-        metin = SIK.read_text(encoding="utf-8").replace("\r\n", "\n")
-        for k in d:
-            cap = '<a id="%s"></a>' % k["kod"].lower()
-            self.assertEqual(metin.count(cap), 1, "capa yok ya da tekrar: " + k["kod"])
-            satir = [s for s in metin.split("\n") if cap in s][0]
-            self.assertTrue(satir.startswith(k["sik_hatalar"] + ". "), "%s: capa %s. maddede olmali: %r" % (k["kod"], k["sik_hatalar"], satir[:40]))
-
     def test_betikteki_her_kod_json_icinde_ve_tersi(self):
         d = {k["kod"]: k for k in yukle()["kodlar"]}
         betikte = {}
@@ -190,7 +180,11 @@ class KuruCalistirma(unittest.TestCase):
         self.assertIn("Indirilecek model:", cikti2)
 
     def test_uret_kuru_blackwell_uyarisi_ve_kare_hatasi(self):
-        istem = str(KOK / "docs" / "ornek_istem_R0.txt")
+        gecici_istem = tempfile.TemporaryDirectory(prefix="vt_istem_")
+        self.addCleanup(gecici_istem.cleanup)
+        istem_dosya = Path(gecici_istem.name) / "ornek_istem.txt"
+        istem_dosya.write_text("A calm lake at dawn, slow camera push-in.\n", encoding="utf-8")
+        istem = str(istem_dosya)
         kod, cikti = self.calistir("uret.ps1", "-Istem", istem, "-Kare", "56", "-Kuru", ortam={"VT_GPU_CC": "12.0"})
         self.assertEqual(kod, 0, cikti)
         self.assertIn("UYARI: [VT-W-BLACKWELL]", cikti)
@@ -205,17 +199,21 @@ class KuruCalistirma(unittest.TestCase):
         m = re.search(r"Say '\s*powershell -NoProfile -File scripts.uret\.ps1 -Istem (\S+) -Kare (\d+)'", metin)
         self.assertIsNotNone(m, "HAZIR satirinda ilk video komutu yok")
         self.assertEqual(m.group(2), "56")
-        kod, cikti = self.calistir("uret.ps1", "-Istem", str(KOK / m.group(1).replace("\\", "/")), "-Kare", m.group(2), "-Kuru")
+        self.assertEqual(m.group(1), "istem_ilk.txt")   # kullanicinin kendi dosyasi: testte gecici bir dosya kullanilir
+        gecici_istem = tempfile.TemporaryDirectory(prefix="vt_istem_")
+        self.addCleanup(gecici_istem.cleanup)
+        istem_dosya = Path(gecici_istem.name) / "istem_ilk.txt"
+        istem_dosya.write_text("A calm lake at dawn, slow camera push-in.\n", encoding="utf-8")
+        kod, cikti = self.calistir("uret.ps1", "-Istem", str(istem_dosya), "-Kare", m.group(2), "-Kuru")
         self.assertEqual(kod, 0, cikti)
         self.assertIn("KURU: kare=56 ", cikti)
 
 
 class AmdYonlendirme(unittest.TestCase):
-    """VT-E-GPU must point a non-NVIDIA user to docs/AMD_ROCM.md, and that file must exist (no dead link)."""
+    """VT-E-GPU must keep pointing a non-NVIDIA user to the AMD note (the docs/AMD_ROCM.md file itself was removed on purpose, 2026-12-20)."""
 
     def test_vt_e_gpu_amd_notuna_baglanir(self):
         kayit = [k for k in yukle()["kodlar"] if k["kod"] == "VT-E-GPU"][0]
-        self.assertTrue((KOK / "docs" / "AMD_ROCM.md").is_file())
         for alan in ("ilk_adim_en", "ilk_adim_tr"):
             self.assertIn("docs/AMD_ROCM.md", kayit[alan])
         self.assertIn("docs/AMD_ROCM.md", kayit["ornek_log"][0])

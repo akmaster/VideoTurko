@@ -136,6 +136,72 @@ class TestServerStatus(unittest.TestCase):
         self.assertEqual(st["default_resolution"], {"width": 640, "height": 384})
 
 
+class TestFilmDurTemizligi(unittest.TestCase):
+    """CHG-119: a film cancel must not leave ROOT/DUR behind and block every later film."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        import studio.server as srv
+        self.srv = srv
+        self.tmp = Path(tempfile.mkdtemp(prefix="vt_dur_"))
+        self.dur = self.tmp / "DUR"
+        self.film_dir = self.tmp / "film_x"
+        self.film_dir.mkdir()
+        self.patches = [
+            mock.patch.object(srv, "DUR_FILE", self.dur),
+            mock.patch.object(srv, "get_active_job", return_value=None),
+            mock.patch.object(srv, "_active_film_thread", None),
+        ]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_film_bitince_kendi_dur_sinyali_silinir(self):
+        self.dur.write_text("DUR", encoding="ascii")
+        (self.film_dir / "DUR").write_text("DUR", encoding="ascii")
+        self.srv._film_dur_temizle(self.film_dir)
+        self.assertFalse(self.dur.exists())
+        self.assertFalse((self.film_dir / "DUR").exists())
+
+    def test_film_bitince_baska_dur_sinyaline_dokunulmaz(self):
+        self.dur.write_text("studio_cancel", encoding="utf-8")
+        self.srv._film_dur_temizle(self.film_dir)
+        self.assertTrue(self.dur.exists())
+
+    def test_yeni_film_oncesi_eski_dur_temizlenir(self):
+        self.dur.write_text("DUR", encoding="ascii")
+        self.assertTrue(self.srv._film_eski_dur_temizle())
+        self.assertFalse(self.dur.exists())
+
+    def test_aktif_is_varken_dur_korunur(self):
+        from unittest import mock
+        self.dur.write_text("DUR", encoding="ascii")
+        with mock.patch.object(self.srv, "get_active_job", return_value={"job_id": "x"}):
+            self.assertFalse(self.srv._film_eski_dur_temizle())
+        self.assertTrue(self.dur.exists())
+
+
+class TestCancelAllStillRenders(unittest.TestCase):
+    """CHG-121: cancel_active_still_renders terminates tracked storyboard/ref subprocesses."""
+
+    def test_cancel_active_still_renders_kills_tracked_proc(self):
+        from unittest import mock
+        from studio import series_routes
+        fake_proc = mock.MagicMock()
+        fake_proc.poll.return_value = None
+        fake_proc.pid = 99999
+        with mock.patch.object(series_routes, "_ACTIVE_STILL_PROCS", {fake_proc}), \
+             mock.patch.object(series_routes, "_kill_proc_tree") as mock_kill:
+            stopped = series_routes.cancel_active_still_renders()
+        self.assertEqual(stopped, 1)
+        mock_kill.assert_called_once_with(fake_proc)
+
+
 class TestHttpIntegration(unittest.TestCase):
     """Starts local server instance on loopback and tests endpoints over HTTP."""
 

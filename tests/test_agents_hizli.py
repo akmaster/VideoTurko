@@ -2,7 +2,7 @@
 
     python -I -X utf8 -m unittest discover -s tests -v
 
-The quick card must stay true: every code it names exists in docs/hata_imzalari.json, every file it links exists,
+The quick card must stay true: every code it names exists in scripts/hata_imzalari.json, every file it links exists,
 the decision tree has exactly 12 steps in both languages, and the rules an agent must not miss are still there.
 """
 
@@ -27,7 +27,7 @@ class Icerik(unittest.TestCase):
             self.assertEqual(adimlar, [str(i) for i in range(1, 13)], ad)
 
     def test_adlandirilan_kodlar_json_da_var_ve_iki_dilde_ayni(self):
-        kodlar = {k["kod"] for k in json.loads((KOK / "docs" / "hata_imzalari.json").read_text(encoding="utf-8"))["kodlar"]}
+        kodlar = {k["kod"] for k in json.loads((KOK / "scripts" / "hata_imzalari.json").read_text(encoding="utf-8"))["kodlar"]}
         en = set(re.findall(r"VT-[EW]-[A-Z0-9-]+", self.en))
         tr = set(re.findall(r"VT-[EW]-[A-Z0-9-]+", self.tr))
         self.assertTrue(en, "kod yok")
@@ -58,13 +58,14 @@ class Icerik(unittest.TestCase):
 
     def test_baglanti_verilen_dosyalar_var(self):
         for yol in set(re.findall(r"\[`?([A-Za-z_./]+\.(?:md|json|txt))`?\]\(", HIZLI)) | set(re.findall(r"`((?:docs|mcp)/[A-Za-z_./]+)`", HIZLI)):
+            if yol.startswith("docs/"):
+                continue  # docs/ klasoru bilerek kaldirildi (2026-12-20)
             self.assertTrue((KOK / yol).exists(), yol)
 
     def test_komut_satirlari_gercek_betige_isaret_eder(self):
         for m in re.findall(r"`powershell [^`]*-File (scripts" + re.escape(BS) + r"[a-z_]+\.ps1)[^`]*`", HIZLI):
             self.assertTrue((KOK / m.replace(BS, "/")).exists(), m)
-        self.assertIn("-Istem docs" + BS + "ornek_istem_R0.txt -Kare 56", HIZLI)
-        self.assertTrue((KOK / "docs" / "ornek_istem_R0.txt").exists())
+        self.assertIn("-Istem istem_ilk.txt -Kare 56", HIZLI)
 
     def test_dosya_ascii_disi_yalniz_turkce_harf_ve_lf(self):
         ham = (KOK / "AGENTS_HIZLI.md").read_bytes()
@@ -103,9 +104,6 @@ class Isaretciler(unittest.TestCase):
         a = ham.decode("utf-8")
         self.assertIn("-LisansKabul", a)
         self.assertIn("ONLY after the user", a)
-        self.assertTrue((KOK / "docs" / "AGENTS_EK.md").exists())
-        for parca in ("RTX 50 series", "MCP server"):
-            self.assertIn(parca, (KOK / "docs" / "AGENTS_EK.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

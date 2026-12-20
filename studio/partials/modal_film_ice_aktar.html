@@ -1,0 +1,32 @@
+  <div class="modal-overlay" id="autoFilmImportModal" style="display: none;">
+    <div class="modal-content modal-content-lg">
+      <div class="modal-header">
+        <div class="guide-header-title">
+          <span class="u-fs-20">📋</span>
+          <div>
+            <h3 class="u-m-0 u-fs-16">Toplu Senaryo / Metin İçe Aktar</h3>
+            <p class="u-mt-2 u-fs-11 u-dim">Yapay zekanın ürettiği tüm çok sahneli senaryo metnini veya JSON'unu tek seferde yapıştırın</p>
+          </div>
+        </div>
+        <button type="button" class="btn-modal-close" id="btnCloseAutoFilmImportModal">✕</button>
+      </div>
+      <div class="modal-body u-p-16">
+        <div class="agent-info-banner u-mb-12">
+          <span class="u-fs-18">💡</span>
+          <div class="u-fs-11 u-lh-145">
+            <strong>Otomatik Sahne & Bağlantı Ayrıştırıcı:</strong>
+            <p class="u-mt-2 u-dim">
+              ChatGPT veya Claude'un verdiği çıktının tamamını (tüm sahneleriyle birlikte) aşağıya yapıştırın. Sistem sahneleri, kare sayılarını (209k, 175k, 90k vb.) ve önceki sahnenin son karesinden devam (Zincirleme) bağlantılarını otomatik olarak ayıklayıp Storyboard'a yerleştirir.
+            </p>
+          </div>
+        </div>
+        <textarea id="autoFilmImportTextarea" class="studio-input" rows="12" style="width: 100%;" placeholder="Yapay zekanın verdiği senaryo çıktısını buraya yapıştırın... (Örn: [DIRECT GENERATION PROMPT] ... [VIDEOTURKO STUDIO FORM FIELDS] ...)"></textarea>
+      </div>
+      <div class="modal-footer u-flex u-justify-end u-gap-10 u-items-center">
+        <button type="button" class="btn-secondary" id="btnCancelAutoFilmImportModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmAutoFilmImport">
+          <span>✨ Sahneleri Ayrıştır ve Storyboard'a Doldur</span>
+        </button>
+      </div>
+    </div>
+  </div>

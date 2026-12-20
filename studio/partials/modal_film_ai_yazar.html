@@ -1,0 +1,77 @@
+  <div class="modal-overlay" id="autoFilmAiWriterModal" style="display: none;">
+    <div class="modal-content modal-content-md">
+      <div class="modal-header">
+        <h3>✨ AI Çoklu Sahne Senaryo Yazarı</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseAutoFilmAiWriterModal" title="Kapat">✕</button>
+      </div>
+      <div class="modal-body ai-prompt-modal-body">
+        <div class="form-group">
+          <div class="ai-label-row">
+            <label class="form-label">Model Türü (Sansürlü / Sansürsüz):</label>
+            <span class="ai-sub-hint">Yerel Qwen 2.5 7B ile otomatik çoklu sahne üretimi</span>
+          </div>
+          <div class="ai-pill-grid ai-variant-grid" id="aiFilmVariantGrid">
+            <button type="button" class="btn-ai-pill active" data-ai-film-variant="censored">
+              <strong>🛡️ Sansürlü (Resmi Qwen 2.5)</strong>
+              <small>Q4_K_M • En yüksek format uyumu</small>
+            </button>
+            <button type="button" class="btn-ai-pill btn-ai-pill-uncensored" data-ai-film-variant="uncensored">
+              <strong>🔓 Sansürsüz (Abliterated v2)</strong>
+              <small>i1-Q5_K_M • Kısıtlamasız hikâye üretimi</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="aiFilmStoryInput" class="form-label">Türkçe Hikâye Özeti:</label>
+          <textarea id="aiFilmStoryInput" class="studio-textarea ai-modal-source-textarea" rows="4" placeholder="Örn: Yağmurlu gecede yalnız bir dedektif sokak lambasının altında eski bir mektubu okur, ardından ara sokağa girip gizemli bir kapıyı açar..."></textarea>
+        </div>
+
+        <div class="ai-film-config-grid">
+          <div class="form-group">
+            <label for="aiFilmSceneCount" class="form-label">Sahne Sayısı:</label>
+            <select id="aiFilmSceneCount" class="studio-input">
+              <option value="2">2 Sahne (~16.7 sn)</option>
+              <option value="3" selected>3 Sahne (~24.6 sn)</option>
+              <option value="4">4 Sahne (~32.6 sn)</option>
+              <option value="5">5 Sahne (~40.5 sn)</option>
+              <option value="6">6 Sahne (~48.5 sn)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="aiFilmConnectionMode" class="form-label">Sahne Bağlantı Türü:</label>
+            <select id="aiFilmConnectionMode" class="studio-input">
+              <option value="zincir" selected>🔗 Kesintisiz Devam (FLF Zincir)</option>
+              <option value="karma">🎬 Karma (Zincir + Sinematik Kesme)</option>
+              <option value="kesme">✂️ Her Sahne Bağımsız Kesme</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="aiFilmVisualStyle" class="form-label">Görsel Stil:</label>
+            <select id="aiFilmVisualStyle" class="studio-input">
+              <option value="auto" selected>✨ Otomatik</option>
+              <option value="zero_fx">📷 Gerçekçi / Sıfır Efekt</option>
+              <option value="cinema_35mm">🎞️ 35mm Sinema</option>
+              <option value="cyberpunk">🌆 Siberpunk / Neon</option>
+              <option value="animation_3d">🎨 3D Animasyon</option>
+              <option value="documentary">📹 Belgesel / Doğal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="toggle-wrapper">
+            <input type="checkbox" id="chkAiFilmIncludeAudio" class="toggle-input" checked>
+            <label for="chkAiFilmIncludeAudio" class="toggle-label"></label>
+            <span class="toggle-text">🔊 Her Sahneye Katmanlı Ses (<code>audio:</code>) Ekle</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelAutoFilmAiWriterModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmAutoFilmAiWriter">
+          <span id="btnConfirmAutoFilmAiWriterText">✨ Senaryoyu Üret ve Sahnelere Doldur</span>
+        </button>
+      </div>
+    </div>
+  </div>

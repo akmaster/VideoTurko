@@ -1,0 +1,208 @@
+        <div class="mini-series-container" id="miniSeriesContainer" style="display: none;">
+          <div class="series-card">
+            <div class="series-top-bar" id="seriesTopBar">
+              <div class="series-picker-group">
+                <select id="seriesSelect" class="studio-select series-select" aria-label="Mini Dizi Seç"></select>
+                <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesAutoSetup">🧠 Hikâyemden Tüm Diziyi Kur</button>
+                <button type="button" class="btn-tool" id="btnSeriesNew">➕ Boş Dizi</button>
+                <button type="button" class="btn-tool btn-tool-danger" id="btnSeriesDelete">🗑️ Sil</button>
+              </div>
+              <button type="button" class="btn-tool" id="btnSeriesSaveDraft">💾 Değişiklikleri Kaydet</button>
+            </div>
+
+            <div id="seriesEmptyHint" class="sb-frame-empty">
+              <p>Karakter ve mekân sürekliliğine sahip çok bölümlü diziler kurun: ister fikrinizi yazın Qwen 2.5 tüm taslağı kursun, ister sıfırdan başlatın.</p>
+              <div class="u-flex u-wrap u-gap-8 u-justify-center u-mt-8">
+                <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesAutoSetupEmpty">🧠 Hikâyemden Tüm Diziyi Otomatik Kur</button>
+                <button type="button" class="btn-tool" id="btnSeriesAgentPromptEmpty" title="Dış yapay zekâya verilecek 2 aşamalı VideoTurko yönetmen promptunu aç ve kopyala">🤖 Ajana Ver</button>
+                <button type="button" class="btn-tool" id="btnSeriesImportJsonEmpty">📥 JSON'dan Toplu Klip Yükle</button>
+                <button type="button" class="btn-tool" id="btnSeriesNewEmpty">✨ Boş Mini Dizi Başlat</button>
+              </div>
+            </div>
+
+            <div id="seriesWorkspaceBody" style="display:none;">
+              <div class="series-meta-grid">
+                <div class="series-field">
+                  <label for="seriesMetaTitle">Dizi Başlığı</label>
+                  <input type="text" id="seriesMetaTitle" class="studio-input">
+                </div>
+                <div class="series-field">
+                  <label for="seriesMetaStyle">Görsel Stil</label>
+                  <select id="seriesMetaStyle" class="studio-select">
+                    <option value="cinema_35mm">🎞️ 35mm Sinema</option>
+                    <option value="zero_fx">📷 Sıfır Efekt Gerçekçi</option>
+                    <option value="cyberpunk">🌃 Siberpunk Neon</option>
+                    <option value="animation_3d">🎨 3D Animasyon</option>
+                    <option value="documentary">🎥 Belgesel</option>
+                    <option value="auto">✨ Dengeli Otomatik</option>
+                  </select>
+                </div>
+                <div class="series-field">
+                  <label for="seriesMetaAspect">Format</label>
+                  <select id="seriesMetaAspect" class="studio-select">
+                    <option value="landscape">🎬 Yatay (640×384)</option>
+                    <option value="portrait">📱 Dikey Reels (384×640)</option>
+                  </select>
+                </div>
+                <div class="series-field">
+                  <label for="seriesMetaVariant">Qwen Senarist Modu</label>
+                  <select id="seriesMetaVariant" class="studio-select">
+                    <option value="censored">🛡️ Standart</option>
+                    <option value="uncensored">🔓 Sansürsüz</option>
+                  </select>
+                </div>
+                <div class="series-field series-field-wide">
+                  <label for="seriesMetaLogline">Dizi Evreni & Logline</label>
+                  <input type="text" id="seriesMetaLogline" class="studio-input" placeholder="Tüm sezon boyunca geçerli ana hikâye özeti...">
+                </div>
+              </div>
+              <label class="checkbox-inline u-fs-13">
+                <input type="checkbox" id="chkSeriesTitleCard" checked>
+                <span>Bölüm başına sinematik "Bölüm N — Başlık" açılış kartı (1.5 sn FFmpeg) ekle</span>
+              </label>
+
+              <!-- Cast & Mekan Kasasi -->
+              <div class="series-card series-subcard">
+                <div class="series-section-head">
+                  <h4 class="series-section-title">🎭 Cast & Mekân Kasası <span class="series-badge" id="seriesCastCountBadge">0 Varlık</span></h4>
+                </div>
+                <div class="series-cast-grid" id="seriesCastGrid"></div>
+                <div class="series-cast-form">
+                  <input type="hidden" id="seriesCastEditId">
+                  <select id="seriesCastKind" class="studio-select" aria-label="Varlık Türü">
+                    <option value="character">👤 Karakter</option>
+                    <option value="location">🏛️ Mekân</option>
+                    <option value="prop">🗝️ Nesne</option>
+                  </select>
+                  <input type="text" id="seriesCastName" class="studio-input" placeholder="Adı (Örn: Dedektif Kerem)">
+                  <input type="text" id="seriesCastDescTr" class="studio-input" placeholder="Türkçe rol / mekân açıklaması (taslak notu)">
+                  <input type="text" id="seriesCastIdentity" class="studio-input" placeholder="Sabit İngilizce görünüm (Türkçe yazarsanız otomatik çevrilir)...">
+                  <div class="series-cast-form-btns vt-paste-zone" id="seriesCastDropzone" tabindex="0">
+                    <label class="btn-tool u-pointer">
+                      <span>📷 Fotoğraf Yükle</span>
+                      <input type="file" id="seriesCastUploadInput" accept="image/*" style="display:none;">
+                    </label>
+                    <button type="button" class="btn-tool btn-paste-clipboard" id="btnSeriesCastPaste" title="Panodaki resmi yapıştır (Ctrl+V)">📋 Panodan (Ctrl+V)</button>
+                    <img id="seriesCastPreviewImg" class="upload-mini-thumb" style="display:none;" alt="Cast Önizleme">
+                    <span id="seriesCastRefStatus">Görsel seçin, sürükleyin veya Ctrl+V</span>
+                    <button type="button" class="btn-tool" id="btnSeriesCastSave">💾 Metin Olarak Kaydet</button>
+                    <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesCastGenPortrait">🎨 Hero Kare Çiz & Kaydet</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bolumler ve Storyboard -->
+              <div class="series-card series-subcard">
+                <div class="series-episode-tabs" id="seriesEpisodeTabs"></div>
+                <div class="series-continuity-banner" id="seriesContinuityBanner" style="display:none;"></div>
+
+                <div class="series-field u-mb-8">
+                  <label for="seriesEpisodeTitle">Bölüm Başlığı (Türkçe)</label>
+                  <div class="series-ep-title-row">
+                    <input type="text" id="seriesEpisodeTitle" class="studio-input" placeholder="Bölüm başlığı...">
+                    <button type="button" class="btn-tool btn-tool-danger" id="btnSeriesDeleteEpisode">🗑️ Bu Bölümü Sil</button>
+                  </div>
+                </div>
+                <div class="series-script-bar">
+                  <div class="series-field">
+                    <label for="seriesEpisodePremise">Bu Bölümün Hikâye Özeti (Türkçe)</label>
+                    <textarea id="seriesEpisodePremise" class="studio-textarea" rows="2" placeholder="Bu bölümde karakterler ne yapacak? (Örn: Kerem yağmur altında depoya girip kilitli sandığı açar...)"></textarea>
+                  </div>
+                  <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesWriteScript">✨ AI Bölüm Senaryosu Yaz</button>
+                </div>
+                <div class="series-script-controls">
+                  <select id="seriesEpSceneCount" class="studio-select" aria-label="Sahne Sayısı">
+                    <option value="2">2 Sahne (~16s)</option>
+                    <option value="3">3 Sahne (~24s)</option>
+                    <option value="4" selected>4 Sahne (~32s)</option>
+                    <option value="5">5 Sahne (~40s)</option>
+                    <option value="6">6 Sahne (~48s)</option>
+                  </select>
+                  <select id="seriesEpConnMode" class="studio-select" aria-label="Bağlantı Stratejisi">
+                    <option value="storyboard" selected>🖼️ Storyboard Hero (-InitImg • 192f)</option>
+                    <option value="karma">⚖️ Karma (Hero + Zincir)</option>
+                    <option value="zincir">🔗 Tam Zincir</option>
+                    <option value="kesme">✂️ Bağımsız Kesme (209f)</option>
+                  </select>
+                  <label class="checkbox-inline u-fs-12">
+                    <input type="checkbox" id="chkSeriesIncludeAudio" checked>
+                    <span>Doğal Ses</span>
+                  </label>
+                  <button type="button" class="btn-tool" id="btnSeriesAgentPrompt" title="Dış yapay zekâya verilecek 2 aşamalı VideoTurko yönetmen promptunu aç ve kopyala">🤖 Ajana Ver</button>
+                  <button type="button" class="btn-tool" id="btnSeriesImportJson" title="Dış bir yapay zekâdan alınan JSON çıktısını toplu klip olarak bu bölüme aktar">📥 JSON'dan Toplu Klip Yükle</button>
+                  <span class="series-badge series-badge-pink" id="seriesEpisodeStatsBadge">0 Sahne</span>
+                </div>
+
+                <div class="series-storyboard-grid" id="seriesScenesBoard"></div>
+
+                <div class="series-ep-video-box" id="seriesEpisodeVideoBox" style="display:none;">
+                  <div class="series-section-head">
+                    <h4 class="series-section-title">🎉 Tamamlanmış Bölüm Çıktısı</h4>
+                    <a id="btnDownloadEpisodeMp4" class="btn-media btn-media-mp4" href="#" download="bolum.mp4">İndir (MP4)</a>
+                  </div>
+                  <video id="seriesEpisodeVideoPlayer" controls playsinline></video>
+                </div>
+
+                <div id="seriesQwenRefsBox" class="qwen-refs-box" style="display:none;">
+                  <div class="zimage-opt-header u-mb-6">
+                    <label class="sub-label">Qwen-Image-Edit referans görselleri (<code>-r 1</code> … <code>-r 4</code>)</label>
+                    <span class="badge badge-subtle">Cast ref varsa otomatik eklenir</span>
+                  </div>
+                  <p class="card-hint">Qwen-Image-Edit referanssız görsel üretmez. Buraya yüklediğiniz referanslar sahne çiziminde (<code>-r</code>) kullanılır.</p>
+                  <p class="card-hint consent-warning" id="seriesConsentWarning">⚠️ <strong>Rıza:</strong> Yalnızca kendi fotoğraflarınızı veya açıkça izin veren kişilerin fotoğraflarını kullanın. Gerçek kişileri cinsel, aşağılayıcı ya da yanıltıcı (sahte haber, dolandırıcılık) içerikte göstermeyin.</p>
+                  <div class="qwen-refs-grid">
+                    <div class="qwen-ref-slot" data-series-ref-idx="0">
+                      <input type="file" id="seriesQwenRefInput0" accept="image/*" style="display:none;">
+                      <img id="seriesQwenRefPreview0" class="qwen-ref-img" style="display:none;" alt="Storyboard Referans 1">
+                      <div id="seriesQwenRefEmpty0" class="qwen-ref-empty"><span>+ Referans 1</span><small>1. Kişi / Görsel</small></div>
+                      <button type="button" id="seriesQwenRefClear0" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+                    </div>
+                    <div class="qwen-ref-slot" data-series-ref-idx="1">
+                      <input type="file" id="seriesQwenRefInput1" accept="image/*" style="display:none;">
+                      <img id="seriesQwenRefPreview1" class="qwen-ref-img" style="display:none;" alt="Storyboard Referans 2">
+                      <div id="seriesQwenRefEmpty1" class="qwen-ref-empty"><span>+ Referans 2</span><small>2. Kişi / Görsel</small></div>
+                      <button type="button" id="seriesQwenRefClear1" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+                    </div>
+                    <div class="qwen-ref-slot" data-series-ref-idx="2">
+                      <input type="file" id="seriesQwenRefInput2" accept="image/*" style="display:none;">
+                      <img id="seriesQwenRefPreview2" class="qwen-ref-img" style="display:none;" alt="Storyboard Referans 3">
+                      <div id="seriesQwenRefEmpty2" class="qwen-ref-empty"><span>+ Referans 3</span><small>İsteğe Bağlı</small></div>
+                      <button type="button" id="seriesQwenRefClear2" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+                    </div>
+                    <div class="qwen-ref-slot" data-series-ref-idx="3">
+                      <input type="file" id="seriesQwenRefInput3" accept="image/*" style="display:none;">
+                      <img id="seriesQwenRefPreview3" class="qwen-ref-img" style="display:none;" alt="Storyboard Referans 4">
+                      <div id="seriesQwenRefEmpty3" class="qwen-ref-empty"><span>+ Referans 4</span><small>İsteğe Bağlı</small></div>
+                      <button type="button" id="seriesQwenRefClear3" class="qwen-ref-clear" style="display:none;" title="Temizle">×</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="series-render-bar u-mt-14">
+                  <div class="u-flex u-wrap u-items-center u-gap-8">
+                    <label class="sub-label series-engine-label" for="seriesMetaEngine">Storyboard motoru</label>
+                    <select id="seriesMetaEngine" class="studio-select series-engine-select" title="Storyboard karelerini ve cast portrelerini çizen model (dizi ayarı olarak kaydedilir)">
+                      <option value="z_image_turbo" selected>Z-Image-Turbo (Q8_0)</option>
+                      <option value="qwen_edit">Qwen-Image-Edit 2509 (referanslı)</option>
+                      <option value="qwen_edit_2511">Qwen-Image-Edit 2511 (referanslı, güçlü yüz koruma)</option>
+                      <option value="realvis_xl">RealVisXL V5.0 (SDXL, gerçekçi)</option>
+                      <option value="minimax_h3">VideoTurko / MiniMax H3 (56 kare, orta kare)</option>
+                    </select>
+                    <button type="button" class="btn-tool btn-tool-ai-film" id="btnSeriesDrawAllStoryboards">🎨 Tüm Eksik Kareleri Çiz (Sıralı)</button>
+                  </div>
+                  <div class="u-flex u-wrap u-items-center u-gap-10">
+                    <label class="checkbox-inline u-fs-12">
+                      <input type="checkbox" id="chkSeriesSingleProcess" checked>
+                      <span>Turbo Tek Aşama (8GB+)</span>
+                    </label>
+                    <label class="checkbox-inline u-fs-12">
+                      <input type="checkbox" id="chkSeriesApprovalMode" checked>
+                      <span>Onay Kokpitli Üretim</span>
+                    </label>
+                    <button type="button" class="btn-primary-generate" id="btnSeriesRenderEpisode">🎬 Storyboard'dan Bölümü Canlandır</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>

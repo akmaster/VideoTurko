@@ -1,0 +1,293 @@
+  <div class="modal-overlay" id="collageModal" style="display: none;">
+    <div class="modal-content modal-content-lg collage-modal-content">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>🖼️ Çoklu Görsel Birleştirici (Kolaj & Split-Screen)</h3>
+          <span class="badge badge-accent">İlk / Son Kare Hazırlayıcı</span>
+          <span class="badge badge-neutral" id="collageCountBadge">0 / 4 Görsel</span>
+        </div>
+        <button type="button" class="btn-modal-close" id="btnCloseCollageModal" title="Kapat">✕</button>
+      </div>
+      <div class="modal-body collage-modal-body">
+        <!-- Hızlı Kullanıcı Rehberi Şeridi -->
+        <div class="collage-guide-strip">
+          <span class="guide-icon">💡</span>
+          <p class="guide-text">
+            Sol panelden <strong>en az 2 görsel</strong> yükleyin veya sürükleyin. Dilediğiniz <strong>düzeni</strong> seçin; sistem pürüzsüzce birleştirsin. Sonucu tek tıkla videonuzun <strong>başlangıç (-InitImg)</strong> veya <strong>bitiş (-EndImg)</strong> karesine aktarın.
+          </p>
+        </div>
+
+        <div class="collage-workspace-grid">
+          <!-- Sol Sütun: Görsel Yuvaları & Ayarlar -->
+          <div class="collage-controls-col">
+            <!-- Slot Bölümü -->
+            <div class="form-group collage-section-card">
+              <div class="collage-slots-header">
+                <div class="slots-header-title">
+                  <label class="form-label mb-0">Görselleri Yükleyin</label>
+                  <span class="sub-tip">(2 ila 4 Resim • Ctrl+V)</span>
+                </div>
+                <div class="u-flex u-items-center u-gap-8">
+                  <button type="button" id="btnPasteCollageClipboard" class="btn-tool btn-paste-clipboard" title="Panodaki resmi sıradaki yuvaya yapıştır (Ctrl+V)">
+                    📋 Panodan Yapıştır
+                  </button>
+                  <button type="button" id="btnClearCollageSlots" class="btn-link-action" title="Tüm yuvalardaki görselleri kaldırır">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    <span>Tümünü Temizle</span>
+                  </button>
+                </div>
+              </div>
+              <div class="collage-slots-grid" id="collageSlotsGrid">
+                <!-- Slot 1 -->
+                <div class="collage-slot-item" data-slot="0">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">1</span>. Resim</span>
+                    <span class="slot-status-dot" id="slotDot0"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone0">
+                    <input type="file" id="collageFileInput0" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty0">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">PNG, JPG, WEBP</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview0" style="display:none;">
+                      <img id="slotImg0" src="" alt="1. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag0">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="0" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- Slot 2 -->
+                <div class="collage-slot-item" data-slot="1">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">2</span>. Resim</span>
+                    <span class="slot-status-dot" id="slotDot1"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone1">
+                    <input type="file" id="collageFileInput1" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty1">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">PNG, JPG, WEBP</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview1" style="display:none;">
+                      <img id="slotImg1" src="" alt="2. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag1">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="1" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- Slot 3 -->
+                <div class="collage-slot-item" data-slot="2">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">3</span>. Resim <span class="opt-label">(Opsiyonel)</span></span>
+                    <span class="slot-status-dot" id="slotDot2"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone2">
+                    <input type="file" id="collageFileInput2" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty2">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">+3. Görsel Ekle</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview2" style="display:none;">
+                      <img id="slotImg2" src="" alt="3. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag2">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="2" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- Slot 4 -->
+                <div class="collage-slot-item" data-slot="3">
+                  <div class="slot-badge-bar">
+                    <span class="slot-badge"><span class="slot-num">4</span>. Resim <span class="opt-label">(Opsiyonel)</span></span>
+                    <span class="slot-status-dot" id="slotDot3"></span>
+                  </div>
+                  <div class="slot-dropzone" id="collageDropzone3">
+                    <input type="file" id="collageFileInput3" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                    <div class="slot-empty" id="slotEmpty3">
+                      <div class="slot-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                      </div>
+                      <span class="slot-main-text">Seç / Sürükle</span>
+                      <small class="slot-hint-text">+4. Görsel Ekle</small>
+                    </div>
+                    <div class="slot-preview" id="slotPreview3" style="display:none;">
+                      <img id="slotImg3" src="" alt="4. Resim">
+                      <div class="slot-overlay-bar">
+                        <span class="slot-res-tag" id="slotResTag3">Hazır</span>
+                        <button type="button" class="btn-slot-remove" data-remove-slot="3" title="Görseli Kaldır">✕</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Layout Selection -->
+            <div class="form-group collage-section-card">
+              <label class="form-label">Birleştirme Düzeni:</label>
+              <div class="enhance-pill-group collage-layout-pills">
+                <button type="button" class="btn-collage-layout active" data-layout="horizontal">
+                  <div class="layout-glyph-box">
+                    <span class="layout-glyph glyph-horiz"></span>
+                  </div>
+                  <strong>Yan Yana</strong>
+                  <small>Split-Screen (Önerilen)</small>
+                </button>
+                <button type="button" class="btn-collage-layout" data-layout="vertical">
+                  <div class="layout-glyph-box">
+                    <span class="layout-glyph glyph-vert"></span>
+                  </div>
+                  <strong>Alt Alta</strong>
+                  <small>Üst / Alt Sahne</small>
+                </button>
+                <button type="button" class="btn-collage-layout" data-layout="grid">
+                  <div class="layout-glyph-box">
+                    <span class="layout-glyph glyph-grid"></span>
+                  </div>
+                  <strong>2×2 Izgara</strong>
+                  <small>Dörtlü Matris</small>
+                </button>
+              </div>
+            </div>
+
+            <!-- Target Resolution Selection -->
+            <div class="form-group collage-section-card">
+              <label class="form-label">Hedef Çözünürlük & En-Boy Oranı:</label>
+              <div class="enhance-pill-group collage-res-pills">
+                <button type="button" class="btn-collage-res active" data-w="640" data-h="384">
+                  <span class="res-aspect-pill">16:9</span>
+                  <strong>640×384</strong>
+                  <small>Yatay Standart Video</small>
+                </button>
+                <button type="button" class="btn-collage-res" data-w="384" data-h="640">
+                  <span class="res-aspect-pill">9:16</span>
+                  <strong>384×640</strong>
+                  <small>Dikey Shorts / Reels</small>
+                </button>
+                <button type="button" class="btn-collage-res" data-w="1344" data-h="768">
+                  <span class="res-aspect-pill">16:9</span>
+                  <strong>1344×768</strong>
+                  <small>Z-Image-Turbo Yatay</small>
+                </button>
+                <button type="button" class="btn-collage-res" data-w="768" data-h="1344">
+                  <span class="res-aspect-pill">9:16</span>
+                  <strong>768×1344</strong>
+                  <small>Z-Image-Turbo Dikey</small>
+                </button>
+              </div>
+            </div>
+
+            <!-- Gap & Fit Options -->
+            <div class="form-group collage-section-card">
+              <div class="collage-options-row">
+                <div class="option-item">
+                  <label class="sub-label">Ayrım Çizgisi Kalınlığı:</label>
+                  <select id="collageGapSelect" class="studio-select">
+                    <option value="0">0 px (Dikişsiz Bitişik)</option>
+                    <option value="2">2 px (Çok İnce)</option>
+                    <option value="4" selected>4 px (Modern Ayrım)</option>
+                    <option value="8">8 px (Belirgin Boşluk)</option>
+                  </select>
+                </div>
+                <div class="option-item">
+                  <label class="sub-label">Sığdırma ve Kırpma:</label>
+                  <select id="collageFitSelect" class="studio-select">
+                    <option value="cover" selected>Kırp & Doldur (Cover - Boşluk Yok)</option>
+                    <option value="contain">Tam Sığdır (Contain - Oranı Koru)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sağ Sütun: Canlı Önizleme Tuvali -->
+          <div class="collage-preview-col">
+            <div class="collage-preview-header">
+              <div class="preview-title-group">
+                <span class="preview-title">Canlı Tuval Önizlemesi</span>
+                <span class="collage-aspect-badge" id="collageAspectBadge">16:9</span>
+              </div>
+              <span class="collage-dim-badge" id="collageDimBadge">640×384 px</span>
+            </div>
+            <div class="collage-canvas-container">
+              <canvas id="collageCanvas" width="640" height="384"></canvas>
+              <div class="collage-canvas-empty" id="collageCanvasEmpty">
+                <div class="canvas-empty-graphic">
+                  <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                </div>
+                <h4>Henüz Görsel Yüklenmedi</h4>
+                <p>Birleştirmek için sol taraftaki yuvalara en az <strong>2 görsel</strong> yükleyin veya sürükleyin.</p>
+                <div class="canvas-quick-tips">
+                  <span>✨ Split-screen video</span>
+                  <span>✨ Karşılaştırma sahnesi</span>
+                  <span>✨ FLF ilk/son kare</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer collage-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelCollageModal">Kapat</button>
+        <button type="button" class="btn-player-action" id="btnDownloadCollage" disabled title="Hazırlanan kolajı tam çözünürlüklü PNG olarak bilgisayarınıza kaydeder">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>PNG İndir</span>
+        </button>
+        <button type="button" class="btn-player-action btn-photo-start" id="btnApplyCollageAsInit" disabled title="Kolajı video başlangıç karesi (-InitImg) olarak atar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>🎬 Başlangıç Karesi Yap (-InitImg)</span>
+        </button>
+        <button type="button" class="btn-player-action btn-photo-end" id="btnApplyCollageAsEnd" disabled title="Kolajı video bitiş karesi (-EndImg) olarak atar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="5" y="4" width="4" height="16"></rect>
+            <polygon points="19 12 9 4 9 20 19 12"></polygon>
+          </svg>
+          <span>🏁 Bitiş Karesi Yap (-EndImg)</span>
+        </button>
+      </div>
+    </div>
+  </div>

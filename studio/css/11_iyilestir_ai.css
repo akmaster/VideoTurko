@@ -1,0 +1,166 @@
+/* VideoTurko Studio — İyileştir düğmesi/modalı ve Qwen istem modları
+   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
+/* Media Enhance Button */
+.btn-media-enhance {
+  background: rgba(234, 179, 8, 0.15);
+  border-color: rgba(234, 179, 8, 0.35);
+  color: #fbbf24;
+}
+.btn-media-enhance:hover {
+  background: rgba(234, 179, 8, 0.28);
+  border-color: #fbbf24;
+  color: #fff;
+  box-shadow: none;
+}
+
+/* Enhance Modal & Pills */
+.modal-content-sm {
+  max-width: 480px;
+}
+.enhance-pill-group {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.btn-enhance-pill,
+.btn-fps-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  color: var(--text-main);
+  transition: all 0.15s ease;
+}
+.btn-enhance-pill strong,
+.btn-fps-pill strong {
+  font-size: 13px;
+}
+.btn-enhance-pill small,
+.btn-fps-pill small {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.btn-enhance-pill.active,
+.btn-fps-pill.active {
+  background: rgba(234, 179, 8, 0.15);
+  border-color: #fbbf24;
+  color: #fbbf24;
+  box-shadow: none;
+}
+
+/* Qwen AI Prompt Modes Modal */
+.modal-content-md {
+  max-width: 600px !important;
+}
+.ai-prompt-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+.ai-modal-source-textarea {
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.ai-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ai-sub-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.ai-pill-grid {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ai-mode-grid,
+.ai-variant-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+.ai-ref-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+.ai-style-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 560px) {
+  .ai-mode-grid,
+  .ai-variant-grid,
+  .ai-ref-grid,
+  .ai-style-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.btn-ai-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 9px 11px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  color: var(--text-main);
+  transition: all 0.15s ease;
+}
+.btn-ai-pill:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.38);
+}
+.btn-ai-pill strong {
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.btn-ai-pill small {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.btn-ai-pill.active {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #34d399;
+  color: #34d399;
+  box-shadow: none;
+}
+.btn-ai-pill.active small {
+  color: rgba(209, 250, 229, 0.85);
+}
+.btn-ai-pill-uncensored.active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #fbbf24;
+  color: #fbbf24;
+  box-shadow: none;
+}
+.btn-ai-pill-uncensored.active small {
+  color: rgba(254, 243, 199, 0.85);
+}
+.ai-group-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.enhance-status-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(234, 179, 8, 0.1);
+  border: 1px solid rgba(234, 179, 8, 0.25);
+  border-radius: var(--radius-md);
+  color: #fbbf24;
+  font-size: 12px;
+  margin-top: 10px;
+}
+

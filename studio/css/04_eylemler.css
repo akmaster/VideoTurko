@@ -1,0 +1,243 @@
+/* VideoTurko Studio — Boyut, tohum ve ana eylem düğmeleri
+   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
+/* Resolution Buttons */
+.res-preset-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.btn-res {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.btn-res:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.btn-res.active {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: var(--accent-emerald);
+}
+.res-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.res-val {
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--accent-emerald);
+}
+.res-desc {
+  font-size: 9px;
+  color: var(--text-dim);
+}
+
+.custom-res-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.custom-input-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.custom-input-item label {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* Seed & Meta */
+.seed-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+}
+.seed-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.seed-mode-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--accent-cyan);
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+.seed-mode-badge.locked {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: var(--accent-amber);
+}
+.seed-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.seed-input-unlocked {
+  border-style: dashed;
+  color: var(--accent-cyan);
+  font-style: italic;
+}
+.seed-input-locked {
+  border-style: solid;
+  border-color: var(--accent-amber);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: none;
+}
+.btn-seed-lock {
+  border-color: rgba(16, 185, 129, 0.3);
+  color: var(--accent-cyan);
+}
+.btn-seed-lock.locked {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+.btn-icon {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+.btn-icon:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: rotate(15deg);
+}
+
+.rules-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.rule-chip {
+  font-size: 10px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+.chip-safe {
+  color: var(--accent-emerald);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+/* Primary Action Buttons */
+.action-footer {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+.btn-primary-generate {
+  flex: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #10b981;
+  border: 1px solid #34d399;
+  border-radius: var(--radius-md);
+  color: #062b1b;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px 20px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: all 0.2s ease;
+}
+.btn-primary-generate:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: none;
+  color: #000;
+}
+.btn-primary-generate:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-cancel {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--accent-red);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-cancel:hover:not(:disabled) {
+  background: var(--accent-red);
+  color: #fff;
+  box-shadow: var(--shadow-glow-red);
+}
+.btn-cancel:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+}
+
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+

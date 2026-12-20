@@ -17,6 +17,11 @@ from unittest import mock
 
 import studio.server as srv
 
+try:  # birleşik index.html / uygulama betikleri / style.css (bkz. tests/_studio_kaynak.py)
+    from tests import _studio_kaynak as kaynak
+except ImportError:  # unittest discover -s tests
+    import _studio_kaynak as kaynak
+
 
 def _req(url: str, method: str = "GET", payload: dict | None = None) -> tuple[int, dict]:
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -158,9 +163,13 @@ class TestSeriesBackendAPI(unittest.TestCase):
             m.stdout = "done"
             return m
 
+        def _fake_tracked(cmd, **kwargs):
+            m = _fake_subproc(cmd, **kwargs)
+            return m.returncode, m.stdout, m.stderr
+
         with mock.patch.object(srv, "get_engine_dir", return_value=fake_sd.parent), \
              mock.patch.object(srv, "check_z_image_ready", return_value=True), \
-             mock.patch("subprocess.run", side_effect=_fake_subproc):
+             mock.patch("studio.series_routes._run_tracked_cmd", side_effect=_fake_tracked):
             code, res = _req(
                 f"{self.base}/api/series/cast",
                 "POST",
@@ -290,10 +299,14 @@ PROMPT: One continuous shot with no cuts, no edits and no transitions, tracking 
             m.stdout = ""
             return m
 
+        def _fake_sd_tracked(cmd, **kwargs):
+            m = _fake_sd_run(cmd, **kwargs)
+            return m.returncode, m.stdout, m.stderr
+
         with mock.patch.object(srv, "get_engine_dir", return_value=fake_sd.parent), \
              mock.patch.object(srv, "check_z_image_ready", return_value=True), \
              mock.patch.object(srv, "Z_IMAGE_DIT", fake_zimg), \
-             mock.patch("subprocess.run", side_effect=_fake_sd_run):
+             mock.patch("studio.series_routes._run_tracked_cmd", side_effect=_fake_sd_tracked):
             code, sb_res = _req(
                 f"{self.base}/api/series/episode/storyboard",
                 "POST",
@@ -329,16 +342,16 @@ PROMPT: One continuous shot with no cuts, no edits and no transitions, tracking 
         series_auto_js = Path("studio/series_auto.js").read_text(encoding="utf-8")
         clip_js = Path("studio/clipboard_upload.js").read_text(encoding="utf-8")
         series_css = Path("studio/series.css").read_text(encoding="utf-8")
-        style_css = Path("studio/style.css").read_text(encoding="utf-8")
-        html = Path("studio/index.html").read_text(encoding="utf-8")
+        style_css = kaynak.style_css()  # css/NN_*.css parçaları, @import sırasıyla
+        html = kaynak.index_html()  # partials/ açılmış birleşik sayfa
 
         self.assertLessEqual(len(series_js.splitlines()), 500, f"series.js sınırı aşıldı: {len(series_js.splitlines())}")
         self.assertLessEqual(len(series_auto_js.splitlines()), 250, f"series_auto.js sınırı aşıldı: {len(series_auto_js.splitlines())}")
         self.assertLessEqual(len(clip_js.splitlines()), 250, f"clipboard_upload.js sınırı aşıldı: {len(clip_js.splitlines())}")
         self.assertLessEqual(len(series_css.splitlines()), 550, f"series.css sınırı aşıldı: {len(series_css.splitlines())}")
-        self.assertIn("series.css?v=20261126_0125", html)
+        self.assertIn("series.css?v=20261220_0315", html)
         self.assertIn("clipboard_upload.js?v=20261126_0125", html)
-        self.assertIn("series.js?v=20261126_0125", html)
+        self.assertIn("series.js?v=20261220_0315", html)
         self.assertIn("series_auto.js?v=20261126_0125", html)
         self.assertIn('id="btnSubmodeMiniSeries"', html)
         self.assertIn('id="miniSeriesContainer"', html)
@@ -361,7 +374,7 @@ PROMPT: One continuous shot with no cuts, no edits and no transitions, tracking 
         if not node:
             self.skipTest("node ikilisi yüklü değil")
 
-        for js_file in ("studio/clipboard_upload.js", "studio/app.js", "studio/series.js", "studio/series_auto.js"):
+        for js_file in ("studio/clipboard_upload.js", *kaynak.app_js_dosyalari(), "studio/series.js", "studio/series_refs.js", "studio/series_auto.js"):
             p = subprocess.run([node, "-c", js_file], capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, f"{js_file} sözdizimi hatası: {p.stderr}")
 
@@ -370,10 +383,10 @@ const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
 
-const appCode = fs.readFileSync('studio/app.js', 'utf8');
+const APP_FILES = __APP_FILES__;  // js/NN_*.js parçaları + app.js, sayfa sırasıyla
 const seriesCode = fs.readFileSync('studio/series.js', 'utf8');
 const seriesAutoCode = fs.readFileSync('studio/series_auto.js', 'utf8');
-const html = fs.readFileSync('studio/index.html', 'utf8');
+const html = fs.readFileSync(__INDEX_HTML__, 'utf8');  // birleşik index.html
 
 function createClassList(node) {
   const getSet = () => new Set((node._className || '').split(/\s+/).filter(Boolean));
@@ -496,7 +509,7 @@ const sandbox = {
 };
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(appCode, sandbox, { filename: 'studio/app.js' });
+for (const f of APP_FILES) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
 vm.runInContext(seriesCode, sandbox, { filename: 'studio/series.js' });
 vm.runInContext(seriesAutoCode, sandbox, { filename: 'studio/series_auto.js' });
 docListeners['DOMContentLoaded'].forEach(fn => fn());
@@ -552,7 +565,7 @@ docListeners['DOMContentLoaded'].forEach(fn => fn());
   assert(calls.some(c => c.url.includes('film_id=film_20261125_112000_aaaaaa')));
 })().catch(e => { console.error(e); process.exit(1); });
 """
-        p = subprocess.run([node, "-e", smoke_js], capture_output=True, text=True)
+        p = subprocess.run([node, "-e", kaynak.node_betigi(smoke_js)], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, f"Mini Dizi DOM smoke hatası:\n{p.stderr}\n{p.stdout}")
 
     def test_06_http_blueprint_ep_delete_and_auto_tr_translate(self):
@@ -665,11 +678,15 @@ EP 3 | Son Dalış | Deniz gerçeği gün yüzüne çıkarmak için son kez kara
             m.stdout = ""
             return m
 
+        def _fake_tr_tracked(cmd, **kwargs):
+            m = _fake_sd_run(cmd, **kwargs)
+            return m.returncode, m.stdout, m.stderr
+
         with mock.patch.object(srv, "_run_qwen_cli", return_value={"success": True, "text": "Old captain standing beneath harbor lantern on a rainy night"}), \
              mock.patch.object(srv, "get_engine_dir", return_value=fake_sd.parent), \
              mock.patch.object(srv, "check_z_image_ready", return_value=True), \
              mock.patch.object(srv, "Z_IMAGE_DIT", fake_zimg), \
-             mock.patch("subprocess.run", side_effect=_fake_sd_run):
+             mock.patch("studio.series_routes._run_tracked_cmd", side_effect=_fake_tr_tracked):
             code, sb_tr = _req(
                 f"{self.base}/api/series/episode/storyboard",
                 "POST",
@@ -710,9 +727,10 @@ const vm = require('vm');
 const assert = require('assert');
 
 const clipCode = fs.readFileSync('studio/clipboard_upload.js', 'utf8');
-const appCode = fs.readFileSync('studio/app.js', 'utf8');
+const APP_FILES = __APP_FILES__;  // js/NN_*.js parçaları + app.js, sayfa sırasıyla
 const seriesCode = fs.readFileSync('studio/series.js', 'utf8');
-const html = fs.readFileSync('studio/index.html', 'utf8');
+const seriesRefsCode = fs.readFileSync('studio/series_refs.js', 'utf8');
+const html = fs.readFileSync(__INDEX_HTML__, 'utf8');  // birleşik index.html
 
 function createClassList(node) {
   const getSet = () => new Set((node._className || '').split(/\s+/).filter(Boolean));
@@ -831,8 +849,9 @@ const sandbox = {
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(clipCode, sandbox, { filename: 'studio/clipboard_upload.js' });
-vm.runInContext(appCode, sandbox, { filename: 'studio/app.js' });
+for (const f of APP_FILES) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, { filename: f });
 vm.runInContext(seriesCode, sandbox, { filename: 'studio/series.js' });
+vm.runInContext(seriesRefsCode, sandbox, { filename: 'studio/series_refs.js' });
 docListeners['DOMContentLoaded'].forEach(fn => fn());
 
 const firePaste = (items) => {
@@ -905,7 +924,7 @@ const firePaste = (items) => {
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
 """
-        p = subprocess.run([node, "-e", paste_smoke_js], capture_output=True, text=True)
+        p = subprocess.run([node, "-e", kaynak.node_betigi(paste_smoke_js)], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, f"Pano/Ctrl+V DOM testi hatası:\n{p.stderr}\n{p.stdout}")
 
 

@@ -1,0 +1,61 @@
+  <div class="modal-overlay" id="seriesAutoSetupModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3>🧠 Tek Hikâyeden Oto-Showrunner Dizi Kurucu</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseAutoSetupModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="autoSetupStoryInput">Dizi Fikriniz / Hikâyeniz (Türkçe):</label>
+          <textarea id="autoSetupStoryInput" class="studio-textarea" rows="5" placeholder="Örn: Emekli komiser Kemal, kayıp kızını bulmak için sisli bir Karadeniz liman kasabasına döner. Eski ortağı Sibel ve karanlık armatör Selim ile yüzleşir..."></textarea>
+          <p class="series-auto-hint">Qwen 2.5 7B karakterleri, mekânları ve tüm bölümleri Türkçe taslak olarak çıkarır; PNG/video çizmeden önce her şeyi düzenleyip silebilirsiniz.</p>
+        </div>
+        <div class="series-meta-grid">
+          <div class="series-field">
+            <label for="autoSetupEpCount">İlk Taslak Bölüm Sayısı (0 = Otomatik)</label>
+            <input type="number" id="autoSetupEpCount" class="studio-input" min="0" value="0" placeholder="0 = Otomatik">
+            <span class="series-auto-hint">Taslak açıldıktan sonra "+ Yeni Bölüm" ile sınırsız bölüm ekleyebilirsiniz.</span>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupStyleSelect">Görsel Stil</label>
+            <select id="autoSetupStyleSelect" class="studio-select">
+              <option value="auto" selected>✨ Yapay Zekâ Seçsin</option>
+              <option value="cinema_35mm">35mm Sinema</option>
+              <option value="zero_fx">Sıfır Efekt</option>
+              <option value="cyberpunk">Siberpunk</option>
+              <option value="animation_3d">3D Animasyon</option>
+              <option value="documentary">Belgesel</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupAspectSelect">Format</label>
+            <select id="autoSetupAspectSelect" class="studio-select">
+              <option value="landscape" selected>Yatay 640×384</option>
+              <option value="portrait">Dikey 384×640</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupVariantSelect">Qwen Modu</label>
+            <select id="autoSetupVariantSelect" class="studio-select">
+              <option value="censored" selected>🛡️ Standart</option>
+              <option value="uncensored">🔓 Sansürsüz</option>
+            </select>
+          </div>
+          <div class="series-field">
+            <label for="autoSetupEngineSelect">Storyboard Motoru</label>
+            <select id="autoSetupEngineSelect" class="studio-select">
+              <option value="z_image_turbo" selected>Z-Image-Turbo (Q8_0)</option>
+              <option value="qwen_edit">Qwen-Image-Edit 2509 (Referanslı)</option>
+              <option value="qwen_edit_2511">Qwen-Image-Edit 2511 (Referanslı • Güçlü Yüz Koruma)</option>
+              <option value="realvis_xl">RealVisXL V5.0 (SDXL • Ultra Gerçekçi)</option>
+              <option value="minimax_h3">VideoTurko / MiniMax H3 (56 Kare → Orta Kare)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-tool" id="btnCancelAutoSetupModal">İptal</button>
+        <button type="button" class="btn-primary-generate" id="btnConfirmAutoSetup">🧠 Taslak Diziyi Kur</button>
+      </div>
+    </div>
+  </div>

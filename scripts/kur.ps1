@@ -374,7 +374,12 @@ function Adim-Model {
     if ($ModelKlasoru) { Model-Bagla }
     $kabul = $LisansKabul
     if (-not $kabul) {
-        Get-Content -LiteralPath $lisans | ForEach-Object { Say $_ }
+        if (Test-Path -LiteralPath $lisans) { Get-Content -LiteralPath $lisans | ForEach-Object { Say $_ } }
+        else {
+            $lm = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'modeller.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            Say ('Lisans / License: MiniMax H3 Community License: ' + $lm.lisans_metni)
+            Say 'Lisans metni bu klasorde yok; kabul etmeden once yukaridaki adresten okuyun. / The license text is not in this folder; read it at the address above before you accept.'
+        }
         try { $kabul = Read-Host 'Onay / Confirm (TR: E  |  EN: Y)' }
         catch { Say '[VT-E-LISANS] Lisans kabulu etkilesimsiz alinamadi: kullaniciya sorun, kabul gelince -LisansKabul E (ya da Y) ile calistirin; model indirilmedi.'; exit 2 }
         if ($null -eq $kabul) { $kabul = '' }
@@ -413,7 +418,8 @@ function Adim-Kontrol {
     ($kayit | ConvertTo-Json) | Set-Content -LiteralPath (Join-Path $Root 'runs\hazir.json') -Encoding ASCII
     Say ("HAZIR / READY (kontrol uretimi {0} sn)." -f $sn)
     Say 'Ilk video (56 kare, GTX 1050 Ti''de yaklasik 11 dk [olctum: yazarlarda kayit, baska kartta olculmedi]), repo klasorunde:'
-    Say '  powershell -NoProfile -File scripts\uret.ps1 -Istem docs\ornek_istem_R0.txt -Kare 56'
+    Say '  powershell -NoProfile -File scripts\uret.ps1 -Istem istem_ilk.txt -Kare 56'
+    Say '  (istem_ilk.txt: repo klasorunde kendi istem dosyaniz / your own prompt file in the repo folder)'
     Say 'First video (56 frames, about 11 min on a GTX 1050 Ti), same command. Longer: -Kare 141 or 209 (209 = about 57 min).'
 }
 

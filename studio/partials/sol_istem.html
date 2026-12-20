@@ -1,0 +1,50 @@
+      <div class="card card-prompt">
+        <div class="card-header-compact">
+          <label for="promptInput" id="promptSectionTitle" class="section-title">Video istemi</label>
+          <div class="counter-group">
+            <span id="charCount" class="counter-badge">0 karakter</span>
+            <span id="tokenApprox" class="counter-badge">~0 jeton</span>
+          </div>
+        </div>
+        <textarea id="promptInput" class="studio-textarea" rows="5" placeholder="Tek kesintisiz çekim, 4 eşit zaman dilimi ve ses katmanı içeren isteminizi buraya yazın..."></textarea>
+
+        <div class="prompt-toolbar" role="toolbar" aria-label="İstem araçları">
+          <button type="button" id="btnAiEnhancePrompt" class="btn-tool btn-tool-ai-enhance" title="Qwen 2.5 7B ile istemi dönüştür veya çevir (Sinematik, 4 Zaman Dilimi, Sıfır Efekt, Fotoğraf, Birebir Çeviri, İlk/Son Kare)">
+            <span id="btnAiEnhanceText">✨ TR ➔ Sinematik EN ▾</span>
+          </button>
+          <span class="toolbar-spacer"></span>
+          <button type="button" id="btnOptimizeAndDistributePrompt" class="btn-icon-tool" title="Optimize et ve alanlara dağıt: istemi temizler; kare sayısı, süre, 4 zaman dilimi ve ses katmanlarına dağıtır" aria-label="Optimize et ve alanlara dağıt">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+          </button>
+          <button type="button" id="btnToggleSlices" class="btn-icon-tool" title="4 zaman dilimi düzenleyici" aria-label="4 zaman dilimi düzenleyici">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+          </button>
+          <button type="button" id="btnFormatPrompt" class="btn-icon-tool" title="VideoTurko standart biçimine hizala" aria-label="Biçimlendir">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          </button>
+          <button type="button" id="btnOpenPromptGuideModal" class="btn-icon-tool" title="İstem rehberi ve dış yapay zekâlar için sistem istemi" aria-label="İstem rehberi">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+          </button>
+          <button type="button" id="btnClearPrompt" class="btn-icon-tool btn-icon-danger" title="İstemi temizle" aria-label="İstemi temizle">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+          </button>
+        </div>
+
+        <!-- Photo: negative prompt (Qwen-Image-Edit & RealVisXL) -->
+        <div id="photoAdvNegativeWrap" class="photo-neg-wrap" style="display: none;">
+          <label class="sub-label" for="photoAdvNegative">Negatif istem (isteğe bağlı)</label>
+          <textarea id="photoAdvNegative" class="studio-textarea" rows="2" maxlength="2000" placeholder="Örn: harsh shadows, oversaturated, double chin"></textarea>
+          <p class="card-hint" id="photoNegRealvisNote">Yerleşik liste her zaman kullanılır, yazdığın metin sonuna eklenir: <code>(face asymmetry, eyes asymmetry, deformed eyes, open mouth), cartoon, anime, illustration, painting, 3d render, cgi, plastic skin, blurry, lowres, jpeg artifacts, watermark, text, logo, extra fingers, deformed hands, nsfw, nudity</code></p>
+          <p class="card-hint" id="photoNegQwenNote" style="display: none;">Yerleşik çıplaklık engeli her zaman eklenir ve kaldırılamaz: <code>nsfw, nudity, naked, explicit, sexual content</code>. Yazdığın metin bunun sonuna eklenir.</p>
+        </div>
+
+        <!-- Photo: per-engine tips -->
+        <details class="prompt-tips" id="photoPromptGuide" style="display: none;">
+          <summary>💡 Bu motorla iyi sonuç için ipuçları</summary>
+          <ul class="guide-list" id="photoPromptGuideList">
+            <li><strong>Betimlemeli istem:</strong> "şunu değiştir" yerine <strong>oluşmasını istediğiniz son fotoğrafı İngilizce tarif edin</strong> (örn. <em>"realistic portrait of the woman wearing a vibrant royal blue dress, natural light"</em>) veya <strong>✨ TR ➔ Sinematik EN</strong> menüsünden <em>Fotoğraf</em> modunu kullanın.</li>
+            <li><strong>Yüz ve kimlik:</strong> Referanstaki kişinin ana hatlarını istemde koruyun.</li>
+            <li><strong>Dönüşüm gücü:</strong> 8 adımlı modelde <code>0.25</code> altı 0–1 adım çalıştırdığı için alt sınır <strong>0.25</strong>'tir; kıyafet/renk/sahne değişimi için <strong>0.60</strong> önerilir.</li>
+          </ul>
+        </details>
+      </div>

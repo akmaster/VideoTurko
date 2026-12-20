@@ -56,7 +56,9 @@
     const sel = getEl('seriesSelect'), emptyHint = getEl('seriesEmptyHint'), workspace = getEl('seriesWorkspaceBody');
     if (!sel) return;
     sel.innerHTML = '';
-    if (sState.seriesList.length === 0) {
+    const topBar = getEl('seriesTopBar'), empty = sState.seriesList.length === 0;
+    if (topBar) topBar.style.display = empty ? 'none' : ''; // the empty state carries the same actions
+    if (empty) {
       mk('option', '', '-- Henüz Mini Dizi Yok --', sel).value = '';
       if (emptyHint) emptyHint.style.display = 'block';
       if (workspace) workspace.style.display = 'none';
@@ -76,7 +78,10 @@
     const setVal = (id, v) => { if (getEl(id)) getEl(id).value = v; };
     setVal('seriesMetaTitle', ser.title || ''); setVal('seriesMetaLogline', ser.logline || '');
     setVal('seriesMetaStyle', ser.visual_style || 'cinema_35mm'); setVal('seriesMetaAspect', ser.aspect || 'landscape');
-    setVal('seriesMetaVariant', ser.model_variant || 'censored'); setVal('seriesMetaEngine', ser.storyboard_engine || 'z_image_turbo');
+    setVal('seriesMetaVariant', ser.model_variant || 'censored');
+    const sbEng = ser.storyboard_engine || 'z_image_turbo';
+    setVal('seriesMetaEngine', sbEng);
+    window.vtSeriesRefs?.syncRefsUI();
     if (getEl('chkSeriesTitleCard')) getEl('chkSeriesTitleCard').checked = ser.include_title_card !== false;
     renderCastGrid(ser); renderEpisodeTabs(ser); renderActiveEpisode(ser);
   }
@@ -282,20 +287,24 @@
     }
   }
 
+  const sbEngine = (ser) => getEl('seriesMetaEngine')?.value || ser?.storyboard_engine || 'z_image_turbo';
+  // Qwen storyboard references (4 slots); series_refs.js fills them, both files share this array.
+  const seriesQwenRefs = ['', '', '', ''];
+  window.vtSeriesQwenRefs = seriesQwenRefs;
+
+  const withCardLock = (btn, fn) => (window.vtSeriesSceneTools?.withCardLock || ((_b, f) => f()))(btn, fn);
+
   async function drawSingleStoryboard(ser, ep, sceneNo, btn) {
-    await withBusy(btn, '⏳ Çiziliyor...', 'Storyboard Hatası', async () => {
+    await withCardLock(btn, () => withBusy(btn, '⏳ Çiziliyor...', 'Storyboard Hatası', async () => {
       await saveDraftQuiet(ser, ep);
       const res = await postJson('/api/series/episode/storyboard', {
-        series_id: ser.series_id,
-        episode_no: ep.episode_no,
-        scene_no: sceneNo,
-        hero_prompt: ep.scenes[sceneNo - 1]?.hero_prompt || '',
-        engine: getEl('seriesMetaEngine')?.value || ser.storyboard_engine || 'z_image_turbo',
+        series_id: ser.series_id, episode_no: ep.episode_no, scene_no: sceneNo,
+        hero_prompt: ep.scenes[sceneNo - 1]?.hero_prompt || '', engine: sbEngine(ser),
+        ref_images: seriesQwenRefs.filter(Boolean),
       });
-      upsertSeriesLocal(res.series);
-      renderActiveSeries();
+      upsertSeriesLocal(res.series); renderActiveSeries();
       toast('Storyboard Hazır', `Sahne ${sceneNo} karesi (${res.image.duration}s) çizildi.`, 'success');
-    });
+    }));
   }
 
   async function loadSeriesList() {
@@ -354,33 +363,6 @@
       });
     });
 
-    async function uploadCastRefFile(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const res = await postJson('/api/upload', { filename: file.name, data: reader.result });
-          sState.uploadedCastRef = res.path || res.filepath || '';
-          if (getEl('seriesCastRefStatus')) getEl('seriesCastRefStatus').textContent = `Yüklendi: ${file.name}`;
-          const pv = getEl('seriesCastPreviewImg');
-          if (pv) { pv.src = res.preview_url || reader.result; pv.style.display = 'inline-block'; }
-        } catch (err) { toast('Yükleme Hatası', err.message, 'error'); }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    getEl('seriesCastUploadInput')?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) uploadCastRefFile(file);
-    });
-
-    window.vtImageClipboard?.registerZone({
-      id: 'series_cast', label: 'Mini Dizi Cast Görseli', container: getEl('seriesCastDropzone'),
-      scopeContainer: getEl('miniSeriesContainer'), pasteButton: getEl('btnSeriesCastPaste'),
-      priority: 50, enableDragDrop: true, isEmpty: () => !sState.uploadedCastRef,
-      onFile: (file) => uploadCastRefFile(file),
-    });
-
     const saveCast = (genPortrait) => {
       const ser = activeSeries();
       if (!ser) return;
@@ -430,24 +412,26 @@
     getEl('btnSeriesDrawAllStoryboards')?.addEventListener('click', () => {
       const ser = activeSeries(), ep = activeEpisode();
       if (!ser || !ep || !(ep.scenes || []).length) return toast('Sahne Yok', 'Önce bölüm sahnelerini yazın.', 'error');
-      const btn = getEl('btnSeriesDrawAllStoryboards');
-      const missing = ep.scenes.filter((s) => !s.hero_image);
-      const list = missing.length > 0 ? missing : ep.scenes;
+      const btn = getEl('btnSeriesDrawAllStoryboards'), engine = sbEngine(ser);
+      const missing = ep.scenes.filter((s) => !s.hero_image), list = missing.length > 0 ? missing : ep.scenes;
       withBusy(btn, '⏳ Başlıyor...', 'Storyboard Durdu', async () => {
         await saveDraftQuiet(ser, ep);
+        const tb = window.vtSeriesSceneTools?.sbBatch; // yenilemede uyarı + açılışta yarım kalanı bildir
+        tb?.start(ser, ep);
+        try {
         for (let i = 0; i < list.length; i++) {
           btn.textContent = `⏳ Kare ${list[i].scene_no} (${i + 1}/${list.length})...`;
           const res = await postJson('/api/series/episode/storyboard', {
-            series_id: ser.series_id,
-            episode_no: ep.episode_no,
-            scene_no: list[i].scene_no,
-            hero_prompt: list[i].hero_prompt || '',
-            engine: getEl('seriesMetaEngine')?.value || ser.storyboard_engine || 'z_image_turbo',
+            series_id: ser.series_id, episode_no: ep.episode_no, scene_no: list[i].scene_no,
+            hero_prompt: list[i].hero_prompt || '', engine,
+            ref_images: seriesQwenRefs.filter(Boolean),
           });
-          upsertSeriesLocal(res.series);
-          renderActiveSeries();
+          upsertSeriesLocal(res.series); renderActiveSeries();
         }
-        toast('Storyboard Tamamlandı', `${list.length} sahne karesi sırayla çizildi.`, 'success');
+        tb?.done();
+        } finally { tb?.stop(); }
+        const engLabel = { qwen_edit: 'Qwen-Image-Edit 2509', qwen_edit_2511: 'Qwen-Image-Edit 2511', realvis_xl: 'RealVisXL V5.0', minimax_h3: 'VideoTurko / MiniMax H3' }[engine] || 'Z-Image-Turbo';
+        toast('Storyboard Tamamlandı', `${list.length} sahne karesi sırayla çizildi (${engLabel}).`, 'success');
       });
     });
 
@@ -489,7 +473,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     wireEvents();
-    loadSeriesList();
+    loadSeriesList().then(() => window.vtSeriesSceneTools?.resumeCheck());
     window.vtRefreshSeriesList = loadSeriesList;
   });
 })();

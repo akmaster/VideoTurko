@@ -1,0 +1,43 @@
+  <div class="modal-overlay" id="characterModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3 id="charModalTitle">Yeni Sabit Karakter Ekle</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseCharModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="charForm" onsubmit="return false;">
+          <input type="hidden" id="charIdInput">
+          <div class="form-group">
+            <label class="form-label">Karakter Adı:</label>
+            <input type="text" id="charNameInput" class="studio-input" placeholder="Örn: Kaptan Demir, Başmühendis..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Rol & Ünvan:</label>
+            <input type="text" id="charRoleInput" class="studio-input" placeholder="Örn: Kaşif, Pilot, Araştırmacı...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kısa Açıklama:</label>
+            <input type="text" id="charDescInput" class="studio-input" placeholder="Örn: 40 yaşlarında, gözlüklü, samimi tebessümlü">
+          </div>
+          <div class="form-group">
+            <label class="form-label">İstem Parçacığı (Prompt Snippet - İngilizce):</label>
+            <textarea id="charPromptSnippetInput" class="studio-textarea" rows="3" placeholder="Örn: A friendly 40-year-old Turkish software engineer wearing stylish glasses..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Yüz/Aktör Görseli (Opsiyonel):</label>
+            <div class="char-face-uploader vt-paste-zone" id="charFaceDropzone" tabindex="0">
+              <input type="file" id="charFaceFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
+              <button type="button" class="btn-secondary" id="btnSelectCharFace">Görsel Seç</button>
+              <button type="button" class="btn-tool btn-paste-clipboard" id="btnPasteCharFace" title="Panodaki resmi yapıştır (Ctrl+V)">📋 Panodan (Ctrl+V)</button>
+              <img id="charFacePreviewImg" class="upload-mini-thumb" style="display:none;" alt="Karakter Önizleme">
+              <span id="charFaceName" class="file-name-hint">Görsel seçin, sürükleyin veya Ctrl+V</span>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelCharModal">Vazgeç</button>
+        <button type="button" class="btn-primary-generate" id="btnSaveCharacter">Kaydet</button>
+      </div>
+    </div>
+  </div>

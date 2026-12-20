@@ -1,0 +1,175 @@
+  <div class="modal-overlay" id="enhanceModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h3>✨ İyileştir</h3>
+        <button type="button" class="btn-modal-close" id="btnCloseEnhanceModal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="segmented" role="tablist" aria-label="İyileştirme türü">
+          <button type="button" class="seg-btn active" id="enhanceTabQuality" data-enhance-tab="quality" role="tab" aria-selected="true">Kalite ve netlik</button>
+          <button type="button" class="seg-btn" id="enhanceTabFps" data-enhance-tab="fps" role="tab" aria-selected="false">Akıcılık (FPS)</button>
+        </div>
+
+        <!-- Pane 1: quality / resolution / filters (/api/enhance_video) -->
+        <div class="enhance-pane" id="enhancePaneQuality">
+          <div class="enhance-options">
+            <div class="form-group">
+              <label class="form-label">Hazır paketler</label>
+              <div class="enhance-preset-grid" id="enhancePresetGrid">
+                <button type="button" class="btn-enhance-preset" data-enhance-preset="cinema">
+                  <strong>🎬 Sinema</strong>
+                  <small>1080p • 60 FPS RIFE • renk + 35mm doku + ses</small>
+                </button>
+                <button type="button" class="btn-enhance-preset" data-enhance-preset="social">
+                  <strong>📱 Sosyal medya</strong>
+                  <small>1080p • 60 FPS NVENC • canlı renk + ses</small>
+                </button>
+                <button type="button" class="btn-enhance-preset" data-enhance-preset="restore">
+                  <strong>🔍 Bulanıklık kurtarma</strong>
+                  <small>1080p • AI net büyütme + titreme/gürültü silme</small>
+                </button>
+                <button type="button" class="btn-enhance-preset" data-enhance-preset="archive4k">
+                  <strong>🚀 4K arşiv</strong>
+                  <small>4K • 60 FPS RIFE • en yüksek detay (CRF 15)</small>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Hedef çözünürlük</label>
+              <div class="enhance-pill-group">
+                <button type="button" class="btn-enhance-pill active" data-scale="1080p"><strong>1080p</strong><small>Full HD</small></button>
+                <button type="button" class="btn-enhance-pill" data-scale="4k"><strong>4K</strong><small>Ultra HD</small></button>
+                <button type="button" class="btn-enhance-pill" data-scale="720p"><strong>720p</strong><small>HD</small></button>
+                <button type="button" class="btn-enhance-pill" data-scale="none"><strong>Orijinal</strong><small>Ölçekleme yok</small></button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Kare hızı (bu işlemle birlikte)</label>
+              <div class="enhance-pill-group">
+                <button type="button" class="btn-fps-pill active" data-fps="60"><strong>60 FPS</strong><small>Süper akıcı</small></button>
+                <button type="button" class="btn-fps-pill" data-fps="30"><strong>30 FPS</strong><small>Akıcı</small></button>
+                <button type="button" class="btn-fps-pill" data-fps="0"><strong>24 FPS</strong><small>Orijinal</small></button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Ara kare yöntemi ve çıktı kalitesi</label>
+              <div class="enhance-pill-group">
+                <button type="button" class="btn-enhance-pill btn-mimode-pill" data-mimode="rife" title="RIFE v4.6 (GPU): en yüksek kalite"><strong>🤖 RIFE AI</strong><small>GPU</small></button>
+                <button type="button" class="btn-enhance-pill btn-mimode-pill active" data-mimode="mci" title="8 paralel CPU çekirdeğiyle hareket vektörlü blok eşleme"><strong>💎 MCI</strong><small>8× CPU</small></button>
+                <button type="button" class="btn-enhance-pill btn-mimode-pill" data-mimode="framerate" title="NVENC donanım kodlaması + hızlı kare geçişi"><strong>⚡ NVENC</strong><small>Hızlı</small></button>
+                <button type="button" class="btn-enhance-pill btn-mimode-pill" data-mimode="blend" title="Saniyeler içinde hafif kare harmanlama"><strong>🌀 Blend</strong><small>En kısa</small></button>
+                <button type="button" class="btn-enhance-pill btn-crf-pill" data-crf="15"><strong>CRF 15</strong><small>Yüksek kalite</small></button>
+                <button type="button" class="btn-enhance-pill btn-crf-pill active" data-crf="17"><strong>CRF 17</strong><small>Dengeli</small></button>
+                <button type="button" class="btn-enhance-pill btn-crf-pill" data-crf="22"><strong>CRF 22</strong><small>Küçük dosya</small></button>
+              </div>
+            </div>
+
+            <div class="enhance-toggle-list">
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceAiUpscale"><span><strong>🤖 AI net büyütme (Real-ESRGAN, GPU)</strong><small>Bulanık yüz ve nesneleri yeniden çizip keskinleştirir.</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceCas" checked><span><strong>🔍 Akıllı bulanıklık giderme (CAS)</strong><small>Karıncalandırmadan yalnız bulanık detayları netleştirir.</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkSharpen"><span><strong>✨ Klasik keskinleştirme (Unsharp)</strong><small>Kenarları ekstra belirginleştirir (CAS ile birlikte açılabilir).</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceDenoise"><span><strong>🧹 Gürültü temizleme</strong><small>Karanlık sahnelerdeki karıncalanmayı siler.</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceDeband"><span><strong>🎨 Renk şeridi temizleme (deband)</strong><small>Gökyüzü ve karanlık alanlardaki basamaklı renkleri pürüzsüzleştirir.</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceDeshake"><span><strong>🎥 Titreme giderme</strong><small>Sallantılı görünen sahneleri sabitler.</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceColor"><span><strong>🎬 Sinematik renk ve kontrast</strong><small>Renkleri biraz canlandırır, kontrastı derinleştirir.</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceGrain"><span><strong>🎞️ 35mm film dokusu</strong><small>Yapay plastikliği kırıp sinema kamerası dokusu ekler.</small></span></label>
+              <label class="enhance-check"><input type="checkbox" id="chkEnhanceAudioNorm"><span><strong>🔊 Ses düzeyi dengeleme</strong><small>Çok kısık veya patlayan sesleri dengeler.</small></span></label>
+            </div>
+
+            <!-- Live enhance status -->
+            <div class="enhance-status-area" id="enhanceStatusArea" style="display: none;">
+              <div class="enhance-status-header">
+                <div class="enhance-status-title-row">
+                  <span class="enhance-pulse-dot"></span>
+                  <span id="enhanceStatusText" class="enhance-status-title">İşlem başlatılıyor...</span>
+                </div>
+                <span id="enhancePercentBadge" class="enhance-percent-badge">0%</span>
+              </div>
+              <div class="enhance-progress-track">
+                <div class="enhance-progress-fill" id="enhanceProgressBar" style="width: 0%;"></div>
+              </div>
+              <div class="enhance-step-checklist" id="enhanceStepChecklist">
+                <div class="enhance-step-item active" id="enhStep1"><span class="enh-step-icon">🔄</span><span class="enh-step-name">1. Ölçekleme</span></div>
+                <div class="enhance-step-item" id="enhStep2"><span class="enh-step-icon">⏳</span><span class="enh-step-name">2. Kare akıcılığı</span></div>
+                <div class="enhance-step-item" id="enhStep3"><span class="enh-step-icon">⏳</span><span class="enh-step-name">3. Netleştirme ve filtreler</span></div>
+                <div class="enhance-step-item" id="enhStep4"><span class="enh-step-icon">⏳</span><span class="enh-step-name">4. MP4 (+faststart)</span></div>
+              </div>
+              <div class="enhance-telemetry-row">
+                <span class="enh-telem-item" id="enhElapsedTime">⏱️ Geçen süre: 0.0s</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pane 2: FPS boost only (/api/fps_boost) -->
+        <div class="enhance-pane" id="enhancePaneFps" style="display: none;">
+          <p class="card-hint">Yalnız kare hızını yükseltir (çözünürlük ve filtreler değişmez). Video üretimi sürerken GPU yöntemleri beklemeye alınabilir.</p>
+          <div class="fps-options-group">
+            <label class="form-label">Hedef kare hızı</label>
+            <div class="fps-target-pills" id="fpsTargetPills">
+              <button type="button" class="btn-target-fps" data-fps="48"><span class="fps-num">48 FPS</span><span class="fps-desc">HFR sinema</span></button>
+              <button type="button" class="btn-target-fps active" data-fps="60"><span class="fps-num">60 FPS</span><span class="fps-desc">Süper akıcı</span></button>
+              <button type="button" class="btn-target-fps" data-fps="120"><span class="fps-num">120 FPS</span><span class="fps-desc">Ultra akıcı</span></button>
+            </div>
+          </div>
+
+          <div class="fps-options-group">
+            <label class="form-label">Yöntem</label>
+            <div class="fps-algo-cards" id="fpsAlgoCards">
+              <label class="algo-card active">
+                <input type="radio" name="fpsAlgo" value="rife" checked>
+                <div class="algo-info">
+                  <strong>🤖 RIFE v4.6 AI (GPU, önerilen)</strong>
+                  <small>Hayalet izsiz ara kareler + NVENC (~35-70 sn). Video üretimi sürerken çalışmaz.</small>
+                </div>
+              </label>
+              <label class="algo-card">
+                <input type="radio" name="fpsAlgo" value="mci">
+                <div class="algo-info">
+                  <strong>💎 Vektörel ara kare (8× paralel MCI)</strong>
+                  <small>Çok çekirdekli CPU (~4-5 dk). GPU üretim yaparken de çalışır.</small>
+                </div>
+              </label>
+              <label class="algo-card">
+                <input type="radio" name="fpsAlgo" value="framerate">
+                <div class="algo-info">
+                  <strong>⚡ NVENC akıllı geçiş</strong>
+                  <small>Donanım kodlaması ile saniyeler içinde; düşük CPU yükü.</small>
+                </div>
+              </label>
+              <label class="algo-card">
+                <input type="radio" name="fpsAlgo" value="blend">
+                <div class="algo-info">
+                  <strong>🌀 Hızlı karışım (blend)</strong>
+                  <small>Hızlı önizleme için; hızlı sahnelerde hafif iz bırakabilir.</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="fps-boost-progress" id="fpsBoostProgress" style="display: none;">
+            <div class="fps-progress-head">
+              <span class="enhance-pulse-dot"></span>
+              <span id="fpsBoostStatusText">Kareler işleniyor...</span>
+              <span id="fpsBoostPercentText" class="fps-pct-badge">0%</span>
+            </div>
+            <div class="enhance-progress-track">
+              <div class="enhance-progress-fill" id="fpsBoostBarFill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelEnhanceModal">Kapat</button>
+        <button type="button" class="btn-primary-generate" id="btnRunEnhance">
+          <span>İyileştirmeyi başlat</span>
+        </button>
+        <button type="button" class="btn-primary-generate" id="btnExecuteFpsBoost" style="display: none;">
+          <span>Akıcılaştırmayı başlat</span>
+        </button>
+      </div>
+    </div>
+  </div>

@@ -1,7 +1,7 @@
 # VideoTurko tani.ps1 (diagnosis report / teshis raporu)
 # EN: Collects a short, privacy-filtered report you can paste into an issue: Windows and PowerShell version, GPU (nvidia-smi),
 #     RAM, free disk, the VideoTurko version, the dry-run report of kur.ps1 (-Kuru: reads and prints, installs nothing), and
-#     optional log files you name with -Log. It then matches the text against docs\hata_imzalari.json (plain sub-strings) and
+#     optional log files you name with -Log. It then matches the text against scripts\hata_imzalari.json (plain sub-strings) and
 #     lists the stable error codes (VT-E-...) with the first step. It sends NOTHING: no network, it does not upload or post
 #     itself; it only prints (and writes a file if you give -Cikti). Your user name, machine name, home folder, e-mail
 #     addresses, tokens, other drive letters and 8.3 short names are replaced with <...> markers before anything is shown.
@@ -13,7 +13,7 @@
 #     Options: -KuruAtla (skip the kur.ps1 dry run), -Gizle name1,name2 (extra words to hide), env VT_TANI_GIZLE (same, ';' separated).
 # TR: Bir issue'ya yapistirabileceginiz kisa, gizlilik suzgecinden gecmis bir rapor toplar: Windows ve PowerShell surumu, kart
 #     (nvidia-smi), RAM, bos disk, VideoTurko surumu, kur.ps1 kuru calisma raporu (-Kuru: okur ve yazar, hicbir sey kurmaz) ve
-#     -Log ile verdiginiz dosyalar. Sonra metni docs\hata_imzalari.json ile (duz alt dize) eslestirir ve kararli hata kodlarini
+#     -Log ile verdiginiz dosyalar. Sonra metni scripts\hata_imzalari.json ile (duz alt dize) eslestirir ve kararli hata kodlarini
 #     (VT-E-...) ilk adimla listeler. HICBIR SEY GONDERMEZ: ag yok, kendiliginden yuklemez ve paylasmaz; yalniz ekrana yazar
 #     (-Cikti verirseniz dosyaya da yazar). Kullanici adiniz, makine adiniz, ev klasoruz, e-posta, anahtar, diger surucu harfleri ve
 #     8.3 kisa adlar gosterilmeden once <...> isaretiyle degistirilir. Suzgec kaba bir desendir: yapistirmadan once raporu OKUYUN;
@@ -237,7 +237,7 @@ foreach ($lf in $Log) {
 # ------------------------------------------------------------------ hata imzasi eslestirme / signature matching (plain sub-strings)
 $maskeli = Gizle-Metin $ham
 $bulunan = @()
-$imzaYol = Join-Path $kok 'docs\hata_imzalari.json'
+$imzaYol = Join-Path $kok 'scripts\hata_imzalari.json'
 $imzaDurum = 'ok'
 if (Test-Path -LiteralPath $imzaYol) {
     try {

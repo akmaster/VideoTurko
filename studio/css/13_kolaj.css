@@ -1,0 +1,271 @@
+/* VideoTurko Studio — Kolaj stüdyosu: modal ve yuvalar
+   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
+/* =========================================================================
+   15. COLLAGE & SPLIT-SCREEN STUDIO
+   ========================================================================= */
+.modal-content-lg {
+  max-width: 960px !important;
+  width: 95%;
+}
+.collage-modal-body {
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+.collage-guide-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(16, 185, 129, 0.04);
+  border: 1px solid rgba(16, 185, 129, 0.16);
+  border-radius: var(--radius-md);
+  margin-bottom: 18px;
+  box-shadow: inset 0 0 16px rgba(16, 185, 129, 0.03);
+}
+.collage-guide-strip .guide-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.collage-guide-strip .guide-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0;
+}
+.collage-guide-strip .guide-text strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+.collage-workspace-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .collage-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.collage-section-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-bottom: 14px;
+  transition: all 0.2s ease;
+}
+.collage-section-card:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+.collage-slots-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.slots-header-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.slots-header-title .sub-tip {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.btn-link-action {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s ease;
+}
+.btn-link-action:hover {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+}
+.collage-slots-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.collage-slot-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.slot-badge-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.slot-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.slot-badge .slot-num {
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+}
+.slot-badge .opt-label {
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--text-dim);
+  text-transform: none;
+}
+.slot-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  transition: all 0.3s ease;
+}
+.slot-status-dot.active {
+  background: var(--accent-emerald);
+  box-shadow: none;
+}
+.slot-dropzone {
+  min-height: 104px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slot-dropzone:hover {
+  border-color: var(--accent-cyan);
+  background: rgba(16, 185, 129, 0.05);
+  transform: translateY(-1px);
+  box-shadow: none;
+}
+.slot-dropzone.dragover {
+  border-color: var(--accent-emerald);
+  background: rgba(16, 185, 129, 0.1);
+  transform: scale(1.02);
+  box-shadow: none;
+}
+.slot-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text-dim);
+  pointer-events: none;
+  padding: 10px;
+}
+.slot-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-cyan);
+  margin-bottom: 2px;
+  transition: all 0.2s ease;
+}
+.slot-dropzone:hover .slot-icon-wrap {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: var(--accent-cyan);
+  transform: scale(1.08);
+}
+.slot-main-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.slot-hint-text {
+  font-size: 9px;
+  color: var(--text-dim);
+}
+.slot-preview {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+}
+.slot-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.slot-overlay-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, transparent 40%, rgba(0, 0, 0, 0.7) 100%);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 6px 8px;
+}
+.slot-res-tag {
+  align-self: flex-end;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--accent-emerald);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.btn-slot-remove {
+  width: 24px;
+  height: 24px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #ef4444;
+  border-radius: 50%;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
+}
+.btn-slot-remove:hover {
+  background: #ef4444;
+  color: #fff;
+  border-color: #ef4444;
+  transform: scale(1.12);
+  box-shadow: none;
+}
+.collage-layout-pills,
+.collage-res-pills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}

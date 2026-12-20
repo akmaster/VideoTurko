@@ -70,8 +70,12 @@ class Calistirma(unittest.TestCase):
             shutil.copyfile(KOK / ad, self.ev / ad)
         for ad in ("kur.ps1", "uret.ps1", "modelleri_indir.ps1", "modeller.json", "kart.ps1", "kart_tablosu.json"):
             shutil.copyfile(KOK / "scripts" / ad, self.ev / "scripts" / ad)
-        for ad in ("ornek_istem_R0.txt", "LISANS_KABUL.txt"):
-            shutil.copyfile(KOK / "docs" / ad, self.ev / "docs" / ad)
+        (self.ev / "docs" / "ornek_istem_R0.txt").write_text("A calm lake at dawn, slow camera push-in.\n", encoding="utf-8")
+        lisans = KOK / "docs" / "LISANS_KABUL.txt"   # docs/ bilerek kaldirildi (2026-12-20); varsa kopyala, yoksa yer tutucu
+        if lisans.is_file():
+            shutil.copyfile(lisans, self.ev / "docs" / "LISANS_KABUL.txt")
+        else:
+            (self.ev / "docs" / "LISANS_KABUL.txt").write_text("test yer tutucu\n", encoding="utf-8")
 
     def calistir(self, komut, ortam=None, girdi=b""):
         env = dict(os.environ)
