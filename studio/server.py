@@ -590,6 +590,10 @@ class StudioRequestHandler(
             self.handle_post_film_start()
             return
 
+        if path == "/api/film/resume":
+            self.handle_post_film_resume()
+            return
+
         if path == "/api/film/action":
             self.handle_post_film_action()
             return

@@ -373,6 +373,7 @@
     autoFilmErrorTitle: document.getElementById('autoFilmErrorTitle'),
     autoFilmErrorDesc: document.getElementById('autoFilmErrorDesc'),
     autoFilmErrorFix: document.getElementById('autoFilmErrorFix'),
+    btnAutoFilmRetry: document.getElementById('btnAutoFilmRetry'),
     btnToggleFilmLogs: document.getElementById('btnToggleFilmLogs'),
     autoFilmTerminalBox: document.getElementById('autoFilmTerminalBox'),
     autoFilmTerminalOutput: document.getElementById('autoFilmTerminalOutput'),

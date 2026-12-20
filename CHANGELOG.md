@@ -2,6 +2,11 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-129 | 2026-12-20 05:28 | [FEAT/FILM] Onaysız Modda Diske Yazılan Videoyla Otomatik Devam + "Tekrar Üret ve Devam Et" Butonu
+- **Otomatik Film (`scripts/otomatik_film.py`):** Exit `5`/`6` (Kalite Kapısı uyarısı) gelse dahi `video.avi` diske yazılmışsa (`size > 0`) artık `onayli_mod=False` modunda da film durdurulmaz; uyarı loglanıp sıradaki sahneden devam edilir. Video diske hiç yazılamadıysa hata kartı açılır.
+- **Backend (`studio/sunucu/rota_film.py`, `studio/server.py`):** `POST /api/film/resume` ucu eklendi; mevcut `film_id` klasöründeki `senaryo.json` üzerinden tamamlanan sahneleri atlayarak yalnızca takılan ve kalan sahneleri üretir.
+- **Frontend (`studio/partials/kurgu_oto_film.html`, `studio/js/03_el.js`, `studio/js/23_oto_film.js`):** Hata kartına `🔄 Tekrar Üret ve Devam Et` (`#btnAutoFilmRetry`) butonu eklendi.
+
 ### [v0.1.4] - CHG-128 | 2026-12-20 05:06 | [ENHANCE/PROMPT] Mini Dizi "Ajana Ver" Promptu Optimize Edildi (209 Kare, Konum Ayrımı, Dinamik Süre Dilimi)
 - **Dosyalar (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
   - `-InitImg` (`kesme` + `hero_prompt` / `zincir`) tavanı `CHG-127` ölçümüyle senkronlandı: **`209` kare (`8,7 sn`, 8 GB+ GPU) / `192` kare (`8,0 sn`, <8 GB GPU)**; Turn 2 süre hesabı güncellendi.

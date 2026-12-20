@@ -200,6 +200,73 @@ class FilmRoutesMixin:
             "approval_mode": approval_mode
         })
 
+    def handle_post_film_resume(self):
+        """Mevcut film_id klasöründen (tamamlanan sahneleri atlayıp) üretimi kaldığı yerden devam ettirir."""
+        length = int(self.headers.get("Content-Length", 0))
+        if length <= 0 or length > 50000:
+            self.send_error_json("Geçersiz istek boyutu", 400)
+            return
+
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception as e:
+            self.send_error_json(f"JSON çözümlenemedi: {e}", 400)
+            return
+
+        film_id = str(body.get("film_id") or "").strip()
+        if not film_id or not film_id.startswith("film_") or "/" in film_id or "\\" in film_id or ".." in film_id:
+            self.send_error_json("Geçersiz film_id", 400)
+            return
+
+        film_dir = (srv.FILM_JOBS_DIR / film_id).resolve()
+        if not srv.is_safe_subpath(film_dir, [srv.FILM_JOBS_DIR]) or not film_dir.is_dir():
+            self.send_error_json(f"Film klasörü bulunamadı: {film_id}", 404)
+            return
+
+        senaryo_path = film_dir / "senaryo.json"
+        if not senaryo_path.is_file():
+            self.send_error_json("senaryo.json bulunamadı; kaldığı yerden devam edilemiyor", 404)
+            return
+
+        if srv.get_active_job() or (srv._active_film_thread and srv._active_film_thread.is_alive()):
+            self.send_error_json("GPU meşgul: Aktif bir üretim görevi zaten çalışıyor", 409)
+            return
+
+        try:
+            senaryo = json.loads(senaryo_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            self.send_error_json(f"senaryo.json okunamadı: {e}", 500)
+            return
+
+        single_process = bool(senaryo.get("tek_asama", True))
+        approval_mode = bool(senaryo.get("onayli_mod", False))
+        srv._film_eski_dur_temizle()
+
+        def _worker():
+            srv._active_film_id = film_id
+            try:
+                srv.clean_system_memory()
+                if srv.otomatik_film:
+                    srv.otomatik_film.calistir_senaryo(
+                        senaryo,
+                        tek_asama=single_process,
+                        film_dir=film_dir,
+                        onayli_mod=approval_mode
+                    )
+            finally:
+                srv._film_dur_temizle(film_dir)
+                srv._active_film_id = None
+                srv.clean_system_memory()
+
+        srv._active_film_thread = threading.Thread(target=_worker, daemon=True)
+        srv._active_film_thread.start()
+
+        self.send_json({
+            "success": True,
+            "film_id": film_id,
+            "message": f"'{senaryo.get('baslik') or film_id}' kaldığı yerden devam ediyor"
+        })
+
     def handle_post_film_action(self):
         length = int(self.headers.get("Content-Length", 0))
         if length <= 0 or length > 500000:

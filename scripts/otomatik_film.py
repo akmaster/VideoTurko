@@ -796,8 +796,10 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
             # Kalite kapısı uyarısı (Exit 5 - KAPI RED veya Exit 6) ancak video dosyası başarıyla üretilmiş
             kapi_uyarisi_gecerli_video = (ret in (5, 6)) and cikti_avi.is_file() and cikti_avi.stat().st_size > 0
 
-            # Onaylı modda video oluştuysa kapı uyarısı olsa bile işlemi durdurma; karar onay kokpitinde kullanıcıya sunulur
-            if (ret != 0 and not (onayli_mod and kapi_uyarisi_gecerli_video)) or not cikti_avi.is_file() or cikti_avi.stat().st_size == 0:
+            # Video dosyası diske yazıldıysa (Exit 5 - KAPI RED veya Exit 6):
+            # - Onaylı modda: onay kokpitinde kullanıcı kararına sunulur.
+            # - Onaysız modda: uyarı loglanıp sıradaki sahneden devam edilir.
+            if (ret != 0 and not kapi_uyarisi_gecerli_video) or not cikti_avi.is_file() or cikti_avi.stat().st_size == 0:
                 son_teshis = sahne_hata_teshis(sahne_dir, ret=ret)
                 hata_ozeti = f"Sahne {i} basarisiz oldu: {son_teshis['aciklama']}"
                 log_yaz(hata_ozeti, "HATA")
@@ -812,7 +814,10 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
             if kapi_uyarisi_gecerli_video:
                 son_teshis = sahne_hata_teshis(sahne_dir, ret=ret)
                 uyari_metni = son_teshis["aciklama"]
-                log_yaz(f"⚠️ Sahne {i} üretildi ancak Kalite Kapısı uyarısı verdi (Exit {ret}). Onaylı mod devrede; karar onay kokpitinde kullanıcıya sunuluyor.", "UYARI")
+                if onayli_mod:
+                    log_yaz(f"⚠️ Sahne {i} üretildi ancak Kalite Kapısı uyarısı verdi (Exit {ret}). Onaylı mod devrede; karar onay kokpitinde kullanıcıya sunuluyor.", "UYARI")
+                else:
+                    log_yaz(f"⚠️ Sahne {i} üretildi ancak Kalite Kapısı uyarısı verdi (Exit {ret}). Onaysız modda diske yazıldığı için devam ediliyor.", "UYARI")
                 durum["uyari"] = uyari_metni
             else:
                 durum["uyari"] = None
