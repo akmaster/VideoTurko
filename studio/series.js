@@ -238,10 +238,6 @@
         sc.frames = (sc.hero_image || v === 'zincir' || v === 'kesme') ? (sc.hero_image || v === 'zincir' ? 192 : 209) : 209;
         frameTag.textContent = `${sc.frames}f • ${(sc.frames / 24).toFixed(1)}s`;
       });
-      fillSelect(mk('select', 'studio-select', '', rowSel), [
-        ['auto', '🎥 Oto Kamera'], ['dolly_in', 'Dolly In'], ['tracking', 'Tracking'],
-        ['pan', 'Pan'], ['static', 'Sabit'], ['handheld', 'El Kamerası'], ['orbit', 'Orbit'],
-      ], sc.camera_move || 'auto', (v) => { sc.camera_move = v; });
 
       if (sc.anlatim_tr?.ozet) mk('div', 'sb-tr-ozet', `🇹🇷 ${sc.anlatim_tr.ozet}`, card);
       const heroTa = mk('textarea', 'studio-textarea sb-textarea', '', card);

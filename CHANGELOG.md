@@ -2,6 +2,9 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-131 | 2026-12-20 06:17 | [REFACTOR/UI] Mini Dizi Sahne Kartından İşlevsiz Kamera Hareketi Dropdown'ı Kaldırıldı
+- **Frontend (`studio/series.js`):** Render istemine bağlanmamış (`CAMERA_MOVE_DIRECTIVES` ölü kod; kamera hareketi zaten doğrudan `prompt` içinden geliyor) `🎥 Oto Kamera` / `Dolly In` / `Tracking` / `Pan` / `Sabit` / `El Kamerası` / `Orbit` `<select>` alanı arayüzden kaldırıldı. Backend/JSON uyumluluğu için `camera_move` alanı korundu.
+
 ### [v0.1.4] - CHG-130 | 2026-12-20 06:12 | [FIX/PROMPT] Mini Dizi `zincir` Kliplerinde Gereksiz `hero_prompt` Kaldırıldı, Geçiş İfadeleri Sadeleştirildi ve `209` Kare Limiti Senkronlandı
 - **Prompt (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
   - `"zincir"` kliplerde `hero_prompt: ""` boş bırakılması zorunlu kılındı (gerçek başlangıç karesi zaten önceki klibin son karesidir; boşa görsel üretilmez).
