@@ -2,6 +2,12 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-130 | 2026-12-20 06:12 | [FIX/PROMPT] Mini Dizi `zincir` Kliplerinde Gereksiz `hero_prompt` Kaldırıldı, Geçiş İfadeleri Sadeleştirildi ve `209` Kare Limiti Senkronlandı
+- **Prompt (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
+  - `"zincir"` kliplerde `hero_prompt: ""` boş bırakılması zorunlu kılındı (gerçek başlangıç karesi zaten önceki klibin son karesidir; boşa görsel üretilmez).
+  - JSON anahtarları korunarak insan/ajan için anlaşılır Türkçe etiketler eklendi: `"metin"` (Sadece Metinden — Referans Görselsiz), `"kesme"` (Yeni Sahne / Farklı Açı — Çizilen Başlangıç Kareli), `"zincir"` (Kesintisiz Devam — Önceki Klibin Son Karesinden), `"erime"` (Yumuşak Geçiş / Çapraz Erime — Çizilen Başlangıç Kareli).
+- **Motor & Mini Dizi (`studio/series_manager.py`, `scripts/otomatik_film.py`):** `use_flf` / `-EndImg` olmayan `hero_image` / `ext_init` / `zincir` sahnelerinde `CHG-127` ile uyumlu olarak **`209`** kareye izin verildi (`FLF` / `-EndImg` sınırı `192`de korundu).
+
 ### [v0.1.4] - CHG-129 | 2026-12-20 05:28 | [FEAT/FILM] Onaysız Modda Diske Yazılan Videoyla Otomatik Devam + "Tekrar Üret ve Devam Et" Butonu
 - **Otomatik Film (`scripts/otomatik_film.py`):** Exit `5`/`6` (Kalite Kapısı uyarısı) gelse dahi `video.avi` diske yazılmışsa (`size > 0`) artık `onayli_mod=False` modunda da film durdurulmaz; uyarı loglanıp sıradaki sahneden devam edilir. Video diske hiç yazılamadıysa hata kartı açılır.
 - **Backend (`studio/sunucu/rota_film.py`, `studio/server.py`):** `POST /api/film/resume` ucu eklendi; mevcut `film_id` klasöründeki `senaryo.json` üzerinden tamamlanan sahneleri atlayarak yalnızca takılan ve kalan sahneleri üretir.

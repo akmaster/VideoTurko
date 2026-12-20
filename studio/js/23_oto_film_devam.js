@@ -13,7 +13,9 @@
       if (card.style.display !== 'none') btn.style.display = 'inline-flex';
     };
     syncVisibility();
-    new MutationObserver(syncVisibility).observe(card, { attributes: true, attributeFilter: ['style'] });
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(syncVisibility).observe(card, { attributes: true, attributeFilter: ['style'] });
+    }
 
     btn.addEventListener('click', async () => {
       btn.disabled = true;

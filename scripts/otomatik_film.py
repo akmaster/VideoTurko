@@ -205,10 +205,10 @@ def senaryo_dogrula(senaryo: dict) -> list[str]:
             hatalar.append(f"Sahne {i}: Kare sayisi {kare} 17k+5 kuralina uymuyor (56, 73, ... 243).")
         if has_end and kare > 192:
             hatalar.append(f"Sahne {i}: Son kare (-EndImg) ile kare sayisi en fazla 192 olabilir (verilen: {kare}).")
-        elif ext_init and kare > 192:
-            hatalar.append(f"Sahne {i}: Ilk kare (-InitImg) ile kare sayisi en fazla 192 olabilir (verilen: {kare}).")
-        elif baglanti == "zincir" and kare > 192:
-            hatalar.append(f"Sahne {i}: Zincirleme devam karesi (-InitImg) en fazla 192 olabilir (verilen: {kare}).")
+        elif ext_init and kare > 209:
+            hatalar.append(f"Sahne {i}: Ilk kare (-InitImg) ile kare sayisi en fazla 209 olabilir (verilen: {kare}).")
+        elif baglanti == "zincir" and kare > 209:
+            hatalar.append(f"Sahne {i}: Zincirleme devam karesi (-InitImg) en fazla 209 olabilir (verilen: {kare}).")
         elif kare > 243:
             hatalar.append(f"Sahne {i}: Kare sayisi en fazla 243 olabilir (verilen: {kare}).")
 

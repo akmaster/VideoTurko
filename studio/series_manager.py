@@ -443,8 +443,10 @@ def save_episode_draft(
                 frames = int(sc.get("frames") or default_frames)
             except (TypeError, ValueError):
                 frames = default_frames
-            if (has_hero or has_end or use_flf or baglanti == "zincir") and frames > 192:
+            if (has_end or use_flf) and frames > 192:
                 frames = 192
+            elif (has_hero or baglanti == "zincir") and frames > 209:
+                frames = 209
             cam = sc.get("camera_move") if sc.get("camera_move") in ALLOWED_CAMERA_MOVES else "auto"
             anl = sc.get("anlatim_tr")
             if isinstance(anl, str):

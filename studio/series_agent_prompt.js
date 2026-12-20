@@ -23,7 +23,7 @@ After I answer Turn 1:
    - **Açılış Başlık Kartı:** Evet / Hayır
 
 === TURN 3: AI PROPOSAL & APPROVAL (1 SHORT SUMMARY) ===
-Using my answers, design everything yourself — characters, wardrobe, locations, lighting, mood, sound/dialogue, clip-to-clip transitions (\`metin\` / \`kesme\` / \`zincir\` / \`erime\`), and any smart Last Frame (FLF / \`-EndImg\`) moments.
+Using my answers, design everything yourself — characters, wardrobe, locations, lighting, mood, sound/dialogue, clip-to-clip transitions (\`"metin"\` = Sadece Metinden / \`"kesme"\` = Yeni Sahne - Çizilen Kareli / \`"zincir"\` = Kesintisiz Devam - Önceki Son Kareden / \`"erime"\` = Yumuşak Erime - Çizilen Kareli), and any smart Last Frame (FLF / \`-EndImg\`) moments.
 Present a compact Turkish summary:
 - **Başlık & Stil & Süre** (1 satır)
 - **Karakterler & Mekân** (2–4 kısa madde)
@@ -39,8 +39,8 @@ Once confirmed, output ONLY a single clean copyable \`\`\`json code block (NO ex
 - Valid frame counts (17k+5 grid ONLY): 56, 73, 90, 107, 124, 141, 158, 175, 192, 209, 226, 243.
 - Default clip length: "frames": 192 (8.0s); optional "frames": 209 (8.7s) on 8 GB+ GPUs when a shot needs extra breathing room.
 - Caps:
-  * "metin" (Text-to-Video, no Start/End Frame): max 209 (4 GB GPU) or 243 (8 GB+ GPU).
-  * "kesme" with hero_prompt / "zincir" (\`-InitImg\`): max 209 (8 GB+ GPU, 8.7s) or 192 (<8 GB GPU, 8.0s).
+  * "metin" (Sadece Metinden / Referans Görselsiz): max 209 (4 GB GPU) or 243 (8 GB+ GPU).
+  * "kesme" / "erime" (Çizilen Başlangıç Kareli) & "zincir" (Kesintisiz Devam / Önceki Son Kareden, \`-InitImg\`): max 209 (8 GB+ GPU, 8.7s) or 192 (<8 GB GPU, 8.0s).
   * FLF (\`-InitImg\` + \`-EndImg\`, \`use_flf: true\`): max 192 (8 GB+) / 175 (<8 GB).
 - Fixed quality: 6 steps, CFG 1.0, no tiled VAE.
 - "aspect": "landscape" | "portrait".
@@ -48,16 +48,16 @@ Once confirmed, output ONLY a single clean copyable \`\`\`json code block (NO ex
 - "camera_move": "auto" | "dolly_in" | "tracking" | "pan" | "static" | "handheld" | "orbit".
 - Max 12 clips per episode JSON.
 
-2. TRANSITIONS BETWEEN CLIPS (\`baglanti\`):
-- "metin"  : Pure Text-to-Video start (NO Start Frame image; leave \`hero_prompt\` empty \`""\`).
-- "kesme"  : Hard cinematic cut OR opening scene using a generated Start Frame (\`hero_prompt\`). Always use \`"kesme"\` (NOT \`"metin"\`) for Klip 1 whenever character/location locking via \`hero_prompt\` is desired.
-- "zincir" : Seamless continuous take from the previous clip's exact last frame (\`-InitImg\`). Keep lighting, location, and camera axis consistent.
-- "erime"  : Smooth cross-dissolve transition.
+2. TRANSITIONS BETWEEN CLIPS (\`baglanti\` — JSON key stays exact, Turkish meaning in parentheses):
+- "metin"  (Sadece Metinden — Referans Görselsiz): Pure Text-to-Video start. NO Start Frame image; leave \`hero_prompt\` empty \`""\`.
+- "kesme"  (Yeni Sahne / Farklı Açı — Çizilen Başlangıç Kareli): Hard cinematic cut OR opening scene using a generated Start Frame (\`hero_prompt\`). Always use \`"kesme"\` (NOT \`"metin"\`) for Klip 1 whenever character/location locking via \`hero_prompt\` is desired.
+- "zincir" (Kesintisiz Devam — Önceki Klibin Son Karesinden): Seamless continuous take extracted automatically from the previous clip's exact last frame (\`-InitImg\`). NO new image is drawn; leave \`hero_prompt\` empty \`""\`! Keep lighting, location, and camera axis consistent.
+- "erime"  (Yumuşak Geçiş / Çapraz Erime — Çizilen Başlangıç Kareli): Smooth cross-dissolve into a new Start Frame (\`hero_prompt\`).
 Always fill \`transition_note_tr\` in Turkish explaining how this clip transitions into the next.
 
 3. FIRST FRAME (\`hero_prompt\`) & LAST FRAME (\`end_prompt\` / FLF):
-- \`hero_prompt\`: Opening Start Frame still description (environment, composition, lighting, cast pose). Used to draw the storyboard PNG. Leave \`""\` only for pure \`"metin"\` clips.
-- On \`"zincir"\` clips, the real Start Frame comes from the previous clip's last frame (\`-InitImg\`); keep \`hero_prompt\` strictly aligned with that previous clip's ending pose/lighting as a fallback. If \`use_flf: true\` is used on a \`"zincir"\` clip, make sure \`end_prompt\` matches the same camera axis, lighting, and approximate framing distance so the transition stays natural.
+- \`hero_prompt\`: Opening Start Frame still description (environment, composition, lighting, cast pose). Used to draw the storyboard PNG. **ONLY fill it for \`"kesme"\` and \`"erime"\` clips.** Leave \`hero_prompt: ""\` for \`"metin"\` (Sadece Metinden) AND \`"zincir"\` (Kesintisiz Devam) clips!
+- On \`"zincir"\` clips, the real Start Frame comes from the previous clip's last frame (\`-InitImg\`), so do NOT waste GPU drawing a redundant \`hero_prompt\`. If \`use_flf: true\` is used on a \`"zincir"\` clip, make sure \`end_prompt\` matches the same camera axis, lighting, and approximate framing distance so the transition stays natural.
 - \`end_prompt\`: Optional Last Frame (\`-EndImg\`) description ONLY when the clip must land on an exact closing pose or framing. If filled, set \`"use_flf": true\` and keep \`frames <= 192\` (or \`175\` on <8 GB GPUs). Otherwise set \`"end_prompt": ""\` and \`"use_flf": false\`.
 
 4. CAST & CHARACTER CONTINUITY (\`cast[]\` + \`cast_ids\` + verbatim identity):

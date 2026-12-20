@@ -117,11 +117,11 @@ class TestOtomatikFilm(unittest.TestCase):
         hatalar = otomatik_film.senaryo_dogrula(sen_kesme)
         self.assertEqual(hatalar, [])
 
-        # 2. Zincirleme türü sahne 2 için 209 kareyi reddetmeli (InitImg tavanı 192)
+        # 2. Zincirleme türü sahne 2 için 226 kareyi reddetmeli (InitImg tavanı 209)
         sen_zincir_fazla = {
             "sahneler": [
                 {"sahne": 1, "istem": "Sahne 1", "kare": 209, "baglanti": "metin"},
-                {"sahne": 2, "istem": "Sahne 2", "kare": 209, "baglanti": "zincir"}
+                {"sahne": 2, "istem": "Sahne 2", "kare": 226, "baglanti": "zincir"}
             ]
         }
         hatalar_zincir = otomatik_film.senaryo_dogrula(sen_zincir_fazla)
@@ -362,11 +362,11 @@ class TestOtomatikFilm(unittest.TestCase):
         sen_fazla = {
             "baslik": "Taşan Kare Testi",
             "sahneler": [
-                {"sahne": 1, "istem": "One continuous shot", "kare": 209, "baglanti": "kesme", "ilk_kare": str(hero_png)},
+                {"sahne": 1, "istem": "One continuous shot", "kare": 226, "baglanti": "kesme", "ilk_kare": str(hero_png)},
             ],
         }
         hatalar = otomatik_film.senaryo_dogrula(sen_fazla)
-        self.assertTrue(any("192" in h for h in hatalar), f"192 uyarısı bekleniyordu: {hatalar}")
+        self.assertTrue(any("209" in h for h in hatalar), f"209 uyarısı bekleniyordu: {hatalar}")
 
         ok, _, msg = otomatik_film.calistir_senaryo(sen_gecerli, kuru=True)
         self.assertTrue(ok, msg)
