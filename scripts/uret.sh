@@ -6,7 +6,7 @@
 # Sabitler (kalite): 6 adim, cfg 1, tohum 42, KAROSUZ VAE (--vae-tiling/--temporal-tiling HICBIR ZAMAN eklenmez).
 # Cikis kodlari: 0 tamam, 1 hata, 2 kullanim hatasi ya da DUR dosyasi, 5 kalite kapisi RED, 6 kapi calismadi (python/opencv yok).
 # Durdurma: <VT_ROOT>/DUR dosyasi olusturun; betik sd-cli'yi kapatir ve DURDU yazar.
-# Ortam: VT_ROOT, VT_ENGINE_BIN, VT_MODEL_DIR, VT_PYTHON, VT_GPU_CC / VT_GPU_VRAM (okumayi ezer, test icin), VT_MAX_KARE, VT_MAX_JETON,
+# Ortam: VT_ROOT, VT_ENGINE_BIN, VT_MODEL_DIR, VT_PYTHON, VT_GPU_CC / VT_GPU_VRAM (okumayi ezer, test icin), VT_MAX_KARE, VT_MAX_INIT_KARE, VT_MAX_JETON,
 #   deneysel (varsayilan KAPALI, UYARI basar): VT_ATTN_BUDGET (0..1, varsayilan 0.05), VT_CHUNK_MB (1..4096, varsayilan 64),
 #   VT_MARGIN_MB (1..4096, varsayilan 1; YALNIZ Linux uret.sh, YALNIZ iki asamali kosuda 1. asamanin SD_VRAM_MARGIN_MB payi; uret.ps1'de karsiligi yok; 0 yazmayin) [kullanici bildirdi, PR #31].
 set -euo pipefail
@@ -116,7 +116,10 @@ KARE_END_TAVAN="$KARE_INIT"; [[ "$END_KISIT" -eq 1 ]] && KARE_END_TAVAN="$KARE_E
 [[ -n "$END_IMG" && "$KARE_VARSAYILAN" -eq 1 ]] && KARE="$KARE_END_TAVAN"
 
 if [[ "$KARE" -lt 5 || $(( (KARE - 5) % 17 )) -ne 0 ]]; then hata VT-E-KARE "Kare sayisi 17k+5 olmali (5, 22, 39, ... en fazla $KARE_SABIT). Verilen: $KARE"; fi
-if [[ -n "$INIT_IMG" && "$KARE" -gt "$KARE_INIT" ]]; then hata VT-E-KARE "--init-img ile en fazla $KARE_INIT kare (8,0 sn) desteklenir. Verilen: $KARE"; fi
+# --init-img tavani: varsayilan $KARE_INIT (192); VT_MAX_INIT_KARE ile gecici ezilir (sonuc garanti degil; genel tavan VT_MAX_KARE ayrica gecerli). --end-img tavani degismez.
+KARE_INIT_TAVAN="$KARE_INIT"
+if [[ -n "${VT_MAX_INIT_KARE:-}" ]]; then pozitif "$VT_MAX_INIT_KARE" && KARE_INIT_TAVAN="$VT_MAX_INIT_KARE" || echo "UYARI: VT_MAX_INIT_KARE='$VT_MAX_INIT_KARE' pozitif tam sayi degil, yok sayildi"; fi
+if [[ -n "$INIT_IMG" && "$KARE" -gt "$KARE_INIT_TAVAN" ]]; then hata VT-E-KARE "--init-img ile en fazla $KARE_INIT_TAVAN kare desteklenir (varsayilan $KARE_INIT = 8,0 sn; VT_MAX_INIT_KARE ile gecici ezilir, sonuc garanti degil). Verilen: $KARE"; fi
 if [[ -n "$END_IMG" && "$END_KISIT" -eq 1 && "$KARE" -gt "$KARE_END_4GB" ]]; then hata VT-E-KARE "--end-img ile bu kartta (VRAM $GPU_VRAM MiB; 8 GB alti ya da okunamadi) en fazla $KARE_END_4GB kare. Verilen: $KARE"; fi
 if [[ -n "$END_IMG" && "$KARE" -gt "$KARE_INIT" ]]; then hata VT-E-KARE "--end-img ile en fazla $KARE_INIT kare desteklenir. Verilen: $KARE"; fi
 KARE_TAVAN="$KARE_SABIT"

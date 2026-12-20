@@ -142,7 +142,10 @@ $KareTavan = $(if ($ProfilAd) { ($ProfilKareler | Measure-Object -Maximum).Maxim
 
 # --- dogrulamalar ---
 if ($Kare -lt 5 -or (($Kare - 5) % 17) -ne 0) { throw "[VT-E-KARE] Kare sayisi 17k+5 olmali (5, 22, 39, ... 17k+5; bu kartta en fazla $KareTavan). Verilen: $Kare" }
-if ($InitImg -and $Kare -gt $KareInit) { throw "[VT-E-KARE] -InitImg ile en fazla $KareInit kare (8,0 sn) desteklenir: bu GPU'da $KareSabit kare -InitImg ile bellege sigmadi; baska GPU'larda denenmedi. -Kare $KareInit ya da daha kucugunu verin. Verilen: $Kare" }
+# -InitImg tavani: varsayilan $KareInit (192); VT_MAX_INIT_KARE ile gecici ezilir (sonuc garanti degil; genel tavan VT_MAX_KARE / $KareTavan ayrica gecerli). -EndImg tavani degismez.
+$KareInitTavan = $KareInit
+if ($env:VT_MAX_INIT_KARE) { if ($env:VT_MAX_INIT_KARE -match '^[1-9][0-9]*$') { $KareInitTavan = [int]$env:VT_MAX_INIT_KARE } else { Write-Host "UYARI: VT_MAX_INIT_KARE='$($env:VT_MAX_INIT_KARE)' pozitif tam sayi degil, yok sayildi" } }
+if ($InitImg -and $Kare -gt $KareInitTavan) { throw "[VT-E-KARE] -InitImg ile en fazla $KareInitTavan kare desteklenir (varsayilan $KareInit = 8,0 sn: bir GPU'da $KareSabit kare -InitImg ile bellege sigmadi; VT_MAX_INIT_KARE ile gecici ezilir, sonuc garanti degil). -Kare $KareInitTavan ya da daha kucugunu verin. Verilen: $Kare" }
 if ($EndImg -and $EndKisit -and $Kare -gt $KareEnd4GB) { throw "[VT-E-KARE] -EndImg ile bu kartta (VRAM $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB; 8 GB alti" })) en fazla $KareEnd4GB kare (7,3 sn): 192 bu kartta sigmadi, 175 olculdu (GTX 1050 Ti, iki asama). -Kare $KareEnd4GB ya da daha kucugunu verin. Verilen: $Kare" }
 if ($EndImg -and $Kare -gt $KareInit) { throw "[VT-E-KARE] -EndImg ile en fazla $KareInit kare (8,0 sn) desteklenir (-InitImg ile ayni tavan; 8 GB ve ustu kartta FLF bizce olculmedi). -Kare $KareInit ya da daha kucugunu verin. Verilen: $Kare" }
 if ($Kare -gt $KareTavan) { throw "[VT-E-KARE] Kare sayisi $KareTavan degerinden buyuk desteklenmiyor (bu donanimda tavan: $KareTavan). Verilen: $Kare" }
