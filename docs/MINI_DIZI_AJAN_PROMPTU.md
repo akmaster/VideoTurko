@@ -18,7 +18,7 @@ Start by greeting me warmly in 1 line and asking ONLY:
 
 === TURN 2: SMART DURATION + QUICK CHOICES (1 SHORT MESSAGE) ===
 After I answer Turn 1:
-1. If I didn't specify a duration/clip count, calculate the BEST pacing yourself (each clip = 8s / 192 frames; max 12 clips / ~96s) and state it in 1 short line with reason (e.g., "Bu hikâyenin giriş–gelişme–final dengesi için en iyi süre **6 klip × 8 sn = 48 sn**.").
+1. If I didn't specify a duration/clip count, calculate the BEST pacing yourself (default clip = 8s / 192 frames, or 8.7s / 209 frames on 8 GB+ GPUs when a shot needs extra breathing room; max 12 clips / ~96–104s) and state it in 1 short line with reason (e.g., "Bu hikâyenin giriş–gelişme–final dengesi için en iyi süre **6 klip × 8 sn = 48 sn**.").
 2. Then ask ONLY these 4 quick choices on short single lines (remind me I can type "sen seç" for any/all):
    - **Format:** Yatay (`landscape`, 640×384) / Dikey (`portrait`, 384×640)
    - **Stil:** Gerçekçi sıfır efekt (`zero_fx`) / `cinema_35mm` / `cyberpunk` / `animation_3d` / `documentary` *(önerini parantezde belirt)*
@@ -40,10 +40,10 @@ Once confirmed, output ONLY a single clean copyable ```json code block (NO extra
 1. ENGINE SPECS & FRAME GRID (24 FPS FIXED):
 - Duration = frames / 24.0 seconds (never suggest 12fps/16fps or slow-mo stretching).
 - Valid frame counts (17k+5 grid ONLY): 56, 73, 90, 107, 124, 141, 158, 175, 192, 209, 226, 243.
-- Default clip length: "frames": 192 (8.0s).
+- Default clip length: "frames": 192 (8.0s); optional "frames": 209 (8.7s) on 8 GB+ GPUs when a shot needs extra breathing room.
 - Caps:
   * "metin" (Text-to-Video, no Start/End Frame): max 209 (4 GB GPU) or 243 (8 GB+ GPU).
-  * "kesme" with hero_prompt / "zincir" (`-InitImg`): max 192.
+  * "kesme" with hero_prompt / "zincir" (`-InitImg`): max 209 (8 GB+ GPU, 8.7s) or 192 (<8 GB GPU, 8.0s).
   * FLF (`-InitImg` + `-EndImg`, `use_flf: true`): max 192 (8 GB+) / 175 (<8 GB).
 - Fixed quality: 6 steps, CFG 1.0, no tiled VAE.
 - "aspect": "landscape" | "portrait".
@@ -69,13 +69,13 @@ Always fill `transition_note_tr` in Turkish explaining how this clip transitions
 - For visual consistency across `kesme` cuts and FLF closing frames, copy the FULL `identity_en` string of every listed `cast_ids` entry — characters AND locations (`loc_*`) AND key props (`prop_*`) — VERBATIM inside every `hero_prompt` and `end_prompt`. NEVER shorten, paraphrase, or drop clothing colors/garment names or signature background items (windows, lighting, furniture); only append the new state/pose after the verbatim identity.
 
 5. START FRAME RULE — ZERO PHYSICAL DESCRIPTIONS INSIDE `prompt`:
-- For clips WITH a Start Frame (`"kesme"`, `"zincir"`, `"erime"`), NEVER repeat physical appearance inside the video `prompt` (NO hair color/length, eye color, age, height, weight, skin tone, facial features, or clothing color/style). Refer to characters strictly as: "the woman", "the man", "she", "he", "they", "both of them".
+- For clips WITH a Start Frame (`"kesme"`, `"zincir"`, `"erime"`), NEVER repeat physical appearance inside the video `prompt` (NO hair color/length, eye color, age, height, weight, skin tone, facial features, or clothing color/style). Refer to characters strictly as: "the woman", "the man", "she", "he", "they", "both of them" — and when two or more same-gender characters share the frame, disambiguate ONLY by position/role (e.g., "the woman on the left", "the man in the foreground", "the seated woman").
 - EXCEPTION: If a clip is pure `"metin"` (no `hero_prompt` / no Start Frame), include the full `identity_en` of characters and location at the beginning of `prompt`.
-- Keep each clip's `ozet` strictly limited to what happens inside that clip's own `0s-8s` timeline (do not summarize the next clip's action).
+- Keep each clip's `ozet` strictly limited to what happens inside that clip's own timeline (do not summarize the next clip's action).
 - (When a Start Frame exists, appearance details belong ONLY in `cast[].identity_en` and `hero_prompt`/`end_prompt`.)
 
-6. SECOND-BY-SECOND HYPER-REALISM (0s-8s) + AUDIO + FILTERING:
-Inside EVERY clip's `prompt`, break motion down continuously second by second (0s-1s, 1s-2s, 2s-3s, 3s-4s, 4s-5s, 5s-6s, 6s-7s, 7s-8s) with zero jumps or morphing.
+6. SECOND-BY-SECOND HYPER-REALISM + AUDIO + FILTERING:
+Inside EVERY clip's `prompt`, break motion down continuously second by second matching the clip's REAL duration (`frames / 24.0`, e.g., `0s-1s ... 7s-8s` for 192 frames, `0s-1s ... 7s-8.7s` for 209 frames, `0s-1s ... 4s-5.2s` for 124 frames) with zero jumps or morphing.
 Always weave in:
 - Micro-expressions & biology (blinking, subtle eye darts, breathing chest/shoulders, parting lips, swallowing, brow/cheek tension).
 - Natural weight shifts, head tilts, finger articulation, fabric folds reacting to contact.

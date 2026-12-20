@@ -2,6 +2,12 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-128 | 2026-12-20 05:06 | [ENHANCE/PROMPT] Mini Dizi "Ajana Ver" Promptu Optimize Edildi (209 Kare, Konum Ayrımı, Dinamik Süre Dilimi)
+- **Dosyalar (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
+  - `-InitImg` (`kesme` + `hero_prompt` / `zincir`) tavanı `CHG-127` ölçümüyle senkronlandı: **`209` kare (`8,7 sn`, 8 GB+ GPU) / `192` kare (`8,0 sn`, <8 GB GPU)**; Turn 2 süre hesabı güncellendi.
+  - Aynı cinsiyetten 2+ karakterin aynı karede olduğu sahnelerde fiziksel betimleme yasağını bozmadan konum/rol bazlı ayrım (`"the woman on the left"`, `"the man in the foreground"`) eklendi.
+  - Sabit `0s-8s` zaman dilimi kuralı klibin gerçek süresine (`frames / 24.0`, ör. `209` karede `0s-8.7s`, `124` karede `0s-5.2s`) uyarlandı.
+
 ### [v0.1.4] - CHG-127 | 2026-12-20 05:00 | [FEAT/ENGINE] 8 GB+ Kartlarda `-InitImg` Varsayılan Tavanı 209 Kareye Yükseltildi ve `VT_MAX_INIT_KARE` Desteği Eklendi
 - **Ölçüm (RTX 3070 Ti 8 GB, `stock_cuda12`, `384x640`, `f32`):**
   - `209` kare (`8,7 sn`, `14880` jeton): **Çalıştı** — toplam `5 dk 34 sn`, VRAM tepesi `7537 / 8192 MiB`, ses akışı mevcut, `orta_akis=0.18`, `son_kare` sıçraması `esik_asilmadi`. (`384x640` dikeyde ve dokulu sahnede gürültü eşiği `3.82` / `N=0.067` nedeniyle `KAPI RED` uyarısı verildi; pafta görsel kontrolü temiz.)
