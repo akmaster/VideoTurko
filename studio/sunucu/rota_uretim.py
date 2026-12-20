@@ -111,8 +111,11 @@ class GenerateRoutesMixin:
         # 2. First Frame / Last Frame Validation
         resolved_init = None
         if init_img:
-            if mode != "photo" and frames > 192:
-                self.send_error_json("İlk kare (-InitImg) referansında donanım güvenliği için en fazla 192 kare üretilebilir", 400)
+            gpu_info = srv.get_gpu_info()
+            vram = gpu_info.get("vram_total_mb") or gpu_info.get("vram_total") or 4096
+            init_cap = 209 if vram >= 8000 else 192
+            if mode != "photo" and frames > init_cap:
+                self.send_error_json(f"İlk kare (-InitImg) referansında {vram}MB GPU için en fazla {init_cap} kare üretilebilir", 400)
                 return
             cand_p = (srv.ROOT / init_img) if not Path(init_img).is_absolute() else Path(init_img)
             if not cand_p.is_file():

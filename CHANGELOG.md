@@ -2,6 +2,13 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-127 | 2026-12-20 05:00 | [FEAT/ENGINE] 8 GB+ Kartlarda `-InitImg` Varsayılan Tavanı 209 Kareye Yükseltildi ve `VT_MAX_INIT_KARE` Desteği Eklendi
+- **Ölçüm (RTX 3070 Ti 8 GB, `stock_cuda12`, `384x640`, `f32`):**
+  - `209` kare (`8,7 sn`, `14880` jeton): **Çalıştı** — toplam `5 dk 34 sn`, VRAM tepesi `7537 / 8192 MiB`, ses akışı mevcut, `orta_akis=0.18`, `son_kare` sıçraması `esik_asilmadi`. (`384x640` dikeyde ve dokulu sahnede gürültü eşiği `3.82` / `N=0.067` nedeniyle `KAPI RED` uyarısı verildi; pafta görsel kontrolü temiz.)
+  - `243` kare (`10,1 sn`, `17280` jeton): **VRAM yetmedi** (`blocks.1`, `need 1408.17 MB / available 1153.21 MB`, tepe `7368 / 8192 MiB`).
+- **Betikler (`scripts/uret.ps1`, `scripts/uret.sh`):** Upstream PR #49'dan `VT_MAX_INIT_KARE` geçici tavan ezme desteği eklendi; `uret.ps1` içinde 8 GB+ kartlarda `-InitImg` varsayılan tavanı `209` kare (`14880` jeton) yapıldı (<8 GB kartlarda `192` / `13680` korundu, `-EndImg` tavanları değişmedi).
+- **Studio Backend (`studio/sunucu/telemetri.py`, `studio/sunucu/uretim.py`, `studio/sunucu/rota_uretim.py`):** 8 GB+ kartlarda `max_frames.init_img` ve üretim doğrulama tavanı `209` kare olarak güncellendi (<8 GB kartlarda `192` korundu; Web Studio ön yüzü `mf.init_img` alanını zaten dinamik okur).
+
 ### [v0.1.4] - CHG-126 | 2026-12-20 01:05 | [FEAT/PHOTO] Fotoğraf Modu Gelişmiş Ayarlar (Adım, CFG, Örnekleyici, Zamanlayıcı, Ek Negatif İstem) ve 4. Qwen Referans Yuvası
 - **Backend (`studio/server.py`):**
   - `parse_photo_overrides()`: isteğe bağlı `steps` (1–150), `cfg_scale` (0–30), `sampling_method` (euler, euler_a, dpm++2m, dpm++2m_sde, dpm++2s_a, lcm), `scheduler` (discrete, karras, simple, sgm_uniform, exponential), `negative_prompt` (≤2000). Geçersiz/boş alan yok sayılır → motorun varsayılanı; varsayılan davranış birebir aynı.

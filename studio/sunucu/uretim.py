@@ -111,8 +111,11 @@ def start_generation_job(
 
     resolved_init = None
     if init_img and str(init_img).strip().lower() not in ("none", "null", ""):
-        if not is_photo_mode and frames > 192:
-            return False, None, "İlk kare (-InitImg) referansında donanım güvenliği için en fazla 192 kare üretilebilir"
+        gpu_info = srv.get_gpu_info()
+        vram = gpu_info.get("vram_total_mb") or gpu_info.get("vram_total") or 4096
+        init_cap = 209 if vram >= 8000 else 192
+        if not is_photo_mode and frames > init_cap:
+            return False, None, f"İlk kare (-InitImg) referansında {vram}MB GPU için en fazla {init_cap} kare üretilebilir"
         cand_p = (srv.ROOT / init_img) if not Path(init_img).is_absolute() else Path(init_img)
         if not cand_p.is_file():
             alt_cand = srv.GIRDI_DIR / cand_p.name

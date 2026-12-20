@@ -50,7 +50,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $KareSabit = 209   # Varsayilan -Kare (4 GB kartlarda dogrulanan tavan)
 $KareTavan8GB = 243 # 8GB+ kartlar icin dogrulanan tavan (10.1 sn, 4403 MB VRAM)
-$KareInit = 192   # TEK SABIT SAYI: -InitImg (resimden/onceki klipten devam) ile en fazla kare (192 / 24 fps = 8,0 sn). Tek GPU, tek sahne olculdu; baska GPU'larda denenmedi.
+$KareInit = 192   # 4 GB / <8 GB kartlarda -InitImg ile guvenli kare tavani (8,0 sn).
+$KareInit8GB = 209 # 8 GB+ kartlarda -InitImg ile olculen kare tavani (8,7 sn; RTX 3070 Ti 8 GB, 384x640, 5 dk 34 sn, tepe 7537/8192 MiB; 243 blocks.1 OOM).
 $KareEnd4GB = 175   # TEK SABIT SAYI: 4 GB kartta -EndImg ile en fazla kare (175 / 24 fps = 7,3 sn; iki asama). 192 sigmadi [olctum 1050 Ti, FLF192 ve FLF175].
 $KucukKartMiB = 8000   # TEK SABIT SAYI: bu degerin altindaki (ya da VRAM'i okunamayan) kart 'kucuk' sayilir: -EndImg her zaman iki asama + tavan $KareEnd4GB, standart disi boyutta jeton tavani. 8 GB kartlar 8151-8192 MiB bildirir (8192 degil), bu yuzden esik 8192'nin biraz altinda [olculdu: RTX 4070 Laptop 8188; okundu: docs/KART_PROFILLERI.md, issue #26]. 6 GB ve alti hala kucuk; 8 GB icin jeton tavani olculmedi (dis olcum: 16320 jeton gecti).
 $OrtaKartUstMiB = 11000   # TEK SABIT SAYI: 8000 ile bu deger arasindaki kart '8 GB sinifi' sayilir (10 GB dahil, 11 GB ve ustu degil).
@@ -142,10 +143,11 @@ $KareTavan = $(if ($ProfilAd) { ($ProfilKareler | Measure-Object -Maximum).Maxim
 
 # --- dogrulamalar ---
 if ($Kare -lt 5 -or (($Kare - 5) % 17) -ne 0) { throw "[VT-E-KARE] Kare sayisi 17k+5 olmali (5, 22, 39, ... 17k+5; bu kartta en fazla $KareTavan). Verilen: $Kare" }
-# -InitImg tavani: varsayilan $KareInit (192); VT_MAX_INIT_KARE ile gecici ezilir (sonuc garanti degil; genel tavan VT_MAX_KARE / $KareTavan ayrica gecerli). -EndImg tavani degismez.
-$KareInitTavan = $KareInit
+# -InitImg tavani: 8 GB+ kartta $KareInit8GB (209), <8 GB kartta $KareInit (192); VT_MAX_INIT_KARE ile gecici ezilir (sonuc garanti degil; genel tavan VT_MAX_KARE / $KareTavan ayrica gecerli). -EndImg tavani degismez.
+$KareInitVarsayilan = $(if (-not $KucukKart) { $KareInit8GB } else { $KareInit })
+$KareInitTavan = $KareInitVarsayilan
 if ($env:VT_MAX_INIT_KARE) { if ($env:VT_MAX_INIT_KARE -match '^[1-9][0-9]*$') { $KareInitTavan = [int]$env:VT_MAX_INIT_KARE } else { Write-Host "UYARI: VT_MAX_INIT_KARE='$($env:VT_MAX_INIT_KARE)' pozitif tam sayi degil, yok sayildi" } }
-if ($InitImg -and $Kare -gt $KareInitTavan) { throw "[VT-E-KARE] -InitImg ile en fazla $KareInitTavan kare desteklenir (varsayilan $KareInit = 8,0 sn: bir GPU'da $KareSabit kare -InitImg ile bellege sigmadi; VT_MAX_INIT_KARE ile gecici ezilir, sonuc garanti degil). -Kare $KareInitTavan ya da daha kucugunu verin. Verilen: $Kare" }
+if ($InitImg -and $Kare -gt $KareInitTavan) { throw "[VT-E-KARE] -InitImg ile en fazla $KareInitTavan kare desteklenir (bu kart icin varsayilan $KareInitVarsayilan; VT_MAX_INIT_KARE ile gecici ezilir, sonuc garanti degil). -Kare $KareInitTavan ya da daha kucugunu verin. Verilen: $Kare" }
 if ($EndImg -and $EndKisit -and $Kare -gt $KareEnd4GB) { throw "[VT-E-KARE] -EndImg ile bu kartta (VRAM $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB; 8 GB alti" })) en fazla $KareEnd4GB kare (7,3 sn): 192 bu kartta sigmadi, 175 olculdu (GTX 1050 Ti, iki asama). -Kare $KareEnd4GB ya da daha kucugunu verin. Verilen: $Kare" }
 if ($EndImg -and $Kare -gt $KareInit) { throw "[VT-E-KARE] -EndImg ile en fazla $KareInit kare (8,0 sn) desteklenir (-InitImg ile ayni tavan; 8 GB ve ustu kartta FLF bizce olculmedi). -Kare $KareInit ya da daha kucugunu verin. Verilen: $Kare" }
 if ($Kare -gt $KareTavan) { throw "[VT-E-KARE] Kare sayisi $KareTavan degerinden buyuk desteklenmiyor (bu donanimda tavan: $KareTavan). Verilen: $Kare" }
@@ -159,7 +161,7 @@ $Standart = ($W -eq 640 -and $H -eq 384)
 $LatKare = $(if ($Kare -le 5) { 2 } else { [int][Math]::Floor(($Kare - 5) / 17) * 5 + 2 })
 $Jeton = [int](($W / 32) * ($H / 32) * $LatKare)
 # Kucuk kart (VRAM < $KucukKartMiB ya da okunamadi): standart disi boyutta jeton tavani = 640x384'te olculen en buyuk (209 kare 14880; -InitImg ile 192 kare 13680; -EndImg ile 175 kare 12480).
-$JetonTavan = $(if ($EndImg) { 12480 } elseif ($InitImg) { 13680 } elseif ($OrtaKart) { $Jeton8GB } else { 14880 })
+$JetonTavan = $(if ($EndImg) { 12480 } elseif ($InitImg) { if (-not $KucukKart) { 14880 } else { 13680 } } elseif ($OrtaKart) { $Jeton8GB } else { 14880 })
 if ($env:VT_MAX_JETON) { $JetonTavan = [int]$env:VT_MAX_JETON }
 if (-not $Standart -and -not $ProfilAd -and ($KucukKart -or $OrtaKart -or $env:VT_MAX_JETON) -and $Jeton -gt $JetonTavan) {
     throw ("[VT-E-BOYUT] {0}x{1} ve {2} kare = {3} jeton; bu kartta tavan {4} jeton ({7}; VRAM {5}). Daha kisa -Kare ya da daha kucuk boyut verin; VT_MAX_JETON ile gecici ezilir (sonuc garanti degil){6}.{8}" -f $W, $H, $Kare, $Jeton, $JetonTavan, $(if ($GpuTop -lt 0) { 'okunamadi, 8 GB alti sayildi' } else { "$GpuTop MiB" }), $(if ($GpuTop -lt 0) { '; nvidia-smi VRAM okuyamadi: buyuk kartiniz varsa VT_GPU_VRAM=<MiB> ile toplam VRAM verilebilir (test amacli, sonuc garanti degil)' } else { '' }), $(if ($OrtaKart -and -not $EndImg -and -not $InitImg) { '8 GB sinifinda bildirilen en buyuk is 16320 jeton, bizce olculmedi' } else { '4 GB''da olculen en buyuk is' }), $(if ($KucukKart -and -not $EndImg -and -not $InitImg) { ' Olculen yuksek cozunurluk hucreleri (istege bagli, yamali hiz motoru gerekir): -Profil yuksek832 (832x480 x 141 kare) ya da -Profil yuksek896 (896x512 x 124 kare).' } else { '' }))

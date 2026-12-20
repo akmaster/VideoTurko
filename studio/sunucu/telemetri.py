@@ -240,7 +240,7 @@ def get_system_status() -> dict:
             "default": 243 if ((gpu.get("vram_total_mb", 0) if gpu else 0) >= 8000) else 209,
             "single_scene_8gb": 243,
             "single_scene_4gb": 209,
-            "init_img": 192,
+            "init_img": 209 if ((gpu.get("vram_total_mb", 0) if gpu else 0) >= 8000) else 192,
             "end_img_small_gpu": 175,
             "end_img_large_gpu": 192,
         },

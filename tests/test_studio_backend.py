@@ -387,7 +387,7 @@ class TestHttpIntegration(unittest.TestCase):
         # When init_img is specified, frames > 192 must be rejected with 400
         payload = {
             "prompt": "Cinematic shot of Istanbul bosphorus at sunset",
-            "frames": 209,
+            "frames": 243,
             "seed": 42,
             "width": 640,
             "height": 384,
@@ -401,11 +401,12 @@ class TestHttpIntegration(unittest.TestCase):
         )
         try:
             urllib.request.urlopen(req, timeout=5)
-            self.fail("InitImg with 209 frames should fail with 400")
+            self.fail("InitImg with 243 frames should fail with 400")
         except urllib.error.HTTPError as e:
             self.assertEqual(e.code, 400)
             err_data = json.loads(e.read().decode("utf-8"))
-            self.assertIn("192 kare", err_data.get("error", ""))
+            err_msg = err_data.get("error", "")
+            self.assertTrue("209 kare" in err_msg or "192 kare" in err_msg, err_msg)
 
     def test_11_job_log_streaming_with_offset(self):
         # Test log streaming endpoint with offset and step/segment parsing
