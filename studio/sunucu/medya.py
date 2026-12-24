@@ -104,7 +104,7 @@ def convert_avi_to_mp4(avi_path: Path, mp4_path: Path = None, target_fps: int = 
     ])
 
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120, creationflags=srv.CF)
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=srv.CF)
         if res.returncode == 0 and mp4_path.exists() and mp4_path.stat().st_size > 500:
             return True, mp4_path, None
         err_msg = res.stderr[-400:].strip() if res.stderr else f"Çıkış kodu {res.returncode}"
@@ -126,7 +126,7 @@ def check_audio_stream(video_path: Path) -> bool:
     try:
         res = subprocess.run(
             [ffprobe_bin, "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(video_path.resolve())],
-            capture_output=True, text=True, timeout=10, creationflags=srv.CF
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=srv.CF
         )
         return "audio" in res.stdout
     except Exception:
@@ -150,7 +150,7 @@ def get_video_info(video_path: Path) -> tuple[float, float]:
                 "-of", "json",
                 str(video_path.resolve()),
             ],
-            capture_output=True, text=True, timeout=10, creationflags=srv.CF
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=srv.CF
         )
         if res.returncode != 0 or not res.stdout.strip():
             return 0.0, 24.0
@@ -176,8 +176,12 @@ def get_video_info(video_path: Path) -> tuple[float, float]:
         return 0.0, 24.0
 
 
-def stitch_video_clips(clip_paths: list[Path], output_path: Path) -> tuple[bool, Path | None, str | None]:
-    """Stitches multiple video clips into a single video file using FFmpeg filter_complex concat."""
+def stitch_video_clips(clip_paths: list[Path], output_path: Path, ses_esitle: bool = True, gecis: str = "kesme",
+                       rapor: dict | None = None) -> tuple[bool, Path | None, str | None]:
+    """Stitches clips onto a 1280x720 canvas with the film joiner (scripts/film_birlestir.py).
+
+    gecis is "kesme" (hard cut) or "erime" (cross-dissolve); rapor, if given, receives the loudness report.
+    """
     ffmpeg_bin = srv.find_ffmpeg()
     if not ffmpeg_bin:
         return False, None, "FFmpeg bulunamadı. Lütfen FFmpeg kurun veya VT_FFMPEG ortam değişkenini ayarlayın."
@@ -189,62 +193,14 @@ def stitch_video_clips(clip_paths: list[Path], output_path: Path) -> tuple[bool,
         if not cp.is_file():
             return False, None, f"Klip dosyası bulunamadı: {cp.name}"
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    import film_birlestir  # server.py puts scripts/ on sys.path
 
-    cmd = [ffmpeg_bin, "-y"]
-    filter_parts = []
-    concat_inputs = []
-
-    has_audio_map = [srv.check_audio_stream(cp) for cp in clip_paths]
-    all_have_audio = all(has_audio_map)
-
-    for idx, cp in enumerate(clip_paths):
-        cmd.extend(["-i", str(cp.resolve())])
-        filter_parts.append(f"[{idx}:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24[v{idx}]")
-        if all_have_audio:
-            filter_parts.append(f"[{idx}:a]aformat=sample_rates=48000:channel_layouts=stereo[a{idx}]")
-            concat_inputs.append(f"[v{idx}][a{idx}]")
-        else:
-            concat_inputs.append(f"[v{idx}]")
-
+    rapor = {} if rapor is None else rapor
     n = len(clip_paths)
-    if all_have_audio:
-        concat_str = "".join(concat_inputs) + f"concat=n={n}:v=1:a=1[outv][outa]"
-        filter_complex = ";".join(filter_parts) + ";" + concat_str
-        cmd.extend([
-            "-filter_complex", filter_complex,
-            "-map", "[outv]",
-            "-map", "[outa]",
-            "-c:v", "libx264",
-            "-crf", "17",
-            "-preset", "fast",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-movflags", "+faststart",
-            str(output_path.resolve())
-        ])
-    else:
-        concat_str = "".join(concat_inputs) + f"concat=n={n}:v=1:a=0[outv]"
-        filter_complex = ";".join(filter_parts) + ";" + concat_str
-        cmd.extend([
-            "-filter_complex", filter_complex,
-            "-map", "[outv]",
-            "-c:v", "libx264",
-            "-crf", "17",
-            "-preset", "fast",
-            "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart",
-            str(output_path.resolve())
-        ])
-
-    try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300, creationflags=srv.CF)
-        if res.returncode == 0 and output_path.exists() and output_path.stat().st_size > 500:
-            return True, output_path, None
-        err_msg = res.stderr[-500:].strip() if res.stderr else f"Çıkış kodu {res.returncode}"
-        return False, None, f"FFmpeg montaj hatası: {err_msg}"
-    except subprocess.TimeoutExpired:
-        return False, None, "Klip montajı zaman aşımına uğradı (300 sn)."
-    except Exception as e:
-        return False, None, str(e)
+    ok = film_birlestir.klipleri_birlestir(
+        clip_paths, output_path, baglanti_turleri=["metin"] + [gecis] * (n - 1), fps=24, trim_mask=[False] * n,
+        genislik=1280, yukseklik=720, ses_esitle=ses_esitle, rapor=rapor, crf=17, onayar="fast", ffmpeg=ffmpeg_bin,
+    )
+    if not ok:
+        return False, None, f"Klipler birleştirilemedi: {rapor.get('hata') or 'bilinmeyen neden'}"
+    return True, output_path, None

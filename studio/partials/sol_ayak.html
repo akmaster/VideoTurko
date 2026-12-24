@@ -1,0 +1,24 @@
+<!-- Üret: ana düğme, süre tahmini. Üretim sürerken Üret'in yerine Durdur gelir. -->
+<div class="bolme-ayak">
+  <div class="uyari" id="gateWarningBox" role="alert" style="display: none;">
+    <svg class="ikon" aria-hidden="true"><use href="#ik-uyari"></use></svg>
+    <div>
+      <p id="gateWarningText"></p>
+      <div class="komut"><code>py -3 -m pip install opencv-python numpy</code><button type="button" class="dugme dugme-dar" data-kopyala>Kopyala</button></div>
+    </div>
+  </div>
+  <div class="eylemler">
+    <button type="button" id="btnGenerate" class="dugme-ana dugme-buyuk">
+      <svg class="ikon" aria-hidden="true"><use href="#ik-kayit"></use></svg>
+      <span id="btnGenerateText">Videoyu üret</span>
+    </button>
+    <button type="button" id="btnCancel" class="dugme dugme-buyuk" disabled>
+      <svg class="ikon" aria-hidden="true"><use href="#ik-dur"></use></svg>Durdur
+    </button>
+    <button type="button" id="btnAddToQueue" class="dugme dugme-buyuk" title="Süren iş bitince sırayla başlar.">Kuyruğa ekle</button>
+    <div class="eylem-alt">
+      <span id="uretTahmin"></span>
+      <button type="button" id="btnDryRun" class="dugme dugme-sessiz dugme-dar" title="Üretim başlatmadan ayarları ve dosyaları denetler.">Ayarları denetle</button>
+    </div>
+  </div>
+</div>

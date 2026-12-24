@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import otomatik_film
+from film_sahte_motor import SahteMotor, sahte_son_kare
 
 
 class TestOtomatikFilm(unittest.TestCase):
@@ -55,7 +56,7 @@ class TestOtomatikFilm(unittest.TestCase):
             "yukseklik": 300,
             "sahneler": [{"istem": "test", "kare": 209}]
         })
-        self.assertTrue(any("32'nin kati" in h for h in hatalar))
+        self.assertIn("Genişlik ve yükseklik 32'nin katı olmalı, görüntü 640x384'ten küçük olmamalı.", hatalar)
 
         # Geçersiz kare sayısı
         hatalar = otomatik_film.senaryo_dogrula({
@@ -64,8 +65,10 @@ class TestOtomatikFilm(unittest.TestCase):
                 {"istem": "test 2", "kare": 195}
             ]
         })
-        self.assertTrue(any("243 olabilir" in h for h in hatalar))
-        self.assertTrue(any("17k+5" in h or "192 olabilir" in h for h in hatalar))
+        self.assertEqual(hatalar, [
+            "Sahne 1 çok uzun (250 kare). Tek sahnede en çok 243 kare üretilir.",
+            "Sahne 2 için 195 kare seçilemez, en yakın uzunluk 192 kare.",
+        ])
 
     def test_senaryo_dosyasi_ayristir_json(self):
         json_file = self.temp_dir / "senaryo.json"
@@ -125,7 +128,7 @@ class TestOtomatikFilm(unittest.TestCase):
             ]
         }
         hatalar_zincir = otomatik_film.senaryo_dogrula(sen_zincir_fazla)
-        self.assertTrue(any("Zincirleme devam karesi" in h for h in hatalar_zincir))
+        self.assertEqual(hatalar_zincir, ["Sahne 2 çok uzun (226 kare). Zincirde en çok 209 kare üretilir."])
 
         # 3. Geçersiz bağlantı türü hata vermeli
         sen_gecersiz = {
@@ -135,7 +138,7 @@ class TestOtomatikFilm(unittest.TestCase):
             ]
         }
         hatalar_gecersiz = otomatik_film.senaryo_dogrula(sen_gecersiz)
-        self.assertTrue(any("Gecersiz baglanti turu" in h for h in hatalar_gecersiz))
+        self.assertEqual(hatalar_gecersiz, ["Sahne 2 geçişi zincir, kesme ya da erime olmalı."])
 
         # 4. Kuru çalıştırma karma senaryoda başarıyla doğrulanmalı
         sen_karma = {
@@ -167,19 +170,6 @@ class TestOtomatikFilm(unittest.TestCase):
                 {"sahne": 2, "istem": "Sahne 2 istemi", "kare": 192}
             ]
         }
-
-        # _surec_kostur yerine mock: sahte video.avi oluşturup 0 dönsün
-        retry_tetiklendi = False
-
-        def fake_surec_kostur(args_list):
-            nonlocal retry_tetiklendi
-            # Sahne klasörünü tespit et ve sahte video.avi oluştur
-            for idx, arg in enumerate(args_list):
-                if arg == "-Cikti":
-                    out_p = Path(args_list[idx + 1])
-                    out_p.parent.mkdir(parents=True, exist_ok=True)
-                    out_p.write_bytes(b"RIFF" + b"\x00" * 150000)
-            return 0
 
         # Arka plan thread ile onay döngüsünü simüle et
         def sinyal_gonderici():
@@ -213,25 +203,10 @@ class TestOtomatikFilm(unittest.TestCase):
         t = threading.Thread(target=sinyal_gonderici, daemon=True)
         t.start()
 
-        with patch("subprocess.Popen") as mock_popen, \
+        motor = SahteMotor()
+        with patch("subprocess.Popen", motor), \
              patch("otomatik_film.klipleri_birlestir", return_value=True), \
-             patch("otomatik_film.son_kare_cikar", return_value=True):
-
-            # subprocess yerine doğrudan sahte video üreticiyi bağlayalım
-            # calistir_senaryo içindeki _surec_kostur'u mocklamak için Popen returncode=0 yapalım
-            class FakeProc:
-                returncode = 0
-                def poll(self):
-                    # Sahne dizinine sahte video yaz
-                    for sahne_folder in film_dir.glob("sahne_*"):
-                        v = sahne_folder / "video.avi"
-                        if not v.is_file():
-                            v.write_bytes(b"RIFF" + b"\x00" * 150000)
-                    return 0
-                def wait(self, timeout=None):
-                    return 0
-
-            mock_popen.return_value = FakeProc()
+             patch("otomatik_film.son_kare_cikar", sahte_son_kare):
 
             fake_mp4 = film_dir / "test_birlesik.mp4"
             fake_mp4.write_bytes(b"FAKE_MP4_CONTENT")
@@ -252,6 +227,11 @@ class TestOtomatikFilm(unittest.TestCase):
             durum_son = json.loads(durum_file.read_text(encoding="utf-8"))
             self.assertEqual(durum_son["durum"], "tamamlandi")
             self.assertTrue(durum_son.get("onayli_mod"))
+            self.assertEqual(len(motor.cekimler), 3)
+            # Begenilmeyen cekim silinmez, saklanir.
+            eski = film_dir / "sahne_1" / "cekimler" / "1"
+            self.assertEqual((eski / "istem.txt").read_text(encoding="utf-8"), "Sahne 1 istemi")
+            self.assertTrue((eski / "video.avi").is_file())
 
     def test_sahne_hata_teshis_kapi_red(self):
         sahne_dir = self.temp_dir / "sahne_teshis_test"
@@ -261,8 +241,8 @@ class TestOtomatikFilm(unittest.TestCase):
 
         teshis = otomatik_film.sahne_hata_teshis(sahne_dir, ret=5)
         self.assertEqual(teshis["tur"], "KAPI_RED")
-        self.assertIn("1.72", teshis["aciklama"])
-        self.assertIn("Onaylı mod", teshis["cozum"])
+        self.assertEqual(teshis["aciklama"], "Görüntü denetiminden geçmedi. Görüntü fazla gürültülü (1,7; sınır 1,5).")
+        self.assertIn("İzleyip karar verin.", teshis["cozum"])
 
     def test_onayli_mod_kapi_red_toleransi(self):
         import threading
@@ -306,27 +286,9 @@ class TestOtomatikFilm(unittest.TestCase):
         t = threading.Thread(target=onayla_arka_plan, daemon=True)
         t.start()
 
-        with patch("subprocess.Popen") as mock_popen, \
+        with patch("subprocess.Popen", SahteMotor(["red", "tamam"])), \
              patch("otomatik_film.klipleri_birlestir", return_value=True), \
-             patch("otomatik_film.son_kare_cikar", return_value=True):
-
-            class FakeProcExit5:
-                # Sahne 1 için Exit 5 (KAPI RED) döner, Sahne 2 için 0 döner
-                cagri = 0
-                returncode = 5
-
-                def poll(self):
-                    # Sahne dizinine sahte video yaz
-                    for sahne_folder in film_dir.glob("sahne_*"):
-                        v = sahne_folder / "video.avi"
-                        if not v.is_file():
-                            v.write_bytes(b"RIFF" + b"\x00" * 150000)
-                    return self.returncode
-
-                def wait(self, timeout=None):
-                    return self.returncode
-
-            mock_popen.return_value = FakeProcExit5()
+             patch("otomatik_film.son_kare_cikar", sahte_son_kare):
 
             fake_mp4 = film_dir / "test_kapi_red_birlesik.mp4"
             fake_mp4.write_bytes(b"FAKE_MP4_CONTENT")
@@ -375,6 +337,58 @@ class TestOtomatikFilm(unittest.TestCase):
         ok_card = otomatik_film.baslik_karti_png_olustur("BÖLÜM 1", "Kayıp Mektup (ÇŞĞİÖÜ)", card_png, 640, 384)
         self.assertTrue(ok_card)
         self.assertTrue(card_png.is_file() and card_png.stat().st_size > 0)
+
+    def test_resume_onayli_mod_hazir_sahne_onay_beklemez(self):
+        import threading
+        import time
+        from unittest.mock import patch
+
+        film_dir = self.temp_dir / "film_resume_test"
+        s1_dir = film_dir / "sahne_1"
+        s1_dir.mkdir(parents=True, exist_ok=True)
+        (s1_dir / "video.avi").write_bytes(b"RIFF" + b"\x00" * 150000)
+        (s1_dir / "devir_kare_1.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+
+        sen = {
+            "baslik": "Resume Test",
+            "onayli_mod": True,
+            "sahneler": [
+                {"sahne": 1, "istem": "Sahne 1 hazir", "kare": 209},
+                {"sahne": 2, "istem": "Sahne 2 uretilecek", "kare": 192},
+            ],
+        }
+        seen_approvals = []
+
+        def onayla():
+            durum_file = film_dir / "film_durum.json"
+            for _ in range(40):
+                time.sleep(0.08)
+                if not durum_file.is_file():
+                    continue
+                try:
+                    d = json.loads(durum_file.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                if d.get("durum") == "onay_bekliyor":
+                    seen_approvals.append(d.get("bekleyen_sahne"))
+                    (film_dir / "onay.signal").write_text("APPROVE", encoding="ascii")
+                    if d.get("bekleyen_sahne") == 2:
+                        break
+
+        t = threading.Thread(target=onayla, daemon=True)
+        t.start()
+
+        motor = SahteMotor()
+        with patch("subprocess.Popen", motor), \
+             patch("otomatik_film.klipleri_birlestir", return_value=True), \
+             patch("otomatik_film.son_kare_cikar", sahte_son_kare):
+            out_mp4 = film_dir / "resume_birlesik.mp4"
+            out_mp4.write_bytes(b"MP4")
+            ok, _, err = otomatik_film.calistir_senaryo(sen, film_dir=film_dir, cikti_film=out_mp4, onayli_mod=True)
+            t.join(timeout=3)
+            self.assertTrue(ok, err)
+            self.assertEqual(seen_approvals, [2], f"Hazır Sahne 1 onay beklememeliydi, görülen: {seen_approvals}")
+            self.assertEqual(len(motor.cekimler), 1)
 
 
 if __name__ == "__main__":

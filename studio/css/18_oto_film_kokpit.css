@@ -1,403 +1,59 @@
-/* VideoTurko Studio — Otomatik film kokpiti ve sahne kartları
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* ==========================================================================
-   19. OTOMATIK FILM / STORYBOARD 2026 BENTO DUAL COCKPIT
-   ========================================================================== */
-.auto-film-progress-box {
-  background: rgba(10, 15, 29, 0.95);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(16, 185, 129, 0.28);
-  border-radius: var(--radius-xl, 14px);
-  padding: 18px 20px;
-  margin-bottom: 20px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
-  position: relative;
+/* VideoTurko Studio: Film alanı, orta bölme (ne izleniyor, bekleme şeridi, filmin eylemleri) */
+
+/* Kararlar sağ altta, indirme ortada altta verilir: bildirim onları örtmesin, görüntünün üstünde çıksın */
+@media (min-width: 901px) {
+  body:has(.calisma.active[data-alan="film"]) .bildirimler {
+    top: 104px;
+    right: calc(340px + var(--a-4));
+    bottom: auto;
+  }
+}
+
+.film-izlenen {
+  min-width: 0;
   overflow: hidden;
-  animation: fadeIn 0.3s ease;
-}
-
-.auto-film-progress-box::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, transparent 0%, var(--accent-cyan) 30%, #cfd3da 70%, transparent 100%);
-  opacity: 0.85;
-}
-
-.film-cockpit-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-
-.film-cockpit-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 240px;
-}
-
-.film-cockpit-title-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.film-title-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.film-progress-text {
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff;
-  margin: 0;
-  letter-spacing: -0.01em;
-}
-
-.film-live-step-info {
-  font-size: 11px;
-  color: var(--text-muted, #94a3b8);
-  font-family: var(--font-mono, monospace);
-}
-
-.film-live-pill {
-  background: var(--accent-cyan, #10b981);
-  color: #000;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 3px 10px;
-  border-radius: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  box-shadow: none;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.film-cockpit-badges {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+/* Altı adım: istem, altı örnekleme adımı, yazma, denetim. Genişlikler ölçülen sürelerin payı. */
+#filmBeklemeSerit {
+  grid-template-columns: minmax(48px, 77fr) repeat(6, minmax(0, 27fr)) minmax(84px, 34fr) minmax(56px, 14fr);
 }
 
-.film-tele-pill {
-  font-size: 11px;
-  font-family: var(--font-mono, monospace);
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary, #cbd5e1);
+#filmBeklemeSerit > :nth-child(11) {      /* "Görüntü" adı altı adımın altında durur */
+  grid-column: span 6;
+}
+
+.film-gunluk-dugme {
+  margin: 0 calc(-1 * var(--a-2)) 0 auto;
+}
+
+.film-film-eylem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a-1);
+}
+
+/* Cetvelin sonundaki "40 sn" iki satıra bölünmesin */
+.film-orta .serit-sn {
   white-space: nowrap;
 }
 
-.film-tele-pill.eta-pill {
-  color: var(--accent-cyan, #10b981);
-  border-color: rgba(16, 185, 129, 0.25);
-  background: rgba(16, 185, 129, 0.06);
+#filmOzetYazi {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.film-pct-badge {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.4);
-  border-radius: 10px;
-  padding: 4px 12px;
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-  box-shadow: none;
+.film-orta > .goruntu-eylem {
+  flex-wrap: nowrap;
 }
 
-.film-pct-badge .pct-num {
-  font-size: 22px;
-  font-weight: 800;
-  font-family: var(--font-mono, monospace);
-  color: var(--accent-cyan, #10b981);
+.film-film-eylem {
+  flex: none;
 }
-
-.film-pct-badge .pct-sym {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--accent-emerald, #10b981);
-}
-
-/* Film Dual Cockpit Items */
-.film-dual-cockpit {
-  margin-top: 4px;
-  margin-bottom: 8px;
-}
-
-.film-bar-overall {
-  border-left: 3px solid var(--accent-cyan) !important;
-}
-
-.film-bar-step {
-  border-left: 3px solid #cfd3da !important;
-}
-
-/* Pipeline Tracker Connected Flow */
-.film-pipeline-tracker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.08);
-}
-
-.pipeline-step-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #94a3b8;
-  transition: all 0.25s ease;
-}
-
-.pipeline-step-item:hover {
-  border-color: rgba(255, 255, 255, 0.18);
-  transform: translateY(-1px);
-}
-
-.pipeline-step-item.done {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.4);
-  color: #34d399;
-  box-shadow: none;
-}
-
-.pipeline-step-item.active {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: var(--accent-cyan);
-  color: #fff;
-  box-shadow: none;
-  animation: pulseCyan 1.5s infinite;
-}
-
-.pipeline-step-item.pending {
-  background: rgba(255, 255, 255, 0.02);
-  border-color: rgba(255, 255, 255, 0.05);
-  color: #64748b;
-}
-
-/* ==========================================================================
-   2026 SINEMATIK SANAL ZAMAN CIZGISI, SMPTE TIMECODE VE 4-DILIM RADARI
-   ========================================================================== */
-
-/* Canlı Nöral Spektrum Dalgası (Equalizer) */
-
-/* Sanal Film Zaman Çizgisi ve Oynatma Kafası */
-
-/* 4-Zaman Dilimi Radarı */
-
-/* Film 4'lü Bento Kart Şeridi */
-
-.auto-film-scenes-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.film-scene-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 14px;
-  transition: all 0.2s ease;
-}
-.film-scene-card:hover {
-  border-color: rgba(255, 255, 255, 0.15);
-}
-.film-scene-card.active {
-  border-color: var(--accent-cyan);
-  box-shadow: none;
-}
-.film-scene-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.film-scene-header-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.film-scene-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 4px;
-}
-.badge-first-scene {
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8eaee;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-.badge-chain-scene {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
-}
-.badge-cut-scene {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-}
-.badge-fade-scene {
-  background: rgba(255, 255, 255, 0.075);
-  color: #e8eaee;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-.film-scene-select-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.film-scene-connection-select {
-  background: #0d1117;
-  color: #e2e8f0;
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  border-radius: var(--radius-sm);
-  padding: 3px 8px;
-  font-size: 11px;
-  font-family: inherit;
-  cursor: pointer;
-  outline: none;
-  transition: all 0.2s ease;
-}
-.film-scene-connection-select:hover,
-.film-scene-connection-select:focus {
-  border-color: var(--accent-cyan);
-  box-shadow: none;
-}
-.film-scene-frames-info {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.film-scene-textarea {
-  width: 100%;
-  background: #0d1117;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 10px;
-  font-size: 12px;
-  color: #c9d1d9;
-  font-family: inherit;
-  resize: vertical;
-  line-height: 1.5;
-}
-.film-scene-textarea:focus {
-  outline: none;
-  border-color: var(--accent-cyan);
-}
-
-.film-live-step-info {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-cyan);
-  background: rgba(16, 185, 129, 0.08);
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(16, 185, 129, 0.2);
-}
-.auto-film-error-card {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  margin-top: 12px;
-  margin-bottom: 12px;
-  box-shadow: none;
-}
-.error-card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #ef4444;
-  margin-bottom: 6px;
-}
-.error-desc {
-  font-size: 12px;
-  color: #fca5a5;
-  margin: 0 0 10px;
-  line-height: 1.5;
-}
-.error-solution-box {
-  background: rgba(0, 0, 0, 0.35);
-  border-left: 3px solid #10b981;
-  padding: 9px 12px;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-.solution-heading {
-  font-size: 11px;
-  color: #10b981;
-  display: block;
-  margin-bottom: 4px;
-}
-.solution-text {
-  font-size: 12px;
-  color: #e5e7eb;
-  margin: 0;
-  white-space: pre-line;
-  line-height: 1.4;
-}
-.film-log-section {
-  margin-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  padding-top: 12px;
-}
-.film-log-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.film-log-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.film-log-icon {
-  font-size: 13px;
-}
-.film-log-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.auto-film-terminal-box {
-  background: #05070d;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-  max-height: 170px;
-  overflow-y: auto;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
-}
-.auto-film-terminal-output {
-  margin: 0;
-  font-family: var(--font-mono, monospace);
-  font-size: 11px;
-  line-height: 1.45;
-  color: #34d399;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-

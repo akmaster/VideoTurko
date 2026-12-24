@@ -1,8 +1,3 @@
-/**
- * VideoTurko Studio UI — Application Logic
- * Pure ES6+ vanilla JavaScript (Zero CDN dependencies)
- */
-
 // Açılış (boot): asıl kod studio/js/ dosyalarındadır ve index.html'de bu dosyadan önce yüklenir.
 // Bu dinleyici yalnız ilk kurulumu yapar; sıra ve kurallar için bkz. studio/MODULLER.md.
 document.addEventListener('DOMContentLoaded', () => {
@@ -12,6 +7,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // 4. INITIALIZATION & SETUP
   // =========================================================================
+  initCalismaAlanlari();
+  initDurum();
+  initMenuler();
+  initPencereler();
+  initKopyala();
+  initGorseller();
+  initOynaticilar();
   initFrameSelector();
   initFpsSelector();
   initPresetButtons();
@@ -25,23 +27,24 @@ document.addEventListener('DOMContentLoaded', () => {
   initStrengthControls();
   initChainingAndSnapshot();
   initFpsBoostEvents();
-  initTabs();
+  initGoruntuAlani();
   initTerminalTools();
   initModal();
-  initCharacterModal();
+  initCharacterMenu();
   initQueue();
   initStoryboard();
   initAutoFilm();
   initEnhanceModal();
   initCollageStudio();
+  initKutuphane();
   initNotifications();
   initTurboMode();
   initMemoryCleaner();
   initPromptGuideModal();
   initAdvancedPanel();
-  initAudioHubCollapse();
   initVideoProfiles();
   initGalleryTools();
+  initBolutluler();
 
   // Load saved state or default (saves are ignored until this has run, so the
   // init calls above cannot overwrite the stored inputs with empty defaults)
@@ -49,13 +52,10 @@ document.addEventListener('DOMContentLoaded', () => {
   state.persistReady = true;
   savePersistedInputs();
   updateTimeSliceLabels();
-  
-  // Status check & initial data fetch
-  fetchStatus();
-  fetchCharacters();
-  fetchQueue();
-  setInterval(fetchStatus, 8000);
-  setInterval(fetchQueue, 4000);
-  fetchRuns();
+  initKaydiricilar();
+  uretAyarDegisti();
 
+  initNabiz();
+  fetchCharacters();
+  fetchRuns();
 });

@@ -1,375 +1,301 @@
-// VideoTurko Studio — 6a. Qwen istem iyileştirme modalı
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 6a. İstemi yerel senaryo modeliyle İngilizceye çevirme
+// Pencereyi Üret, film sahnesi, onay ekranı ve toplu sahne çevirisi kullanır:
+//   openAiPromptModal({ type: 'main' })
+//   openAiPromptModal({ type: 'scene', index, textarea, frameRef, frames, label })   sonuç textarea.value'ya ve sahneye yazılır
+//   openAiPromptModal({ type: 'approval', frameRef, frames, label })                 sonuç #approvalPromptInput'a yazılır
+//   openAiPromptModal({ type: 'batch_scenes' })                                      dolu bütün sahneler sırayla çevrilir
+
+  // Pencereyi kapatan düğmeler ve pencerenin dışı. İçeride başlayan bir seçim dışarıda biterse kapanmaz.
+  function pencereyiBagla(pencere, ...dugmeler) {
+    if (!pencere) return;
+    const kapat = () => { pencere.style.display = 'none'; };
+    dugmeler.forEach(d => { if (d) d.addEventListener('click', kapat); });
+    let disaridaBasti = false;
+    pencere.addEventListener('pointerdown', (e) => { disaridaBasti = e.target === pencere; });
+    pencere.addEventListener('click', (e) => { if (disaridaBasti && e.target === pencere) kapat(); });
+  }
+
   // =========================================================================
-  // 6a. QWEN 2.5 7B AI PROMPT ENHANCE & TRANSLATE MODAL (MULTI-MODE)
+  // 6a.1 SON SEÇİMLER
   // =========================================================================
   function loadAiPromptPrefs() {
     try {
-      const raw = localStorage.getItem('vt_ai_prompt_prefs');
-      if (!raw) return;
-      const prefs = JSON.parse(raw);
-      if (prefs.modelVariant === 'censored' || prefs.modelVariant === 'uncensored') {
-        state.aiModelVariant = prefs.modelVariant;
-      }
-      if (prefs.mode && AI_MODE_LABELS[prefs.mode]) state.aiPromptMode = prefs.mode;
-      if (prefs.frameRef) state.aiPromptFrameRef = prefs.frameRef;
-      if (prefs.style) state.aiPromptStyle = prefs.style;
-      if (typeof prefs.includeAudio === 'boolean') state.aiPromptIncludeAudio = prefs.includeAudio;
-    } catch (_) {}
+      const p = JSON.parse(localStorage.getItem('vt_ai_prompt_prefs') || 'null');
+      if (!p) return;
+      if (p.modelVariant === 'censored' || p.modelVariant === 'uncensored') state.aiModelVariant = p.modelVariant;
+      // Eski kayıtta "Video" varsayılandı ve metni baştan yazıyordu: çeviri düğmesi artık birebir başlar
+      if (p.surum === 2 && p.mode && AI_MODE_LABELS[p.mode]) state.aiPromptMode = p.mode;
+      if (p.frameRef) state.aiPromptFrameRef = p.frameRef;
+      if (p.style) state.aiPromptStyle = p.style;
+      if (typeof p.includeAudio === 'boolean') state.aiPromptIncludeAudio = p.includeAudio;
+    } catch (e) { /* bozuk kayıt: varsayılanlar */ }
   }
 
   function saveAiPromptPrefs() {
     try {
       localStorage.setItem('vt_ai_prompt_prefs', JSON.stringify({
+        surum: 2,
         modelVariant: state.aiModelVariant,
         mode: state.aiPromptMode,
         frameRef: state.aiPromptFrameRef,
         style: state.aiPromptStyle,
         includeAudio: state.aiPromptIncludeAudio,
       }));
-    } catch (_) {}
+    } catch (e) { /* depolama kapalı */ }
   }
 
-  function formatAiEnhanceBtnLabel() {
-    const base = AI_MODE_LABELS[state.aiPromptMode] || '✨ TR ➔ Sinematik EN ▾';
-    if (state.aiModelVariant === 'uncensored') {
-      return base.replace(/^[^\s]+/, '🔓');
-    }
-    return base;
+  // =========================================================================
+  // 6a.2 PENCERE
+  // =========================================================================
+  function initAiPromptModalListeners() {
+    loadAiPromptPrefs();
+    const sec = (secici, is) => document.querySelectorAll(secici).forEach(btn => btn.addEventListener('click', () => { is(btn.dataset); syncAiPromptModalControls(); }));
+    sec('#aiModelVariantGrid [data-ai-variant]', d => { state.aiModelVariant = d.aiVariant === 'uncensored' ? 'uncensored' : 'censored'; });
+    sec('#aiModeGrid [data-ai-mode]', d => {
+      state.aiPromptMode = d.aiMode || 'cinematic';
+      if (state.aiPromptMode === 'translate_only') state.aiPromptIncludeAudio = false;
+      else if (state.aiPromptMode !== 'photo') state.aiPromptIncludeAudio = true;
+      if (state.aiPromptMode === 'realistic_raw' && state.aiPromptStyle === 'auto') state.aiPromptStyle = 'zero_fx';
+    });
+    sec('#aiFrameRefGrid [data-ai-ref]', d => { state.aiPromptFrameRef = d.aiRef || 'none'; });
+    const stil = document.getElementById('aiVisualStyleGrid');
+    if (stil) stil.addEventListener('change', () => { state.aiPromptStyle = stil.value || 'auto'; });
+    if (el.chkAiIncludeAudio) el.chkAiIncludeAudio.addEventListener('change', () => { state.aiPromptIncludeAudio = el.chkAiIncludeAudio.checked; });
+    pencereyiBagla(el.aiPromptModal, el.btnCloseAiPromptModal, el.btnCancelAiPromptModal);
+    if (el.btnConfirmAiEnhance) el.btnConfirmAiEnhance.addEventListener('click', enhancePromptWithQwen);
   }
 
   function syncAiPromptModalControls() {
-    document.querySelectorAll('#aiModelVariantGrid .btn-ai-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.aiVariant === state.aiModelVariant);
-    });
+    const isaretle = (secici, alan, deger) => document.querySelectorAll(secici).forEach(b => b.classList.toggle('active', b.dataset[alan] === deger));
+    isaretle('#aiModelVariantGrid [data-ai-variant]', 'aiVariant', state.aiModelVariant);
+    isaretle('#aiModeGrid [data-ai-mode]', 'aiMode', state.aiPromptMode);
+    isaretle('#aiFrameRefGrid [data-ai-ref]', 'aiRef', state.aiPromptFrameRef);
+    const stil = document.getElementById('aiVisualStyleGrid');
+    if (stil) stil.value = state.aiPromptStyle;
 
-    document.querySelectorAll('#aiModeGrid .btn-ai-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.aiMode === state.aiPromptMode);
-    });
-    document.querySelectorAll('#aiFrameRefGrid .btn-ai-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.aiRef === state.aiPromptFrameRef);
-    });
-    document.querySelectorAll('#aiVisualStyleGrid .btn-ai-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.aiStyle === state.aiPromptStyle);
-    });
-
-    const isPhoto = state.aiPromptMode === 'photo';
-    if (el.aiFrameRefGroup) {
-      el.aiFrameRefGroup.classList.toggle('ai-group-disabled', isPhoto);
-    }
-    if (el.aiAudioToggleRow) {
-      el.aiAudioToggleRow.classList.toggle('ai-group-disabled', isPhoto);
-    }
-    if (el.chkAiIncludeAudio) {
-      el.chkAiIncludeAudio.disabled = isPhoto;
-      el.chkAiIncludeAudio.checked = isPhoto ? false : Boolean(state.aiPromptIncludeAudio);
-    }
-    if (el.btnAiEnhanceText) {
-      el.btnAiEnhanceText.textContent = formatAiEnhanceBtnLabel();
-    }
+    // Fotoğraf isteminde referans kare ve ses yoktur; toplu çeviride referansı her sahnenin bağlantısı belirler
+    const foto = state.aiPromptMode === 'photo';
+    const toplu = !!state.aiPromptTarget && state.aiPromptTarget.type === 'batch_scenes';
+    const birebir = state.aiPromptMode === 'translate_only';      // hiçbir şey eklenmez: ekleme ayarları gizlenir
+    if (el.aiFrameRefGroup) el.aiFrameRefGroup.hidden = foto || toplu || birebir;
+    if (el.aiAudioToggleRow) el.aiAudioToggleRow.hidden = foto || birebir;
+    if (stil && typeof stil.closest === 'function' && stil.closest('.ayar')) stil.closest('.ayar').hidden = birebir;
+    if (el.chkAiIncludeAudio) el.chkAiIncludeAudio.checked = !foto && Boolean(state.aiPromptIncludeAudio);
   }
 
-  function openAiPromptModal(customTarget = null) {
+  function openAiPromptModal(hedef = null) {
     loadAiPromptPrefs();
-    const target = (customTarget && customTarget.type) ? customTarget : { type: 'main' };
+    const target = hedef && hedef.type ? hedef : { type: 'main' };
     state.aiPromptTarget = target;
+    const toplu = target.type === 'batch_scenes';
+    const kaynakAlani = el.aiModalSourceInput && typeof el.aiModalSourceInput.closest === 'function' ? el.aiModalSourceInput.closest('.alan') : null;
+    if (kaynakAlani) kaynakAlani.style.display = toplu ? 'none' : '';
+    const baslik = document.getElementById('aiPromptBaslik');
+    if (baslik) baslik.textContent = toplu ? 'Sahneleri İngilizceye çevir' : (target.label ? `İngilizceye çevir: ${target.label}` : 'İngilizceye çevir');
+    if (el.btnConfirmAiEnhanceText) el.btnConfirmAiEnhanceText.textContent = toplu ? 'Hepsini çevir' : 'Çevir';
+    ceviriHatasi('');
 
-    const sourceGroup = (el.aiModalSourceInput && typeof el.aiModalSourceInput.closest === 'function')
-      ? el.aiModalSourceInput.closest('.form-group')
-      : null;
-    if (target.type === 'batch_scenes') {
-      if (sourceGroup) sourceGroup.style.display = 'none';
-      if (el.aiFrameRefGroup) el.aiFrameRefGroup.classList.add('ai-group-disabled');
-      if (el.aiFrameRefHint) {
-        el.aiFrameRefHint.textContent = 'Her sahnenin bağlantı türüne göre (Metin / -InitImg) otomatik seçilir';
-      }
-      if (el.btnConfirmAiEnhanceText) {
-        el.btnConfirmAiEnhanceText.textContent = '✨ Tüm Sahneleri Sırayla Çevir';
-      }
-    } else {
-      if (sourceGroup) sourceGroup.style.display = '';
-      if (el.btnConfirmAiEnhanceText) {
-        el.btnConfirmAiEnhanceText.textContent = '✨ Dönüştür ve Uygula';
-      }
-      if (el.aiModalSourceInput) {
-        if (target.type === 'scene') {
-          el.aiModalSourceInput.value = target.textarea ? target.textarea.value : (state.autoFilmScenes[target.index]?.prompt || '');
-        } else if (target.type === 'approval') {
-          el.aiModalSourceInput.value = el.approvalPromptInput ? el.approvalPromptInput.value : '';
-        } else {
-          el.aiModalSourceInput.value = el.promptInput ? el.promptInput.value : '';
-        }
-      }
-
-      if (target.type === 'scene' || target.type === 'approval') {
-        state.aiPromptFrameRef = target.frameRef || 'none';
-        if (el.aiFrameRefHint) {
-          el.aiFrameRefHint.textContent = `🎬 ${target.label || 'Sahne'} (${state.aiPromptFrameRef === 'init_only' ? '-InitImg Zincir' : 'Metinden'}) için ayarlandı`;
-        }
-      } else if (state.initImgPath && state.endImgPath) {
-        state.aiPromptFrameRef = 'flf_both';
-        if (el.aiFrameRefHint) el.aiFrameRefHint.textContent = '💡 İlk ve Son Kare görselleri algılandı (FLF)';
-      } else if (state.initImgPath) {
-        state.aiPromptFrameRef = 'init_only';
-        if (el.aiFrameRefHint) el.aiFrameRefHint.textContent = '💡 İlk Kare görseli algılandı (-InitImg)';
-      } else if (state.endImgPath) {
-        state.aiPromptFrameRef = 'end_only';
-        if (el.aiFrameRefHint) el.aiFrameRefHint.textContent = '💡 Son Kare görseli algılandı (-EndImg)';
-      } else if (el.aiFrameRefHint) {
-        el.aiFrameRefHint.textContent = 'Birebir Çeviri dahil tüm video modlarıyla çalışır';
-      }
+    if (!toplu && el.aiModalSourceInput) {
+      el.aiModalSourceInput.value = target.type === 'scene'
+        ? (target.textarea ? target.textarea.value : ((state.autoFilmScenes[target.index] || {}).prompt || ''))
+        : (target.type === 'approval' ? (el.approvalPromptInput ? el.approvalPromptInput.value : '') : el.promptInput.value);
+      if (el.aiModalSourceInput.removeAttribute) vtAlanHatasi(el.aiModalSourceInput, '');
+      referansiSec(target);
     }
-
     syncAiPromptModalControls();
-    if (target.type === 'batch_scenes' && el.aiFrameRefGroup) {
-      el.aiFrameRefGroup.classList.add('ai-group-disabled');
+    senaryoModeliDurumu();
+    if (!el.aiPromptModal) return;
+    el.aiPromptModal.style.display = 'flex';
+    // Odak bir an sonra taşınır: pencere kapanınca dönülecek düğme önce kaydedilir (js/00_arayuz vtPencereDegisti)
+    setTimeout(() => {
+      if (!toplu && el.aiModalSourceInput && !el.aiModalSourceInput.value.trim()) el.aiModalSourceInput.focus();
+      else if (el.btnConfirmAiEnhance) el.btnConfirmAiEnhance.focus();
+    }, 0);
+  }
+
+  // Yüklü kareye göre referans seçilir, neden seçildiği altında yazar
+  function referansiSec(target) {
+    let ipucu = '';
+    if (target.type === 'scene' || target.type === 'approval') {
+      state.aiPromptFrameRef = target.frameRef || 'none';
+      if (state.aiPromptFrameRef === 'init_only') ipucu = 'Bu sahne bir kareden başlıyor.';
+    } else if (state.mode !== 'photo' && (state.initImgPath || state.endImgPath)) {
+      state.aiPromptFrameRef = state.initImgPath && state.endImgPath ? 'flf_both' : (state.initImgPath ? 'init_only' : 'end_only');
+      ipucu = 'Yüklediğiniz kareye göre seçildi.';
+    } else {
+      state.aiPromptFrameRef = 'none';
     }
-    if (el.aiPromptModal) {
-      el.aiPromptModal.style.display = 'flex';
-      if (target.type !== 'batch_scenes' && el.aiModalSourceInput && !el.aiModalSourceInput.value.trim()) {
-        el.aiModalSourceInput.focus();
-      } else if (el.btnConfirmAiEnhance) {
-        el.btnConfirmAiEnhance.focus();
-      }
+    if (state.mode === 'photo' && target.type === 'main' && state.aiPromptMode !== 'translate_only') state.aiPromptMode = 'photo';
+    if (el.aiFrameRefHint) {
+      el.aiFrameRefHint.textContent = ipucu;
+      el.aiFrameRefHint.hidden = !ipucu;
     }
   }
 
   function closeAiPromptModal() {
-    if (el.aiPromptModal) {
-      el.aiPromptModal.style.display = 'none';
-    }
+    if (el.aiPromptModal) el.aiPromptModal.style.display = 'none';
   }
 
-  function initAiPromptModalListeners() {
-    loadAiPromptPrefs();
-    if (el.btnAiEnhanceText) {
-      el.btnAiEnhanceText.textContent = formatAiEnhanceBtnLabel();
-    }
-
-    document.querySelectorAll('#aiModelVariantGrid .btn-ai-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.aiModelVariant = btn.dataset.aiVariant === 'uncensored' ? 'uncensored' : 'censored';
-        syncAiPromptModalControls();
-      });
+  // Kurulu olmayan senaryo modeli seçilemez
+  async function senaryoModeliDurumu() {
+    let v = null;
+    try {
+      const res = await fetch('/api/prompt/status');
+      v = res.ok ? (await res.json()).variants : null;
+    } catch (e) { v = null; }
+    if (!v) return;
+    const yok = (ad) => !!v[ad] && v[ad].ready === false;
+    document.querySelectorAll('#aiModelVariantGrid [data-ai-variant]').forEach(b => {
+      b.disabled = yok(b.dataset.aiVariant);
+      b.title = b.disabled ? 'Kurulu değil' : '';
     });
-
-    document.querySelectorAll('#aiModeGrid .btn-ai-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.aiPromptMode = btn.dataset.aiMode || 'cinematic';
-        if (state.aiPromptMode === 'translate_only') {
-          state.aiPromptIncludeAudio = false;
-        } else if (state.aiPromptMode !== 'photo') {
-          state.aiPromptIncludeAudio = true;
-        }
-        if (state.aiPromptMode === 'realistic_raw' && state.aiPromptStyle === 'auto') {
-          state.aiPromptStyle = 'zero_fx';
-        }
-        syncAiPromptModalControls();
-      });
-    });
-
-    document.querySelectorAll('#aiFrameRefGrid .btn-ai-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.aiPromptFrameRef = btn.dataset.aiRef || 'none';
-        syncAiPromptModalControls();
-      });
-    });
-
-    document.querySelectorAll('#aiVisualStyleGrid .btn-ai-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.aiPromptStyle = btn.dataset.aiStyle || 'auto';
-        syncAiPromptModalControls();
-      });
-    });
-
-    if (el.chkAiIncludeAudio) {
-      el.chkAiIncludeAudio.addEventListener('change', () => {
-        state.aiPromptIncludeAudio = el.chkAiIncludeAudio.checked;
-      });
+    const hic = yok('censored') && yok('uncensored');
+    if (yok(state.aiModelVariant) && !hic) {
+      state.aiModelVariant = state.aiModelVariant === 'censored' ? 'uncensored' : 'censored';
+      syncAiPromptModalControls();
     }
+    ceviriDurumu.modelYok = hic;
+    if (el.aiModelVariantHint) {
+      el.aiModelVariantHint.hidden = !hic;
+      // Çevir düğmesi kapanınca odak ortada kalmasın: sıradaki iş komutu kopyalamak
+      if (hic && document.activeElement === el.btnConfirmAiEnhance) el.aiModelVariantHint.querySelector('button').focus();
+    }
+    ceviriDugmesi();
+  }
 
-    if (el.btnCloseAiPromptModal) {
-      el.btnCloseAiPromptModal.addEventListener('click', closeAiPromptModal);
+  // =========================================================================
+  // 6a.3 ÇEVİR
+  // =========================================================================
+  function ceviriHatasi(metin) {
+    const kutu = document.getElementById('aiCeviriHatasi');
+    const yer = document.getElementById('aiCeviriHataMetni');
+    if (kutu) kutu.hidden = !metin;
+    if (yer) yer.textContent = metin;
+  }
+
+  // Çevir düğmesi iki durumda kapalıdır: çeviri sürerken ve senaryo modeli kurulu değilken
+  const ceviriDurumu = { suruyor: false, modelYok: false };
+
+  function ceviriDugmesi() {
+    if (el.btnConfirmAiEnhance) el.btnConfirmAiEnhance.disabled = ceviriDurumu.suruyor || ceviriDurumu.modelYok;
+  }
+
+  function ceviriSuruyor(metin) {
+    const doner = document.getElementById('aiCeviriDoner');
+    if (doner) doner.hidden = !metin;
+    ceviriDurumu.suruyor = !!metin;
+    ceviriDugmesi();
+    if (el.btnConfirmAiEnhanceText) {
+      const toplu = state.aiPromptTarget && state.aiPromptTarget.type === 'batch_scenes';
+      el.btnConfirmAiEnhanceText.textContent = metin || (toplu ? 'Hepsini çevir' : 'Çevir');
     }
-    if (el.btnCancelAiPromptModal) {
-      el.btnCancelAiPromptModal.addEventListener('click', closeAiPromptModal);
-    }
-    if (el.aiPromptModal) {
-      el.aiPromptModal.addEventListener('click', (e) => {
-        if (e.target === el.aiPromptModal) closeAiPromptModal();
+    if (el.btnAiEnhancePrompt) el.btnAiEnhancePrompt.disabled = !!metin;
+    if (el.btnAiEnhanceText) el.btnAiEnhanceText.textContent = metin ? 'Çevriliyor' : 'İngilizceye çevir';
+  }
+
+  // Tek istem çevirir; hata kullanıcıya söylenecek cümleyle gelir
+  async function istemiCevir(istem, ek) {
+    let res;
+    let data = {};
+    try {
+      res = await fetch('/api/prompt/enhance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({
+          prompt: istem,
+          model_variant: state.aiModelVariant || 'censored',
+          visual_style: state.aiPromptStyle,
+        }, ek)),
       });
+      data = await res.json();
+    } catch (e) {
+      throw new Error('Sunucuya ulaşılamıyor. Birkaç saniye sonra yeniden deneyin.');
     }
-    if (el.btnConfirmAiEnhance) {
-      el.btnConfirmAiEnhance.addEventListener('click', enhancePromptWithQwen);
-    }
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && el.aiPromptModal && el.aiPromptModal.style.display !== 'none') {
-        closeAiPromptModal();
-      }
-    });
+    if (res.ok && data.success && data.enhanced_prompt) return data.enhanced_prompt;
+    appendLog(`Hata: çeviri yapılamadı: ${data.error || `HTTP ${res.status}`}`);
+    if (res.status === 409) throw new Error('Üretim sürerken çeviri yapılamaz, bitince deneyin.');
+    if (/bulunamad|hazirla/i.test(data.error || '')) throw new Error('Senaryo modeli kurulu değil.');
+    throw new Error('Çeviri yapılamadı. İstemi kısaltıp yeniden deneyin.');
   }
 
   async function enhancePromptWithQwen() {
     const target = state.aiPromptTarget || { type: 'main' };
     saveAiPromptPrefs();
+    ceviriHatasi('');
+    if (target.type === 'batch_scenes') return sahneleriCevir();
 
-    const confirmBtn = el.btnConfirmAiEnhance;
-    const confirmText = el.btnConfirmAiEnhanceText;
-    const toolbarBtn = el.btnAiEnhancePrompt;
-    const toolbarText = el.btnAiEnhanceText;
-    const originalConfirmLabel = confirmText ? confirmText.textContent : '✨ Dönüştür ve Uygula';
-    const originalToolbarLabel = formatAiEnhanceBtnLabel();
-    const charNote = el.autoFilmCharacterNote ? el.autoFilmCharacterNote.value.trim() : '';
-
-    // Toplu sahne sırası (VRAM güvenli sıralı döngü)
-    if (target.type === 'batch_scenes') {
-      const scenes = state.autoFilmScenes || [];
-      const nonEmptyIndices = scenes
-        .map((sc, i) => ((sc.prompt || '').trim() ? i : -1))
-        .filter((i) => i !== -1);
-      if (nonEmptyIndices.length === 0) {
-        showFloatingToast('İstem Gerekli', 'Çevrilecek dolu bir sahne kutusu bulunamadı.', 'error');
-        return;
-      }
-
-      const activeMode = state.aiPromptMode === 'photo' ? 'slices' : state.aiPromptMode;
-      let updatedCount = 0;
-      try {
-        if (confirmBtn) confirmBtn.disabled = true;
-        if (el.btnAutoFilmBatchEnhance) el.btnAutoFilmBatchEnhance.disabled = true;
-
-        for (let step = 0; step < nonEmptyIndices.length; step++) {
-          const idx = nonEmptyIndices[step];
-          const sc = scenes[idx];
-          const isChain = idx > 0 && sc.baglanti === 'zincir';
-          const scFrames = sc.frames || (isChain ? 192 : 209);
-          if (confirmText) {
-            confirmText.textContent = `⏳ Sahne ${idx + 1} (${step + 1}/${nonEmptyIndices.length})...`;
-          }
-
-          const resp = await fetch('/api/prompt/enhance', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              prompt: sc.prompt.trim(),
-              model_variant: state.aiModelVariant || 'censored',
-              mode: activeMode,
-              frame_ref: isChain ? 'init_only' : 'none',
-              visual_style: state.aiPromptStyle,
-              include_audio: state.aiPromptIncludeAudio,
-              frames: scFrames,
-              character_context: charNote,
-            }),
-          });
-          const data = await resp.json();
-          if (!resp.ok || !data.success) {
-            showFloatingToast(
-              `Sahne ${idx + 1} Durdu`,
-              data.error || 'Çeviri sırasında hata oluştu.',
-              resp.status === 409 ? 'warning' : 'error',
-              6000
-            );
-            return;
-          }
-          sc.prompt = data.enhanced_prompt;
-          updatedCount += 1;
-          try {
-            localStorage.setItem('vt_auto_film_scenes', JSON.stringify(state.autoFilmScenes));
-          } catch (_) {}
-          if (typeof el.btnAutoFilmBatchEnhance?.dispatchEvent === 'function' && el.autoFilmScenesList) {
-            const taList = el.autoFilmScenesList.querySelectorAll('.film-scene-textarea');
-            if (taList[idx]) taList[idx].value = sc.prompt;
-          }
-        }
-
-        closeAiPromptModal();
-        showFloatingToast(
-          '✨ Tüm Sahneler Hazır',
-          `${updatedCount} sahne sırayla İngilizceye çevrildi ve VRAM sıfırlandı.`,
-          'success',
-          5000
-        );
-      } catch (err) {
-        showFloatingToast('Bağlantı Hatası', 'Sunucu ile iletişim kurulamadı: ' + err.message, 'error');
-      } finally {
-        if (confirmBtn) confirmBtn.disabled = false;
-        if (confirmText) confirmText.textContent = originalConfirmLabel;
-        if (el.btnAutoFilmBatchEnhance) el.btnAutoFilmBatchEnhance.disabled = false;
-      }
-      return;
-    }
-
-    const sourceEl = el.aiModalSourceInput || el.promptInput;
-    const prompt = sourceEl ? sourceEl.value.trim() : '';
-    if (!prompt) {
-      showFloatingToast('İstem Gerekli', 'Lütfen dönüştürmek veya zenginleştirmek istediğiniz Türkçe sahne fikrini girin.', 'error');
-      if (sourceEl) sourceEl.focus();
-      return;
-    }
-
-    const reqFrames = target.frames || state.frames || 209;
-    const reqCharCtx = (target.type === 'scene' || target.type === 'approval') ? charNote : '';
-
+    const istem = el.aiModalSourceInput.value.trim();
+    if (!istem) return vtAlanHatasi(el.aiModalSourceInput, 'İstem boş. Çevrilecek metni yazın.');
+    const foto = state.aiPromptMode === 'photo';
+    ceviriSuruyor('Çevriliyor');
     try {
-      if (confirmBtn) confirmBtn.disabled = true;
-      if (confirmText) confirmText.textContent = '⏳ Qwen 2.5 İşliyor...';
-      if (toolbarBtn) toolbarBtn.disabled = true;
-      if (toolbarText) toolbarText.textContent = '⏳ Qwen 2.5 İşliyor...';
-
-      const resp = await fetch('/api/prompt/enhance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: prompt,
-          model_variant: state.aiModelVariant || 'censored',
-          mode: state.aiPromptMode,
-          frame_ref: state.aiPromptMode === 'photo' ? 'none' : state.aiPromptFrameRef,
-          visual_style: state.aiPromptStyle,
-          include_audio: state.aiPromptMode === 'photo' ? false : state.aiPromptIncludeAudio,
-          frames: reqFrames,
-          character_context: reqCharCtx,
-        }),
+      const sonuc = await istemiCevir(istem, {
+        mode: state.aiPromptMode,
+        frame_ref: foto ? 'none' : state.aiPromptFrameRef,
+        include_audio: !foto && state.aiPromptIncludeAudio,
+        frames: target.frames || state.frames || 209,
+        character_context: target.type === 'main' ? '' : karakterNotu(),
       });
-
-      const data = await resp.json();
-
-      if (!resp.ok || !data.success) {
-        const errMsg = data.error || 'Dönüştürme işlemi tamamlanamadı.';
-        showFloatingToast('Dönüştürme Uyarısı', errMsg, resp.status === 409 ? 'warning' : 'error', 6000);
-        return;
+      if (target.type === 'scene' && state.autoFilmScenes[target.index]) {
+        state.autoFilmScenes[target.index].prompt = sonuc;
+        if (target.textarea) target.textarea.value = sonuc;
+        filmSahneleriniSakla();
+      } else if (target.type === 'approval' && el.approvalPromptInput) {
+        el.approvalPromptInput.value = sonuc;
+      } else {
+        istemiDegistir(sonuc, 'İstem çevrildi.');
       }
-
-      const enhanced = data.enhanced_prompt;
-      if (enhanced) {
-        if (target.type === 'scene' && state.autoFilmScenes[target.index]) {
-          state.autoFilmScenes[target.index].prompt = enhanced;
-          if (target.textarea) target.textarea.value = enhanced;
-          try {
-            localStorage.setItem('vt_auto_film_scenes', JSON.stringify(state.autoFilmScenes));
-          } catch (_) {}
-        } else if (target.type === 'approval' && el.approvalPromptInput) {
-          el.approvalPromptInput.value = enhanced;
-        } else if (el.promptInput) {
-          el.promptInput.value = enhanced;
-          updatePromptCounters();
-          savePersistedInputs();
-        }
-        closeAiPromptModal();
-
-        showFloatingToast(
-          '✨ İngilizce İstem Hazır',
-          `${target.label ? target.label + ' için ' : ''}${data.duration ? data.duration + 's içinde ' : ''}hazırlandı ve uygulandı. VRAM sıfırlandı.`,
-          'success',
-          5000
-        );
-      }
-    } catch (err) {
-      showFloatingToast('Bağlantı Hatası', 'Sunucu ile iletişim kurulamadı: ' + err.message, 'error');
+      closeAiPromptModal();
+    } catch (e) {
+      ceviriPencereAcikMi() ? ceviriHatasi(e.message) : vtBildir(e.message, 'dikkat');
     } finally {
-      if (confirmBtn) confirmBtn.disabled = false;
-      if (confirmText) confirmText.textContent = originalConfirmLabel;
-      if (toolbarBtn) toolbarBtn.disabled = false;
-      if (toolbarText) toolbarText.textContent = originalToolbarLabel;
+      ceviriSuruyor('');
     }
   }
 
+  // Sahneler sırayla: senaryo modeli kart belleğini tek başına kullanır
+  async function sahneleriCevir() {
+    const sahneler = state.autoFilmScenes || [];
+    const dolu = sahneler.map((s, i) => ((s.prompt || '').trim() ? i : -1)).filter(i => i !== -1);
+    if (!dolu.length) return ceviriHatasi('Sahnelerin istemi boş. Önce istemleri yazın.');
+    if (el.btnAutoFilmBatchEnhance) el.btnAutoFilmBatchEnhance.disabled = true;
+    let sira = 0;
+    try {
+      for (const i of dolu) {
+        sira += 1;
+        const s = sahneler[i];
+        const zincir = i > 0 && s.baglanti === 'zincir';
+        ceviriSuruyor(`Sahne ${i + 1} çevriliyor (${sira}/${dolu.length})`);
+        s.prompt = await istemiCevir(s.prompt.trim(), {
+          mode: state.aiPromptMode === 'photo' ? 'slices' : state.aiPromptMode,
+          frame_ref: zincir ? 'init_only' : 'none',
+          include_audio: state.aiPromptIncludeAudio,
+          frames: s.frames || (zincir ? 192 : 209),
+          character_context: karakterNotu(),
+        });
+        filmSahneleriniSakla();
+        const alan = el.autoFilmScenesList && el.autoFilmScenesList.querySelectorAll('.film-scene-textarea')[i];
+        if (alan) alan.value = s.prompt;
+      }
+      closeAiPromptModal();
+      vtBildir(`${dolu.length} sahnenin istemi çevrildi.`, 'hazir');
+    } catch (e) {
+      const metin = `Sahne ${dolu[sira - 1] + 1} çevrilemedi. ${e.message}`;
+      ceviriPencereAcikMi() ? ceviriHatasi(metin) : vtBildir(metin, 'dikkat');
+    } finally {
+      ceviriSuruyor('');
+      if (el.btnAutoFilmBatchEnhance) el.btnAutoFilmBatchEnhance.disabled = false;
+    }
+  }
+
+  function ceviriPencereAcikMi() {
+    return !!el.aiPromptModal && el.aiPromptModal.style.display !== 'none';
+  }
+
+  function karakterNotu() {
+    return el.autoFilmCharacterNote ? el.autoFilmCharacterNote.value.trim() : '';
+  }
+
+  function filmSahneleriniSakla() {
+    try { localStorage.setItem('vt_auto_film_scenes', JSON.stringify(state.autoFilmScenes)); } catch (e) { /* depolama dolu */ }
+  }

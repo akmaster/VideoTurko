@@ -11,7 +11,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import uuid
 import wave
@@ -192,7 +191,7 @@ def handle_post_audio_generate(handler: Any, srv_mod: Any) -> None:
     is_async = bool(body.get("async", False))
 
     def _execute(progress_cb=None) -> tuple[bool, dict | None, str | None]:
-        with tempfile.TemporaryDirectory(prefix="vt_aud_") as tmp_dir:
+        with tempfile.TemporaryDirectory(prefix="vt_aud_", ignore_cleanup_errors=True) as tmp_dir:
             tmp = Path(tmp_dir)
             tts_wav = tmp / "tts.wav"
             sfx_wav = tmp / "sfx.wav"
@@ -227,7 +226,7 @@ def handle_post_audio_generate(handler: Any, srv_mod: Any) -> None:
                             "-af", f"asetrate={actual_sr}*{sr_factor:.4f},aresample={actual_sr},atempo={tempo_fix:.4f}",
                             str(pitched_wav.resolve()),
                         ]
-                        pr = subprocess.run(p_cmd, capture_output=True, text=True, timeout=60, creationflags=CF)
+                        pr = subprocess.run(p_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, creationflags=CF)
                         if pr.returncode == 0 and pitched_wav.is_file():
                             tts_wav = pitched_wav
                 else:
@@ -262,7 +261,7 @@ def handle_post_audio_generate(handler: Any, srv_mod: Any) -> None:
                                 "-af", f"asetrate={actual_sr}*{sr_factor:.4f},aresample={actual_sr},atempo={tempo_fix:.4f}",
                                 str(seg_pitched.resolve()),
                             ]
-                            pr = subprocess.run(p_cmd, capture_output=True, text=True, timeout=60, creationflags=CF)
+                            pr = subprocess.run(p_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, creationflags=CF)
                             if pr.returncode == 0 and seg_pitched.is_file():
                                 final_seg = seg_pitched
                         line_wavs.append(final_seg)
@@ -275,7 +274,7 @@ def handle_post_audio_generate(handler: Any, srv_mod: Any) -> None:
                         filter_labels.append(f"[{idx_lw}:a]")
                     concat_filter = f"{''.join(filter_labels)}concat=n={len(line_wavs)}:v=0:a=1[aout]"
                     c_cmd = [ffmpeg_bin, "-y"] + filter_inputs + ["-filter_complex", concat_filter, "-map", "[aout]", str(tts_wav.resolve())]
-                    pr_c = subprocess.run(c_cmd, capture_output=True, text=True, timeout=60, creationflags=CF)
+                    pr_c = subprocess.run(c_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, creationflags=CF)
                     if pr_c.returncode != 0 or not tts_wav.is_file():
                         return False, None, f"Diyalog birleştirme hatası: {(pr_c.stderr or '')[-300:]}"
 
@@ -318,7 +317,7 @@ def handle_post_audio_generate(handler: Any, srv_mod: Any) -> None:
                 cmd.extend(["-filter_complex", ";".join(flt_parts), "-map", "0:v:0", "-map", "[aout]"])
 
             cmd.extend(["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out_path.resolve())])
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=300, creationflags=CF)
+            res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, creationflags=CF)
             if res.returncode != 0 or not out_path.is_file():
                 return False, None, f"FFmpeg ses birleştirme hatası: {(res.stderr or '')[-300:]}"
 
@@ -361,11 +360,12 @@ def handle_post_audio_generate(handler: Any, srv_mod: Any) -> None:
                         t["status"] = "error"
                         t["error"] = err or "Ses üretimi başarısız"
 
-        threading.Thread(target=_worker, daemon=True).start()
+        srv_mod.surec.sonislem_baslat(task_id, _worker)
         handler.send_json({"success": True, "async": True, "task_id": task_id})
         return
 
-    ok, res_d, err = _execute()
+    with srv_mod.surec.sonislem_kartta(True):
+        ok, res_d, err = _execute()
     if not ok or not res_d:
         handler.send_error_json(err or "Ses üretimi başarısız", 500)
         return

@@ -1,14 +1,17 @@
-/* VideoTurko Studio — stil dizini.
+/* VideoTurko Studio: stil dizini.
    Kurallar css/ klasöründeki parçalardadır ve bu listedeki sırayla uygulanır (cascade sırası).
    Yeni bir parça eklerken sırasını düşünerek buraya ekleyin; bkz. studio/MODULLER.md */
 @import url("css/01_temel.css");
 @import url("css/02_girdiler.css");
 @import url("css/03_kontroller.css");
+@import url("css/03_liste.css");
 @import url("css/04_eylemler.css");
 @import url("css/05_monitor.css");
+@import url("css/05_serit.css");
 @import url("css/06_terminal.css");
 @import url("css/07_galeri.css");
 @import url("css/08_mod_foto.css");
+@import url("css/08_uret.css");
 @import url("css/09_kuyruk_karakter.css");
 @import url("css/10_storyboard.css");
 @import url("css/11_iyilestir_ai.css");
@@ -28,3 +31,6 @@
 @import url("css/25_foto_kontroller.css");
 @import url("css/26_sade_katman.css");
 @import url("css/27_sakin_katman.css");
+@import url("css/28_film_serit.css");
+@import url("css/29_hiz.css");
+@import url("css/30_kutuphane.css");

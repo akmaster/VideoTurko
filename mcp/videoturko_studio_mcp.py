@@ -13,7 +13,8 @@ Kapsam (kisaca):
   son islem : stitch_clips, enhance_video, fps_boost, edit_video, add_audio, audio_status, postprocess_status
   dudak senk: lipsync_models_status, lipsync_generate, lipsync_batch, lipsync_job_status, lipsync_cancel, lipsync_list
   yapay zeka: prompt_status, enhance_prompt, generate_film_script
-  film      : film_start, film_status, film_list, film_action, film_cancel
+  film      : film_start, film_status, film_list, film_action, film_cancel, film_takes, film_retake,
+              film_take_select
   kutuphane : characters_list/save/delete, presets_list/save/delete
   mini dizi : series_list, series_get, series_create, series_update, series_delete, series_cast_save,
               series_cast_delete, series_blueprint, series_translate, series_episode_script,
@@ -561,9 +562,10 @@ def media_url(path: str) -> dict:
 # Son islem
 # ---------------------------------------------------------------------------
 @mcp.tool()
-def stitch_clips(clips: list[str]) -> dict:
-    """2-50 klibi sirayla tek MP4'te birlestirir (runs/montaj/). Yollar runs/ ya da girdi/ altinda."""
-    return _post("/api/stitch_clips", {"clips": clips}, timeout=1800)
+def stitch_clips(clips: list[str], ses_esitle: bool = True, gecis: str = "kesme") -> dict:
+    """2-50 klibi sirayla tek MP4'te birlestirir (runs/montaj/). Yollar runs/ ya da girdi/ altinda.
+    ses_esitle: kliplerin ses duzeyini esitler. gecis: 'kesme' (sert) | 'erime' (yumusak)."""
+    return _post("/api/stitch_clips", {"clips": clips, "ses_esitle": ses_esitle, "gecis": gecis}, timeout=1800)
 
 
 @mcp.tool()
@@ -633,7 +635,7 @@ def postprocess_status(task_id: str) -> dict:
 def _studio_gpu_busy() -> bool:
     try:
         st = _get("/api/status")
-        return bool(isinstance(st, dict) and (st.get("active_job") or st.get("active_film_id")))
+        return bool(isinstance(st, dict) and (st.get("mesgul") or st.get("active_job") or st.get("active_film_id")))
     except Exception:
         return False
 
@@ -773,8 +775,10 @@ def generate_film_script(story: str, scene_count: int = 3, connection_mode: str 
 def film_start(scenes: list[dict], title: str = "Otomatik Film", approval_mode: bool = False,
                single_process: bool = True, width: int = 640, height: int = 384, seed: int = 42, fps: int = 24) -> dict:
     """1-20 sahnelik filmi arka planda uretir ve birlestirir. Her sahne: {"prompt": str, "name": str,
-    "frames": int (17k+5), "baglanti": "metin"|"zincir"|"kesme"|"erime"}. 'zincir' onceki klibin son karesinden
-    devam eder (en fazla 192 kare). approval_mode=True: her sahneden sonra film_action ile onay beklenir."""
+    "frames": int (17k+5), "baglanti": "metin"|"zincir"|"kesme"|"erime"}; istege bagli "seed", "init_img", "end_img".
+    'zincir' onceki klibin son karesinden devam eder (en fazla 192 kare). Istemi, tohumu ve ayarlari daha once cekilmis bir
+    sahneyle ayni olan sahne yeniden uretilmez; yeni goruntu icin tohumu degistirin.
+    approval_mode=True: her sahneden sonra film_action ile onay beklenir."""
     return _post("/api/film/start", {"scenes": scenes, "title": title, "approval_mode": approval_mode,
                                      "single_process": single_process, "width": width, "height": height,
                                      "seed": seed, "fps": fps})
@@ -793,16 +797,38 @@ def film_list() -> dict:
 
 
 @mcp.tool()
-def film_action(film_id: str, action: str, prompt: str = "") -> dict:
-    """Onayli modda: 'approve' (sahneyi kabul et, devam), 'retry' (istege gore yeni prompt ile sahneyi yeniden uret),
-    'stitch' (onaylanmis sahnelerle montaj). Onay kararini kullaniciya birakin."""
-    return _post("/api/film/action", _clean({"film_id": film_id, "action": action, "prompt": prompt}))
+def film_action(film_id: str, action: str, prompt: str = "", seed: int | None = None) -> dict:
+    """Onayli modda: 'approve' (sahneyi kabul et, devam), 'retry' (istege gore yeni prompt ve seed ile sahneyi yeniden
+    uret; onceki cekim saklanir), 'stitch' (onaylanmis sahnelerle montaj). Onay kararini kullaniciya birakin."""
+    return _post("/api/film/action", _clean({"film_id": film_id, "action": action, "prompt": prompt, "seed": seed}))
 
 
 @mcp.tool()
 def film_cancel(film_id: str = "") -> dict:
     """Film isini durdurur."""
     return _post("/api/film/cancel", _clean({"film_id": film_id}), timeout=120)
+
+
+@mcp.tool()
+def film_takes(film_id: str) -> dict:
+    """Filmin sahneleri, her sahnenin saklanan cekimleri (no, tohum, istem, video; etkin = filmde olan) ve onceki surumler."""
+    return _get("/api/film/takes", film_id=film_id)
+
+
+@mcp.tool()
+def film_retake(film_id: str, scene: int, prompt: str = "", seed: int | None = None, scope: str = "yalniz") -> dict:
+    """Biten filmde bir sahneyi yeniden ceker ve filmi yeniden birlestirir. Onceki cekim ve film silinmez, saklanir.
+    prompt bos = istem ayni; seed yok = yeni tohum. scope: 'yalniz' (bu sahne) | 'bagli' (ondan devam eden sahneler de) |
+    'uc_kilitli' (sahnenin son karesi korunur, sonraki sahne oldugu gibi kalir). film_status ile izleyin; sonuc
+    son_islem alanindadir."""
+    return _post("/api/film/retake", _clean({"film_id": film_id, "sahne": scene, "istem": prompt, "tohum": seed,
+                                             "kapsam": scope}))
+
+
+@mcp.tool()
+def film_take_select(film_id: str, scene: int, take: int) -> dict:
+    """film_takes'te gorunen saklanmis bir cekimi filme alir ve filmi yeniden birlestirir (ekran karti kullanmaz)."""
+    return _post("/api/film/take_select", {"film_id": film_id, "sahne": scene, "cekim": take})
 
 
 # ---------------------------------------------------------------------------
@@ -929,7 +955,7 @@ def series_cast_delete(series_id: str, asset_id: str) -> dict:
 @mcp.tool()
 def series_translate(text: str, kind: str = "video_prompt", series_id: str = "") -> dict:
     """Turkce metni dizinin LLM ayariyla Ingilizce isteme cevirir (kind: video_prompt|hero_image|cast_identity)."""
-    return _post("/api/series/translate_prompt", _clean({"text": text, "kind": kind, "series_id": series_id}),
+    return _post("/api/series/translate_prompt", _clean({"text": text, "kind": kind, "series_id": series_id, "requested": True}),
                  timeout=600)
 
 

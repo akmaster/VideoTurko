@@ -1,0 +1,117 @@
+        <!-- Karakter alanı: sekmeler (karakter, kıyafet, mekân, nesne, çekim stili); solda kayıtlar, ortada tür ağacı ve alanlar, sağda fotoğraflar (js/31_kutuphane*.js) -->
+        <div id="kutuphaneKap">
+          <div class="masa kutuphane-masa" id="kutuphaneMasasi">
+
+            <div class="bolme kutuphane-sol">
+              <div class="bolme-bas">
+                <h2 id="kutupBaslik">Karakterler</h2>
+                <button type="button" class="dugme dugme-sessiz dugme-simge" id="btnKutupYeni" aria-label="Yeni" title="Yeni"><svg class="ikon" aria-hidden="true"><use href="#ik-ekle"></use></svg></button>
+              </div>
+              <div class="bolme-govde">
+                <div class="liste" id="kutupListe"></div>
+                <p class="bos" id="kutupListeBos" hidden></p>
+              </div>
+            </div>
+
+            <div class="bolme kutuphane-orta">
+              <div class="bolme-bas sekme-bas kutuphane-sekmeler">
+                <div class="sekmeler" role="tablist" aria-label="Karakter alanı" id="kutupSekmeler"></div>
+                <span class="arac-bosluk"></span>
+                <span class="alan-ipucu" id="kutupDoluluk"></span>
+                <button type="button" class="dugme dugme-sessiz dugme-simge" popovertarget="kutupMenu" aria-label="Kayıt işlemleri" title="Kayıt işlemleri" aria-expanded="false"><svg class="ikon" aria-hidden="true"><use href="#ik-uc-nokta"></use></svg></button>
+                <button type="button" class="dugme" id="btnKutupKaydet">Kaydet</button>
+              </div>
+              <div class="kutuphane-ust">
+                <div class="anlat">
+                  <label class="gizli-yazi" for="kutupAnlat">Kısa açıklama</label>
+                  <textarea class="girdi" id="kutupAnlat" rows="1" maxlength="600"></textarea>
+                  <button type="button" class="dugme dugme-acik dugme-buyuk" id="btnKutupDoldur">Alanları doldur</button>
+                </div>
+                <div class="agac-yol" id="kutupYol"><strong id="kutupYolu"></strong><button type="button" class="dugme dugme-dar dugme-sessiz" id="btnKutupAgac" aria-expanded="false" aria-controls="kutupAgac">Değiştir</button><span class="arac-bosluk"></span><span class="alan-ipucu" id="kutupKilitOzeti"></span></div>
+              </div>
+              <div class="agac" id="kutupAgac" hidden></div>
+              <div class="bolme-govde" id="kutupGovde">
+                <div class="kutuphane-form">
+                  <nav class="bolum-listesi" id="kutupBolumler" aria-label="Özellik bölümleri"></nav>
+                  <div class="alanlar" id="kutupAlanlar"></div>
+                </div>
+              </div>
+              <div class="menu" id="kutupMenu" popover aria-label="Kayıt işlemleri">
+                <button type="button" class="menu-oge" id="btnKutupKopya"><svg class="ikon" aria-hidden="true"><use href="#ik-kopyala"></use></svg>Çoğalt</button>
+                <button type="button" class="menu-oge" id="btnKutupSil"><svg class="ikon" aria-hidden="true"><use href="#ik-sil"></use></svg>Sil</button>
+              </div>
+            </div>
+
+            <div class="bolme kutuphane-sag">
+              <div class="bolme-govde" id="kutupYan">
+                <button type="button" class="portre" id="kutupPortre" aria-label="Fotoğrafı büyüt"></button>
+                <div class="acilar" id="kutupAcilar" role="group" aria-label="Açılar"></div>
+                <div class="aci-eylem" id="kutupAciEylem">
+                  <button type="button" class="dugme dugme-dar" id="btnKutupFotoKoy" title="Dosya seçin ya da görseli Ctrl+V ile yapıştırın">Kendi fotoğrafımı koy</button>
+                  <button type="button" class="dugme dugme-dar dugme-sessiz" id="btnKutupFotoCikar">Çıkar</button>
+                  <input type="file" id="kutupFotoDosya" accept="image/png,image/jpeg,image/webp" hidden>
+                </div>
+                <div class="alan aci-adi" id="kutupAciAdi">
+                  <label class="alan-etiket" for="kutupAciSec">Bu fotoğrafın açısı</label>
+                  <select class="secim" id="kutupAciSec"></select>
+                </div>
+                <p class="alan-ipucu riza-metni kutuphane-not" id="kutupRiza">Yalnız kendi fotoğrafınızı ya da açıkça izin veren kişilerin fotoğrafını kullanın.</p>
+
+                <section class="bolum" id="kutupYollar">
+                  <div class="bolum-bas"><h3 class="bolum-baslik">Açılar birden çekilirken</h3></div>
+                  <label class="kutu"><input type="radio" name="kutupYol" value="hizli" checked> <span>Hızlı <small id="kutupHizliNotu"></small></span></label>
+                  <label class="kutu"><input type="radio" name="kutupYol" value="koru"> <span>Aynı kalsın <small id="kutupKoruNotu"></small></span></label>
+                </section>
+
+                <section class="bolum" id="kutupGiyim" hidden>
+                  <div class="bolum-bas"><h3 class="bolum-baslik" id="kutupGiyimBaslik">Kıyafet</h3></div>
+                  <div class="giydir">
+                    <select class="secim" id="kutupGiyimSec" aria-labelledby="kutupGiyimBaslik"></select>
+                    <button type="button" class="dugme" id="btnKutupGiydir">Giydir</button>
+                  </div>
+                  <p class="alan-ipucu" id="kutupGiyimNotu"></p>
+                  <div class="acilar" id="kutupGiyenler" role="group" aria-label="Bu kıyafeti giyen karakterler" hidden></div>
+                </section>
+
+                <section class="bolum" id="kutupSes" hidden>
+                  <div class="bolum-bas"><h3 class="bolum-baslik">Karakterin sesi</h3></div>
+                  <div class="giydir">
+                    <span id="kutupSesOzeti"></span>
+                    <button type="button" class="dugme" id="btnKutupSes">Ses ver</button>
+                  </div>
+                </section>
+
+                <section class="bolum">
+                  <div class="bolum-bas">
+                    <h3 class="bolum-baslik"><label for="kutupTarif">İngilizce tarif</label></h3>
+                    <button type="button" class="dugme dugme-dar dugme-sessiz" id="btnKutupTarifAlanlar" hidden>Alanlardan yaz</button>
+                    <button type="button" class="dugme dugme-dar dugme-sessiz" id="btnKutupCevir" hidden>Çevir</button>
+                    <button type="button" class="dugme dugme-dar dugme-sessiz" data-kopyala="#kutupTarif">Kopyala</button>
+                  </div>
+                  <textarea class="girdi" id="kutupTarif" rows="5" maxlength="4000" spellcheck="false"></textarea>
+                  <p class="alan-ipucu" id="kutupTarifNotu"></p>
+                </section>
+              </div>
+
+              <div class="bolme-ayak">
+                <div class="kutuphane-is" id="kutupIs" hidden>
+                  <p role="status"><strong id="kutupIsNe"></strong> <span id="kutupIsGecen"></span></p>
+                  <div class="ilerleme" id="kutupIsCizgi" aria-hidden="true"><span></span></div>
+                  <button type="button" class="dugme dugme-buyuk dugme-tam" id="btnKutupDurdur"><svg class="ikon" aria-hidden="true"><use href="#ik-dur"></use></svg><span>Durdur</span></button>
+                </div>
+                <button type="button" class="dugme-ana dugme-buyuk dugme-tam" id="btnKutupCek"></button>
+                <p class="alan-ipucu" id="kutupTekNotu" hidden></p>
+                <div class="arac" id="kutupTopluCek" hidden>
+                  <button type="button" class="dugme" id="btnKutupEksik" hidden></button>
+                  <button type="button" class="dugme" id="btnKutupHepsi"></button>
+                </div>
+                <div class="arac">
+                  <button type="button" class="dugme" id="btnKutupUret">Üret'te kullan</button>
+                  <button type="button" class="dugme" id="btnKutupDizi">Diziye ekle</button>
+                  <button type="button" class="dugme" id="btnKutupFilm">Filme uygula</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>

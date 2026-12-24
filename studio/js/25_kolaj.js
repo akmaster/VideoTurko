@@ -1,372 +1,356 @@
-// VideoTurko Studio — 15.5. Kolaj stüdyosu
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 25. Kolaj: 2-4 görseli tek karede birleştirir; sonuç ilk kare, son kare ya da PNG olur
+// Ekrandaki tuval kaydedilecek görüntünün kendisidir. Görseller baştan dizilir: biri çıkınca arkadakiler öne kayar.
+
+  const KOLAJ_YERI = 4;
+  const kolaj = { kaydediyor: false, hata: '' };
+  const kolajDugumu = (id) => document.getElementById(id);
+  const kolajSayisi = () => state.collageImages.filter(Boolean).length;
+  const kolajOlcuMetni = () => `${state.collageWidth}x${state.collageHeight}`;
+
   // =========================================================================
-  // 15.5. COLLAGE & SPLIT-SCREEN STUDIO (Resimleri Birleştirme)
+  // 25.1 YERLEŞİM VE ÇİZİM
   // =========================================================================
-  function initCollageStudio() {
-    if (el.btnOpenCollageModal) {
-      el.btnOpenCollageModal.addEventListener('click', () => {
-        if (el.collageModal) el.collageModal.style.display = 'flex';
-        renderCollageCanvas();
-      });
-    }
-
-    if (el.btnCloseCollageModal) {
-      el.btnCloseCollageModal.addEventListener('click', () => {
-        if (el.collageModal) el.collageModal.style.display = 'none';
-      });
-    }
-
-    if (el.btnCancelCollageModal) {
-      el.btnCancelCollageModal.addEventListener('click', () => {
-        if (el.collageModal) el.collageModal.style.display = 'none';
-      });
-    }
-
-    // Clear all slots
-    if (el.btnClearCollageSlots) {
-      el.btnClearCollageSlots.addEventListener('click', () => {
-        for (let i = 0; i < 4; i++) {
-          clearCollageSlot(i);
-        }
-        renderCollageCanvas();
-      });
-    }
-
-    // Setup 4 Slots
-    for (let i = 0; i < 4; i++) {
-      setupCollageSlot(i);
-    }
-
-    const btnPasteCollage = document.getElementById('btnPasteCollageClipboard');
-    if (btnPasteCollage && window.vtImageClipboard) {
-      btnPasteCollage.addEventListener('click', (e) => {
-        e.preventDefault();
-        const emptyIdx = state.collageImages.findIndex((img) => !img);
-        window.vtImageClipboard.pasteToZone(`collage_${emptyIdx >= 0 ? emptyIdx : 0}`);
-      });
-    }
-
-    // Layout buttons
-    document.querySelectorAll('.btn-collage-layout').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.btn-collage-layout').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.collageLayout = btn.dataset.layout || 'horizontal';
-        renderCollageCanvas();
+  // Her görselin hücresi: [x, y, en, boy]. Kenarlar tam piksele oturur; aralık yokken görsellerin arasında çizgi kalmaz.
+  function kolajHucreleri(duzen, n, w, h, aralik) {
+    const satirlar = duzen === 'vertical' ? Array(n).fill(1) : (duzen === 'grid' && n > 2 ? [2, n - 2] : [n]);
+    const bol = (uzunluk, parca, i) => {
+      const p = (uzunluk - (parca - 1) * aralik) / parca;
+      const bas = Math.round(i * (p + aralik));
+      return [bas, Math.round(i * (p + aralik) + p) - bas];
+    };
+    return satirlar.flatMap((k, r) => {
+      const [y, boy] = bol(h, satirlar.length, r);
+      return Array.from({ length: k }, (_, i) => {
+        const [x, en] = bol(w, k, i);
+        return [x, y, en, boy];
       });
     });
-
-    // Resolution buttons
-    document.querySelectorAll('.btn-collage-res').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.btn-collage-res').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.collageWidth = parseInt(btn.dataset.w, 10);
-        state.collageHeight = parseInt(btn.dataset.h, 10);
-        if (el.collageDimBadge) {
-          el.collageDimBadge.textContent = `${state.collageWidth}×${state.collageHeight} px`;
-        }
-        renderCollageCanvas();
-      });
-    });
-
-    // Gap and Fit selects
-    if (el.collageGapSelect) {
-      el.collageGapSelect.addEventListener('change', () => {
-        state.collageGap = parseInt(el.collageGapSelect.value, 10);
-        renderCollageCanvas();
-      });
-    }
-
-    if (el.collageFitSelect) {
-      el.collageFitSelect.addEventListener('change', () => {
-        state.collageFit = el.collageFitSelect.value || 'cover';
-        renderCollageCanvas();
-      });
-    }
-
-    // Download PNG
-    if (el.btnDownloadCollage) {
-      el.btnDownloadCollage.addEventListener('click', () => {
-        if (!el.collageCanvas) return;
-        const a = document.createElement('a');
-        a.href = el.collageCanvas.toDataURL('image/png');
-        a.download = `kolaj_${state.collageWidth}x${state.collageHeight}.png`;
-        a.click();
-      });
-    }
-
-    // Apply as Init Image
-    if (el.btnApplyCollageAsInit) {
-      el.btnApplyCollageAsInit.addEventListener('click', () => saveAndApplyCollage('init'));
-    }
-
-    // Apply as End Image
-    if (el.btnApplyCollageAsEnd) {
-      el.btnApplyCollageAsEnd.addEventListener('click', () => saveAndApplyCollage('end'));
-    }
   }
 
-  function setupCollageSlot(index) {
-    const dropzone = document.getElementById(`collageDropzone${index}`);
-    const fileInput = document.getElementById(`collageFileInput${index}`);
-    const removeBtn = document.querySelector(`[data-remove-slot="${index}"]`);
+  const kolajTuvalHucreleri = () => kolajHucreleri(state.collageLayout, kolajSayisi(), state.collageWidth, state.collageHeight, state.collageGap);
 
-    if (!dropzone || !fileInput) return;
+  // payX ve payY kırpmada dışarıda kalan piksel; kadraj 0 ile 1 arasında bu payın neresinden bakıldığıdır
+  function kolajYerlesimi(img, [x, y, en, boy]) {
+    const kirp = state.collageFit !== 'contain';
+    const oran = Math[kirp ? 'max' : 'min'](en / img.naturalWidth, boy / img.naturalHeight);
+    const [w, h] = [img.naturalWidth * oran, img.naturalHeight * oran];
+    const k = kirp ? img.vtKadraj : { x: 0.5, y: 0.5 };
+    return { x: x - (w - en) * k.x, y: y - (h - boy) * k.y, w, h, payX: kirp ? w - en : 0, payY: kirp ? h - boy : 0 };
+  }
 
-    dropzone.addEventListener('click', (e) => {
-      if (e.target !== removeBtn) {
-        fileInput.click();
-      }
+  function kolajCiz() {
+    const tuval = el.collageCanvas;
+    tuval.width = state.collageWidth;
+    tuval.height = state.collageHeight;
+    const ctx = tuval.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = 'black';
+    ctx.fillRect(0, 0, tuval.width, tuval.height);
+    kolajTuvalHucreleri().forEach((hucre, i) => {
+      const img = state.collageImages[i];
+      const y = kolajYerlesimi(img, hucre);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(...hucre);
+      ctx.clip();
+      ctx.drawImage(img, y.x, y.y, y.w, y.h);
+      ctx.restore();
     });
+  }
 
-    dropzone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
+  // =========================================================================
+  // 25.2 EKRAN
+  // =========================================================================
+  function kolajAyariOku() {
+    const sec = (ad) => (kolajDugumu('collageForm').querySelector(`input[name="${ad}"]:checked`) || {}).value;
+    const [w, h] = (/^\d+x\d+$/.test(sec('boyut')) ? sec('boyut') : `${state.width || 640}x${state.height || 384}`).split('x').map(Number);
+    Object.assign(state, {
+      collageLayout: sec('duzen') || 'horizontal',
+      collageGap: Number(sec('aralik') || 0),
+      collageFit: sec('sigdirma') || 'cover',
+      collageWidth: w,
+      collageHeight: h,
     });
+  }
 
-    dropzone.addEventListener('dragleave', () => {
-      dropzone.classList.remove('dragover');
-    });
+  function kolajYeriniYaz(i) {
+    const img = state.collageImages[i];
+    const yer = kolajDugumu(`collageDropzone${i}`);
+    const resim = kolajDugumu(`slotImg${i}`);
+    const olcu = img ? `${img.naturalWidth}x${img.naturalHeight}` : '';
+    yer.classList.toggle('dolu', !!img);
+    yer.draggable = !!img;
+    yer.title = img ? 'Ok tuşları kadrajı kaydırır, Shift ve ok sırasını değiştirir, Delete çıkarır.' : '';
+    yer.setAttribute('aria-label', img ? `Görsel ${i + 1}, ${olcu}. Değiştir` : `Görsel ${i + 1} seç`);
+    kolajDugumu(`slotEmpty${i}`).style.display = img ? 'none' : '';
+    kolajDugumu(`slotPreview${i}`).style.display = img ? 'block' : 'none';
+    kolajDugumu(`slotResTag${i}`).textContent = olcu;
+    if (!img) resim.removeAttribute('src');
+    else if (resim.getAttribute('src') !== img.src) resim.setAttribute('src', img.src);
+  }
 
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('dragover');
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        loadCollageSlotFile(index, e.dataTransfer.files[0]);
-      }
-    });
-
-    fileInput.addEventListener('change', () => {
-      if (fileInput.files && fileInput.files[0]) {
-        loadCollageSlotFile(index, fileInput.files[0]);
-      }
-    });
-
-    if (removeBtn) {
-      removeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        clearCollageSlot(index);
-        renderCollageCanvas();
-      });
+  function kolajYaz() {
+    kolajAyariOku();
+    const n = kolajSayisi();
+    const foto = state.mode === 'photo';
+    const sahne = kolajDugumu('kolajSahne').style;
+    if (sahne.setProperty) {
+      sahne.setProperty('--en', state.collageWidth);
+      sahne.setProperty('--boy', state.collageHeight);
     }
+    for (let i = 0; i < KOLAJ_YERI; i += 1) kolajYeriniYaz(i);
+    el.collageCanvas.hidden = !n;
+    el.collageCanvas.setAttribute('aria-label', `Kolajın ön izlemesi, ${n} görsel, ${kolajOlcuMetni()}`);
+    el.collageCanvasEmpty.hidden = !!n;
+    if (n) kolajCiz();
+
+    // Düzen simgeleri eklenen görsel sayısını ve seçilen boyutun yönünü gösterir
+    kolajDugumu('collageForm').querySelectorAll('.kolaj-simge').forEach((s) => {
+      const [w, h] = [state.collageWidth, state.collageHeight];
+      const duzen = s.dataset.duzen;
+      s.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      s.innerHTML = kolajHucreleri(duzen, duzen === 'grid' && n < 3 ? 4 : Math.max(2, n), w, h, Math.max(w, h) / 14)
+        .map(([x, y, en, boy]) => `<rect x="${x}" y="${y}" width="${en}" height="${boy}"/>`).join('');
+    });
+    kolajDugumu('kolajUretOlcu').textContent = `${state.width || 640}x${state.height || 384}`;
+    kolajDugumu('kolajKadrajNot').hidden = state.collageFit === 'contain';
+
+    el.btnClearCollageSlots.hidden = !n;
+    [el.btnDownloadCollage, el.btnApplyCollageAsInit, el.btnApplyCollageAsEnd].forEach((b) => { b.disabled = !n || kolaj.kaydediyor; });
+    el.btnApplyCollageAsEnd.hidden = foto;
+    el.btnApplyCollageAsInit.textContent = foto ? 'Başlangıç görseli yap' : 'İlk kare yap';
+    kolajDugumu('collageNot').textContent = kolaj.kaydediyor ? 'Kaydediliyor'
+      : (n ? `${n} görsel, ${kolajOlcuMetni()}${n === 1 ? '. Kolaj için bir tane daha ekleyin.' : ''}` : '');
+    const hata = kolajDugumu('collageHata');
+    hata.hidden = !kolaj.hata;
+    hata.innerHTML = kolaj.hata ? `${ikon('uyari')}<div><strong>Kolaj kaydedilemedi.</strong> ${vtKacis(kolaj.hata)}</div>` : '';
+  }
+
+  // =========================================================================
+  // 25.3 GÖRSELLER
+  // =========================================================================
+  function kolajGorseliOku(dosya) {
+    return new Promise((tamam, bozuk) => {
+      const okuyucu = new FileReader();
+      okuyucu.onerror = bozuk;
+      okuyucu.onload = (e) => {
+        const img = new Image();
+        img.onerror = bozuk;
+        img.onload = () => { img.vtKadraj = { x: 0.5, y: 0.5 }; tamam(img); };
+        img.src = e.target.result;
+      };
+      okuyucu.readAsDataURL(dosya);
+    });
+  }
+
+  // Dolu yere gelen görsel oradakinin yerine geçer, ötekiler sıradaki boş yerlere dizilir
+  async function kolajaEkle(i, dosyalar) {
+    let hedef = i;
+    let sorun = '';
+    for (const dosya of dosyalar) {
+      try {
+        const img = await kolajGorseliOku(dosya);
+        const yer = state.collageImages[hedef] ? hedef : state.collageImages.findIndex(x => !x);
+        hedef = -1;
+        if (yer < 0) { sorun = 'Kolaj en çok 4 görsel alır.'; break; }
+        state.collageImages[yer] = img;
+      } catch (_) {
+        sorun = 'Görsel eklenemedi. PNG, JPG ya da WEBP kullanın.';
+      }
+    }
+    kolajYaz();
+    if (sorun) vtBildir(sorun, 'dikkat');
+  }
+
+  function kolajdanCikar(i) {
+    state.collageImages.splice(i, 1);
+    state.collageImages.push(null);
+    kolajYaz();
+    kolajDugumu(`collageDropzone${i}`).focus();
+  }
+
+  function kolajdaTasi(i, j) {
+    if (i === j || !state.collageImages[i] || j < 0 || j >= KOLAJ_YERI) return;
+    const hedef = Math.min(j, kolajSayisi() - 1);
+    state.collageImages.splice(hedef, 0, ...state.collageImages.splice(i, 1));
+    kolajYaz();
+    kolajDugumu(`collageDropzone${hedef}`).focus();
+  }
+
+  // dx, dy: tuval pikseli. Görsel tutulup çekiliyormuş gibi kayar.
+  function kolajKadrajiKaydir(i, dx, dy) {
+    const img = state.collageImages[i];
+    const hucre = kolajTuvalHucreleri()[i];
+    if (!img || !hucre) return;
+    const { payX, payY } = kolajYerlesimi(img, hucre);
+    const kay = (k, d, pay) => (pay > 1 ? Math.min(1, Math.max(0, k - d / pay)) : k);
+    img.vtKadraj = { x: kay(img.vtKadraj.x, dx, payX), y: kay(img.vtKadraj.y, dy, payY) };
+    kolajCiz();
+  }
+
+  // =========================================================================
+  // 25.4 SÜRÜKLEME VE KLAVYE
+  // =========================================================================
+  const KOLAJ_TUR = 'application/x-vt-kolaj';
+
+  // birak(e): dosya ya da başka yerden çekilen görsel bırakılınca
+  function kolajBirakilir(dugum, birak) {
+    dugum.addEventListener('dragover', (e) => { e.preventDefault(); dugum.classList.add('dragover'); });
+    dugum.addEventListener('dragleave', (e) => { if (!dugum.contains(e.relatedTarget)) dugum.classList.remove('dragover'); });
+    dugum.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dugum.classList.remove('dragover');
+      birak(e.dataTransfer);
+    });
+  }
+
+  function kolajYeriKur(i) {
+    const yer = kolajDugumu(`collageDropzone${i}`);
+    const dosya = kolajDugumu(`collageFileInput${i}`);
+    const cikar = document.querySelector(`[data-remove-slot="${i}"]`);
+    if (!yer || !dosya) return;
+
+    yer.addEventListener('click', (e) => { if (e.target !== dosya) dosya.click(); });
+    dosya.addEventListener('change', () => {
+      const secilen = [...dosya.files];
+      dosya.value = '';
+      kolajaEkle(i, secilen);
+    });
+    if (cikar) cikar.addEventListener('click', () => kolajdanCikar(i));
+
+    yer.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData(KOLAJ_TUR, String(i));
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    kolajBirakilir(yer, (d) => {
+      if ([...d.types].includes(KOLAJ_TUR)) kolajdaTasi(Number(d.getData(KOLAJ_TUR)), i);
+      else if (d.files.length) kolajaEkle(i, [...d.files]);
+    });
+
+    yer.addEventListener('keydown', (e) => {
+      const yon = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (e.key === 'Enter' || e.key === ' ') dosya.click();
+      else if (!state.collageImages[i]) return;
+      else if (e.key === 'Delete' || e.key === 'Backspace') kolajdanCikar(i);
+      else if (yon && e.shiftKey) kolajdaTasi(i, i + yon[0] + yon[1]);
+      else if (yon) kolajKadrajiKaydir(i, yon[0] * state.collageWidth * 0.02, yon[1] * state.collageHeight * 0.02);
+      else return;
+      e.preventDefault();
+    });
 
     if (window.vtImageClipboard) {
+      // Art arda yapıştırılan görseller sıradaki boş yere gider; dört yer de doluysa üstünde durulanın yerine geçer
       window.vtImageClipboard.registerZone({
-        id: `collage_${index}`,
-        label: `Kolaj ${index + 1}. Yuva`,
-        container: dropzone,
+        id: `collage_${i}`,
+        label: `Kolaj, görsel ${i + 1}`,
+        container: yer,
         modal: el.collageModal,
-        priority: 30 + index,
-        isEmpty: () => !state.collageImages[index],
-        onFile: (file) => loadCollageSlotFile(index, file)
+        priority: 30 + i,
+        isEmpty: () => !state.collageImages[i],
+        onFile: (d) => kolajaEkle(kolajSayisi() < KOLAJ_YERI ? -1 : i, [d]),
       });
     }
   }
 
-  function loadCollageSlotFile(index, file) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        state.collageImages[index] = img;
-        const emptyState = document.getElementById(`slotEmpty${index}`);
-        const previewState = document.getElementById(`slotPreview${index}`);
-        const imgEl = document.getElementById(`slotImg${index}`);
-        const slotDot = document.getElementById(`slotDot${index}`);
-        const slotResTag = document.getElementById(`slotResTag${index}`);
-        const dropzone = document.getElementById(`collageDropzone${index}`);
-
-        if (emptyState) emptyState.style.display = 'none';
-        if (previewState) previewState.style.display = 'block';
-        if (imgEl) imgEl.src = img.src;
-        if (slotDot) slotDot.classList.add('active');
-        if (slotResTag) slotResTag.textContent = `${img.naturalWidth || img.width}×${img.naturalHeight || img.height}`;
-        if (dropzone) dropzone.style.borderColor = 'var(--accent-cyan)';
-
-        renderCollageCanvas();
-      };
-      img.src = e.target.result;
+  function kolajTuvaliKur() {
+    const tuval = el.collageCanvas;
+    const bul = (e) => {
+      const r = tuval.getBoundingClientRect();
+      const oran = tuval.width / r.width;
+      const [x, y] = [(e.clientX - r.left) * oran, (e.clientY - r.top) * oran];
+      const hucreler = kolajTuvalHucreleri();
+      const i = hucreler.findIndex(([hx, hy, en, boy]) => x >= hx && x < hx + en && y >= hy && y < hy + boy);
+      const pay = i < 0 ? null : kolajYerlesimi(state.collageImages[i], hucreler[i]);
+      return { i, x, y, kayar: !!pay && (pay.payX > 1 || pay.payY > 1) };
     };
-    reader.readAsDataURL(file);
+    let tutulan = null;
+    tuval.addEventListener('pointerdown', (e) => {
+      const b = bul(e);
+      if (e.button || !b.kayar) return;
+      e.preventDefault();
+      tutulan = b;
+      tuval.dataset.el = 'tutuyor';
+      tuval.setPointerCapture(e.pointerId);
+    });
+    tuval.addEventListener('pointermove', (e) => {
+      const b = bul(e);
+      if (!tutulan) { tuval.dataset.el = b.kayar ? 'acik' : ''; return; }
+      kolajKadrajiKaydir(tutulan.i, b.x - tutulan.x, b.y - tutulan.y);
+      Object.assign(tutulan, { x: b.x, y: b.y });
+    });
+    ['pointerup', 'pointercancel'].forEach(olay => tuval.addEventListener(olay, () => { tutulan = null; tuval.dataset.el = ''; }));
   }
 
-  function clearCollageSlot(index) {
-    state.collageImages[index] = null;
-    const fileInput = document.getElementById(`collageFileInput${index}`);
-    const emptyState = document.getElementById(`slotEmpty${index}`);
-    const previewState = document.getElementById(`slotPreview${index}`);
-    const imgEl = document.getElementById(`slotImg${index}`);
-    const slotDot = document.getElementById(`slotDot${index}`);
-    const slotResTag = document.getElementById(`slotResTag${index}`);
-    const dropzone = document.getElementById(`collageDropzone${index}`);
-
-    if (fileInput) fileInput.value = '';
-    if (emptyState) emptyState.style.display = 'flex';
-    if (previewState) previewState.style.display = 'none';
-    if (imgEl) imgEl.src = '';
-    if (slotDot) slotDot.classList.remove('active');
-    if (slotResTag) slotResTag.textContent = 'Hazır';
-    if (dropzone) dropzone.style.removeProperty('border-color');
-  }
-
-  function renderCollageCanvas() {
-    if (!el.collageCanvas) return;
-    const canvas = el.collageCanvas;
-    const ctx = canvas.getContext('2d');
-    const cw = state.collageWidth || 640;
-    const ch = state.collageHeight || 384;
-    canvas.width = cw;
-    canvas.height = ch;
-
-    // Fill background
-    ctx.fillStyle = '#090a0f';
-    ctx.fillRect(0, 0, cw, ch);
-
-    // Filter active images
-    const active = state.collageImages.filter(Boolean);
-    const hasImages = active.length > 0;
-
-    // Update Counter Badge and Aspect Badge
-    const countBadge = document.getElementById('collageCountBadge');
-    if (countBadge) {
-      countBadge.textContent = `${active.length} / 4 Görsel`;
-      countBadge.className = active.length >= 2 ? 'badge badge-success' : 'badge badge-neutral';
-    }
-
-    const aspectBadge = document.getElementById('collageAspectBadge');
-    if (aspectBadge) {
-      const aspectMap = {
-        '640x384': '16:9 Yatay',
-        '384x640': '9:16 Dikey',
-        '1344x768': '16:9 Z-Image',
-        '768x1344': '9:16 Z-Image'
-      };
-      aspectBadge.textContent = aspectMap[`${cw}x${ch}`] || 'Özel Oran';
-    }
-
-    if (el.collageCanvasEmpty) {
-      el.collageCanvasEmpty.style.display = hasImages ? 'none' : 'flex';
-    }
-    if (el.btnDownloadCollage) el.btnDownloadCollage.disabled = !hasImages;
-    if (el.btnApplyCollageAsInit) el.btnApplyCollageAsInit.disabled = !hasImages;
-    if (el.btnApplyCollageAsEnd) el.btnApplyCollageAsEnd.disabled = !hasImages;
-
-    if (!hasImages) return;
-
-    const gap = state.collageGap !== undefined ? state.collageGap : 4;
-    const fit = state.collageFit || 'cover';
-    const layout = state.collageLayout || 'horizontal';
-    const n = active.length;
-
-    if (layout === 'horizontal') {
-      const slotW = (cw - (n - 1) * gap) / n;
-      active.forEach((img, i) => {
-        const x = i * (slotW + gap);
-        drawSlotImage(ctx, img, x, 0, slotW, ch, fit);
-      });
-    } else if (layout === 'vertical') {
-      const slotH = (ch - (n - 1) * gap) / n;
-      active.forEach((img, i) => {
-        const y = i * (slotH + gap);
-        drawSlotImage(ctx, img, 0, y, cw, slotH, fit);
-      });
-    } else {
-      // 2x2 Grid mode
-      if (n === 1) {
-        drawSlotImage(ctx, active[0], 0, 0, cw, ch, fit);
-      } else if (n === 2) {
-        const slotW = (cw - gap) / 2;
-        drawSlotImage(ctx, active[0], 0, 0, slotW, ch, fit);
-        drawSlotImage(ctx, active[1], slotW + gap, 0, slotW, ch, fit);
-      } else if (n === 3) {
-        const topW = (cw - gap) / 2;
-        const halfH = (ch - gap) / 2;
-        drawSlotImage(ctx, active[0], 0, 0, topW, halfH, fit);
-        drawSlotImage(ctx, active[1], topW + gap, 0, topW, halfH, fit);
-        drawSlotImage(ctx, active[2], 0, halfH + gap, cw, halfH, fit);
-      } else {
-        const halfW = (cw - gap) / 2;
-        const halfH = (ch - gap) / 2;
-        drawSlotImage(ctx, active[0], 0, 0, halfW, halfH, fit);
-        drawSlotImage(ctx, active[1], halfW + gap, 0, halfW, halfH, fit);
-        drawSlotImage(ctx, active[2], 0, halfH + gap, halfW, halfH, fit);
-        drawSlotImage(ctx, active[3], halfW + gap, halfH + gap, halfW, halfH, fit);
-      }
-    }
-  }
-
-  function drawSlotImage(ctx, img, dx, dy, dw, dh, fit) {
-    if (!img || !img.naturalWidth || !img.naturalHeight) return;
-    const iw = img.naturalWidth;
-    const ih = img.naturalHeight;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(dx, dy, dw, dh);
-    ctx.clip();
-
-    if (fit === 'cover') {
-      const scale = Math.max(dw / iw, dh / ih);
-      const sw = dw / scale;
-      const sh = dh / scale;
-      const sx = (iw - sw) / 2;
-      const sy = (ih - sh) / 2;
-      ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
-    } else {
-      // contain
-      const scale = Math.min(dw / iw, dh / ih);
-      const tw = iw * scale;
-      const th = ih * scale;
-      const tx = dx + (dw - tw) / 2;
-      const ty = dy + (dh - th) / 2;
-      ctx.drawImage(img, 0, 0, iw, ih, tx, ty, tw, th);
-    }
-    ctx.restore();
-  }
-
-  async function saveAndApplyCollage(type) {
-    if (!el.collageCanvas) return;
-    const btn = type === 'init' ? el.btnApplyCollageAsInit : el.btnApplyCollageAsEnd;
-    const origText = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'Kaydediliyor...';
-
+  // =========================================================================
+  // 25.5 KULLAN
+  // =========================================================================
+  async function kolajiKullan(tur) {
+    if (kolaj.kaydediyor || !kolajSayisi()) return;
+    Object.assign(kolaj, { kaydediyor: true, hata: '' });
+    kolajYaz();
     try {
-      const dataUrl = el.collageCanvas.toDataURL('image/png');
-      const filename = `kolaj_${state.collageWidth}x${state.collageHeight}_${Date.now()}.png`;
-
+      const data = el.collageCanvas.toDataURL('image/png');
       const res = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: dataUrl, filename: filename })
+        body: JSON.stringify({ data, filename: `kolaj_${kolajOlcuMetni()}_${Date.now()}.png` }),
       });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `HTTP ${res.status}`);
-      }
-
-      const data = await res.json();
-      const returnedPath = data.filepath || data.path;
-      if (!returnedPath) throw new Error('Sunucudan dosya yolu alınamadı');
-
-      if (type === 'init') {
-        applyInitImage(returnedPath, dataUrl);
-        appendLog(`[Kolaj ➔ İlk Kare] Birleştirilmiş görsel İlk Kare (-InitImg) olarak atandı: ${returnedPath}`, 'success');
-      } else {
-        applyEndImage(returnedPath, dataUrl);
-        appendLog(`[Kolaj ➔ Son Kare] Birleştirilmiş görsel Son Kare (-EndImg) olarak atandı: ${returnedPath}`, 'success');
-      }
-
-      if (el.collageModal) el.collageModal.style.display = 'none';
-    } catch (err) {
-      appendLog(`[Hata] Kolaj kaydedilemedi: ${err.message}`, 'error');
-      alert(`Kolaj kaydedilemedi: ${err.message}`);
+      const veri = await res.json().catch(() => ({}));
+      const yol = veri.filepath || veri.path;
+      if (!res.ok || !yol) throw new Error(veri.error || `HTTP ${res.status}`);
+      (tur === 'init' ? applyInitImage : applyEndImage)(yol, data);
+      const metin = `Kolaj ${tur !== 'init' ? 'son kare' : (state.mode === 'photo' ? 'başlangıç görseli' : 'ilk kare')} yapıldı.`;
+      appendLog(`${metin} ${yol}`, 'success');
+      vtBildir(metin, 'hazir');
+      el.collageModal.style.display = 'none';
+    } catch (hata) {
+      appendLog(`Hata: Kolaj kaydedilemedi: ${hata.message}`, 'error');
+      kolaj.hata = /failed to fetch|networkerror/i.test(hata.message) ? 'Sunucuya ulaşılamıyor. VideoTurko açık mı bakın.' : 'Yeniden deneyin; yinelenirse günlüğe bakın.';
     } finally {
-      btn.disabled = false;
-      btn.textContent = origText;
+      kolaj.kaydediyor = false;
+      kolajYaz();
     }
   }
 
+  function kolajiIndir() {
+    const a = document.createElement('a');
+    a.href = el.collageCanvas.toDataURL('image/png');
+    a.download = `kolaj_${kolajOlcuMetni()}.png`;
+    a.click();
+  }
+
+  function initCollageStudio() {
+    if (!el.collageModal || !el.collageCanvas) return;
+    const bagla = (dugum, is) => { if (dugum) dugum.addEventListener('click', is); };
+    const kapat = () => { el.collageModal.style.display = 'none'; };
+    bagla(el.btnOpenCollageModal, () => {
+      kolaj.hata = '';
+      el.collageModal.style.display = 'flex';
+      kolajYaz();
+    });
+    [el.btnCloseCollageModal, el.btnCancelCollageModal].forEach(b => bagla(b, kapat));
+    el.collageModal.addEventListener('pointerdown', (e) => { if (e.target === el.collageModal) kapat(); });
+
+    for (let i = 0; i < KOLAJ_YERI; i += 1) kolajYeriKur(i);
+    kolajTuvaliKur();
+    kolajBirakilir(kolajDugumu('kolajSahne'), (d) => { if (d.files.length) kolajaEkle(-1, [...d.files]); });
+    bagla(kolajDugumu('btnKolajSec'), () => kolajDugumu('collageFileInput0').click());
+    bagla(kolajDugumu('btnPasteCollageClipboard'), () => {
+      const bos = state.collageImages.findIndex(x => !x);
+      if (bos < 0) vtBildir('Kolaj en çok 4 görsel alır. Önce birini çıkarın.', 'dikkat');
+      else if (window.vtImageClipboard) window.vtImageClipboard.pasteToZone(`collage_${bos}`);
+    });
+    bagla(el.btnClearCollageSlots, () => {
+      state.collageImages = Array(KOLAJ_YERI).fill(null);
+      kolajYaz();
+      kolajDugumu('collageDropzone0').focus();
+    });
+
+    const form = kolajDugumu('collageForm');
+    form.addEventListener('change', kolajYaz);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    bagla(el.btnDownloadCollage, kolajiIndir);
+    bagla(el.btnApplyCollageAsInit, () => kolajiKullan('init'));
+    bagla(el.btnApplyCollageAsEnd, () => kolajiKullan('end'));
+  }

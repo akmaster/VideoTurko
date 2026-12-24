@@ -1,56 +1,26 @@
-// VideoTurko Studio — 12.5. Fotoğraf motorları ve üretim modu
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 12.5. Video / fotoğraf modu ve fotoğraf modelleri
+// Türe göre görünürlük css'tedir: .uret-ayar[data-tur] ile .yalniz-video ve .yalniz-foto (css/08).
+// Modele göre değişen satırları updatePhotoControlsVisibility() gizler ya da açar.
   // =========================================================================
-  // 12.5. PRODUCTION MODES (VIDEO vs PHOTO) & CHAINING & SNAPSHOT
+  // 12.5.1 MODEL YETENEKLERİ
   // =========================================================================
   function getPhotoCaps(engine) {
     const base = PHOTO_ENGINE_FALLBACK[engine] || PHOTO_ENGINE_FALLBACK.z_image_turbo;
     const fromServer = state.photoEngineParams && state.photoEngineParams[engine];
     const caps = Object.assign({}, base, (fromServer && typeof fromServer === 'object') ? fromServer : {});
     caps.refs = Number(caps.refs) || 0;
-    // Qwen-Image-Edit: an init image only acts as a fallback reference, so the reference slots replace it.
-    if (caps.refs > 0) { caps.init_img = false; caps.strength = false; }
+    // Qwen-Image-Edit başlangıç görselini ancak referans olarak kullanır, yerini referans yuvaları alır
+    if (caps.refs > 0) caps.init_img = false;
     if (!caps.init_img) caps.strength = false;
-    // MiniMax H3 photo runs the video pipeline: tiled VAE is never offered there.
+    // MiniMax H3 fotoğrafı video hattından geçer: orada karolu VAE hiç sunulmaz
     if (engine === 'minimax_h3') caps.vae_tiling = false;
     return caps;
   }
 
-  function setGenerateButtonLabel() {
-    if (!el.btnGenerateText) return;
-    el.btnGenerateText.textContent = state.mode === 'photo'
-      ? `Fotoğrafı Üret (${PHOTO_ENGINE_SHORT[state.photoEngine] || 'Z-Image'})`
-      : 'Videoyu Üret';
-  }
-
-  function setZImageBatchCount(n) {
-    const val = Math.max(1, Math.min(4, parseInt(n, 10) || 1));
-    state.zImageBatchCount = val;
-    if (el.zImageBatchRow) {
-      el.zImageBatchRow.querySelectorAll('.btn-batch-pill').forEach(btn => {
-        btn.classList.toggle('active', parseInt(btn.dataset.batch, 10) === val);
-      });
-    }
-    if (el.zImageBatchBadge) el.zImageBatchBadge.textContent = `${val} Adet`;
-    savePersistedInputs();
-  }
-
-  function setQwenRefSlot(idx, path, url) {
-    const img = document.getElementById(`qwenRefPreview${idx}`);
-    const emp = document.getElementById(`qwenRefEmpty${idx}`);
-    const clr = document.getElementById(`qwenRefClear${idx}`);
-    state.qwenRefImages[idx] = path || '';
-    if (img) {
-      img.src = path ? (url || `/media/${path}`) : '';
-      img.style.display = path ? 'block' : 'none';
-    }
-    if (emp) emp.style.display = path ? 'none' : 'flex';
-    if (clr) clr.style.display = path ? 'block' : 'none';
-  }
-
-  // Read engine readiness (+ optional per-engine params) from /api/status.
+  // Hangi model kurulu, hangisi hangi ayarı alıyor (GET /api/status)
   function applyPhotoEngineStatus(data) {
     if (!data || typeof data !== 'object') return;
+    tekAsamaGoster(data);
     const ready = {};
     if (Array.isArray(data.photo_engines) && data.photo_engines.length) {
       data.photo_engines.forEach(e => { if (e && e.id) ready[e.id] = !!e.ready; });
@@ -72,19 +42,19 @@
     const sel = el.photoEngineSelect;
     if (sel && sel.options) {
       Array.from(sel.options).forEach(opt => {
-        if (!opt.dataset.label) opt.dataset.label = opt.textContent;
-        const isReady = ready[opt.value] !== false;
-        opt.disabled = !isReady;
-        opt.textContent = isReady ? opt.dataset.label : `${opt.dataset.label} (kurulu değil)`;
+        if (!opt.dataset.ad) opt.dataset.ad = opt.textContent;
+        const kurulu = ready[opt.value] !== false;
+        opt.disabled = !kurulu;
+        opt.textContent = kurulu ? opt.dataset.ad : `${opt.dataset.ad}, kurulu değil`;
       });
     }
-    if (ready[state.photoEngine] === false) {
-      const firstReady = Object.keys(PHOTO_ENGINE_LABELS).find(k => ready[k] !== false);
-      if (firstReady && firstReady !== state.photoEngine) {
-        appendLog(`[Fotoğraf] ${PHOTO_ENGINE_LABELS[state.photoEngine]} kurulu değil; ${PHOTO_ENGINE_LABELS[firstReady]} seçildi.`, 'warn');
-        setPhotoEngine(firstReady);
-        return;
+    const kuruluIlk = Object.keys(PHOTO_ENGINE_LABELS).find(k => ready[k] !== false);
+    if (ready[state.photoEngine] === false && kuruluIlk) {
+      if (state.mode === 'photo') {
+        vtBildir(`${PHOTO_ENGINE_LABELS[state.photoEngine]} kurulu değil, ${PHOTO_ENGINE_LABELS[kuruluIlk]} seçildi.`, 'bilgi');
       }
+      setPhotoEngine(kuruluIlk);
+      return;
     }
     updatePhotoEngineUI();
   }
@@ -98,61 +68,120 @@
     savePersistedInputs();
   }
 
-  // Pick a resolution the engine can use when switching engines in photo mode.
+  // Model değişince boyut onun üretebildiği en yakın boyuta geçer
   function ensureEngineResolution(engine) {
     if (state.mode !== 'photo') return;
-    const w = state.width, h = state.height;
-    if (engine === 'minimax_h3') {
-      const target = h > w ? [384, 640] : [640, 384];
-      if (w !== target[0] || h !== target[1]) { setResolution(target[0], target[1]); syncResolutionUI(target[0], target[1]); }
+    const { width: w, height: h } = state;
+    const liste = boyutListesi('photo', engine);
+    if (liste.some(([bw, bh]) => bw === w && bh === h) || (state.customResActive && getPhotoCaps(engine).resolution)) {
+      syncResolutionUI(w, h);
       return;
     }
-    if (state.customResActive) return;
-    const presets = Array.from(document.querySelectorAll('.res-photo-only') || [])
-      .filter(b => (b.dataset.engines || '').split(/\s+/).includes(engine))
-      .map(b => [parseInt(b.dataset.w, 10), parseInt(b.dataset.h, 10)]);
-    if (!presets.length || presets.some(([pw, ph]) => pw === w && ph === h)) return;
-    const ar = w / Math.max(1, h);
-    const best = presets.slice().sort((a, b) => Math.abs(a[0] / a[1] - ar) - Math.abs(b[0] / b[1] - ar))[0]
-      || PHOTO_ENGINE_DEFAULT_RES[engine];
-    if (best) { setResolution(best[0], best[1]); syncResolutionUI(best[0], best[1]); }
+    const oran = w / Math.max(1, h);
+    const [yw, yh] = liste.slice().sort((a, b) => Math.abs(a[0] / a[1] - oran) - Math.abs(b[0] / b[1] - oran))[0];
+    setResolution(yw, yh);
+    syncResolutionUI(yw, yh);
   }
 
   function updatePhotoEngineUI() {
     const val = state.photoEngine;
-    const caps = getPhotoCaps(val);
-    const notReady = state.photoEngineReady && state.photoEngineReady[val] === false;
-    if (el.photoEngineBadge) {
-      el.photoEngineBadge.textContent = notReady ? 'Kurulu değil' : (PHOTO_ENGINE_BADGES[val] || PHOTO_ENGINE_LABELS[val]);
-      el.photoEngineBadge.className = notReady ? 'badge badge-warning' : 'badge badge-subtle';
+    // Başlangıç görseli almayan modele geçince görsel kaybolmasın, ilk referans olur
+    if (getPhotoCaps(val).refs > 0 && state.initImgPath && !state.qwenRefImages[0] && state.mode === 'photo') {
+      setQwenRefSlot(0, state.initImgPath, state.initImgUrl || (el.initPreviewImg && el.initPreviewImg.src));
     }
-    if (el.photoRecipeNote) el.photoRecipeNote.innerHTML = `<span>${PHOTO_ENGINE_RECIPES[val] || ''}</span>`;
-    if (el.modePhotoSubDesc) el.modePhotoSubDesc.textContent = PHOTO_ENGINE_LABELS[val] || 'Fotoğraf';
-    // Do not lose an init image when switching to a reference-slot engine
-    if (caps.refs > 0 && state.initImgPath && !state.qwenRefImages[0]) {
-      setQwenRefSlot(0, state.initImgPath, el.initPreviewImg ? el.initPreviewImg.src : '');
-      appendLog('[Referans] İlk kare görseli Referans 1 yuvasına taşındı (Qwen-Image-Edit ayrı ilk kare kullanmaz).');
-    }
-    refreshPhotoModelBadge();
-    if (state.mode === 'photo') {
-      ensureEngineResolution(val);
-      setGenerateButtonLabel();
-    }
+    ensureEngineResolution(val);
+    setGenerateButtonLabel();
     if (window.vtPhotoAdvanced && typeof window.vtPhotoAdvanced.refresh === 'function') window.vtPhotoAdvanced.refresh();
     updatePhotoControlsVisibility();
-    if (state.mode === 'photo' && typeof setStrengthValue === 'function') setStrengthValue(state.strength);
+    setStrengthValue(state.strength);
+  }
+
+  // =========================================================================
+  // 12.5.2 REFERANS GÖRSELLERİ (Qwen-Image-Edit, en çok 4)
+  // =========================================================================
+  function setQwenRefSlot(idx, dosya, url) {
+    const path = medyaYolu(dosya);
+    const kutu = document.getElementById(`qwenRefSlot${idx}`);
+    const img = document.getElementById(`qwenRefPreview${idx}`);
+    const bos = document.getElementById(`qwenRefEmpty${idx}`);
+    state.qwenRefImages[idx] = path || '';
+    state.qwenRefUrls[idx] = path ? (url || `/media/${path}`) : '';
+    if (img) {
+      if (path) img.src = state.qwenRefUrls[idx];
+      else if (img.removeAttribute) img.removeAttribute('src');
+      img.hidden = !path;
+    }
+    if (bos) bos.hidden = !!path;
+    if (kutu) kutu.classList.toggle('dolu', !!path);
+    const yuvalar = document.getElementById('qwenRefSlots');
+    if (path && yuvalar && yuvalar.removeAttribute) vtAlanHatasi(yuvalar, '');
+    savePersistedInputs();
+  }
+
+  async function referansYukle(file, idx) {
+    const kutu = document.getElementById(`qwenRefSlot${idx}`);
+    if (kutu && kutu.setAttribute) kutu.setAttribute('aria-busy', 'true');
+    try {
+      const { yol, url } = await gorselYukle(file, 'ref');
+      setQwenRefSlot(idx, yol, url);
+    } catch (e) {
+      gorselHatasi(e);
+    } finally {
+      if (kutu && kutu.removeAttribute) kutu.removeAttribute('aria-busy');
+    }
+  }
+
+  function initReferanslar() {
+    [0, 1, 2, 3].forEach(idx => {
+      const kutu = document.getElementById(`qwenRefSlot${idx}`);
+      const cikar = document.getElementById(`qwenRefClear${idx}`);
+      yuklemeAlaniBagla(kutu, document.getElementById(`qwenRefInput${idx}`), (f) => referansYukle(f, idx));
+      if (cikar) cikar.addEventListener('click', () => { setQwenRefSlot(idx, '', ''); if (kutu) kutu.focus(); });
+    });
+    // Ctrl+V: odaktaki yuvaya, yoksa ilk boş yuvaya. Pencere açıkken pano pencerenindir.
+    document.addEventListener('paste', (e) => {
+      if (state.mode !== 'photo' || getPhotoCaps(state.photoEngine).refs < 1 || e.defaultPrevented) return;
+      if (!el.qwenEditRefsBox || !el.qwenEditRefsBox.offsetParent || !window.vtImageClipboard) return;
+      if ([...document.querySelectorAll('.modal-overlay')].some(p => p.style.display !== 'none' && p.offsetParent)) return;
+      const f = window.vtImageClipboard.extractImageFromDataTransfer(e.clipboardData);
+      if (!f) return;
+      const odak = [0, 1, 2, 3].find(i => document.activeElement === document.getElementById(`qwenRefSlot${i}`));
+      const bos = state.qwenRefImages.findIndex(x => !x);
+      const hedef = odak !== undefined ? odak : bos;
+      if (hedef < 0) return;
+      e.preventDefault();
+      window.vtImageClipboard.normalizeImageFile(f).then(g => referansYukle(g || f, hedef));
+    });
+  }
+
+  // =========================================================================
+  // 12.5.3 MOD
+  // =========================================================================
+  function setGenerateButtonLabel() {
+    if (!el.btnGenerateText) return;
+    const adet = state.zImageBatchCount || 1;
+    el.btnGenerateText.textContent = state.mode !== 'photo' ? 'Videoyu üret'
+      : (adet > 1 && getPhotoCaps(state.photoEngine).batch ? `${adet} fotoğraf üret` : 'Fotoğrafı üret');
+  }
+
+  function setZImageBatchCount(n) {
+    state.zImageBatchCount = Math.max(1, Math.min(4, parseInt(n, 10) || 1));
+    if (el.zImageBatchRow) {
+      el.zImageBatchRow.querySelectorAll('[data-batch]').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.batch, 10) === state.zImageBatchCount);
+      });
+    }
+    setGenerateButtonLabel();
+    savePersistedInputs();
   }
 
   function initModeControls() {
-    if (el.btnModeVideo) {
-      el.btnModeVideo.addEventListener('click', () => setProductionMode('video'));
-    }
-    if (el.btnModePhoto) {
-      el.btnModePhoto.addEventListener('click', () => setProductionMode('photo'));
-    }
+    if (el.btnModeVideo) el.btnModeVideo.addEventListener('click', () => setProductionMode('video'));
+    if (el.btnModePhoto) el.btnModePhoto.addEventListener('click', () => setProductionMode('photo'));
     if (el.zImageBatchRow) {
-      el.zImageBatchRow.querySelectorAll('.btn-batch-pill').forEach(btn => {
-        btn.addEventListener('click', () => setZImageBatchCount(btn.dataset.batch));
+      el.zImageBatchRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-batch]');
+        if (btn) setZImageBatchCount(btn.dataset.batch);
       });
     }
     if (el.zImageVramSelect) {
@@ -168,321 +197,118 @@
       });
     }
 
-    // Remember the last photo engine
-    let savedEngine = null;
-    try { savedEngine = localStorage.getItem('vt_photo_engine'); } catch (e) { savedEngine = null; }
-    state.photoEngine = PHOTO_ENGINE_LABELS[savedEngine] ? savedEngine : 'z_image_turbo';
+    let kayitli = null;
+    try { kayitli = localStorage.getItem('vt_photo_engine'); } catch (e) { kayitli = null; }
+    state.photoEngine = PHOTO_ENGINE_LABELS[kayitli] ? kayitli : 'z_image_turbo';
     if (el.photoEngineSelect) {
       el.photoEngineSelect.value = state.photoEngine;
       el.photoEngineSelect.addEventListener('change', () => setPhotoEngine(el.photoEngineSelect.value));
     }
-
-    [0, 1, 2, 3].forEach(idx => {
-      const slot = document.querySelector(`.qwen-ref-slot[data-ref-idx="${idx}"]`);
-      const inp = document.getElementById(`qwenRefInput${idx}`);
-      const clr = document.getElementById(`qwenRefClear${idx}`);
-      if (!slot || !inp) return;
-      slot.addEventListener('click', (ev) => {
-        if (ev.target === clr) return;
-        inp.click();
-      });
-      if (clr) {
-        clr.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          inp.value = '';
-          setQwenRefSlot(idx, '', '');
-        });
-      }
-      inp.addEventListener('change', async () => {
-        const file = inp.files && inp.files[0];
-        if (!file) return;
-        const fd = new FormData();
-        fd.append('file', file);
-        try {
-          const res = await fetch('/api/upload', { method: 'POST', body: fd });
-          const d = await res.json();
-          if (d.success && d.path) {
-            setQwenRefSlot(idx, d.path, d.url || `/media/${d.path}`);
-          } else {
-            appendLog(`[Hata] Referans ${idx + 1} yüklenemedi: ${d.error || 'Bilinmeyen hata'}`);
-          }
-        } catch (err) {
-          appendLog(`[Hata] Referans ${idx + 1} yükleme hatası: ${err.message}`);
-        }
-      });
-    });
+    initReferanslar();
     document.querySelectorAll('[data-horror-preset]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const preset = HORROR_PRESETS[btn.dataset.horrorPreset];
-        const promptEl = document.getElementById('promptInput');
-        if (!preset || !promptEl) return;
-        promptEl.value = preset;
-        promptEl.dispatchEvent(new Event('input', { bubbles: true }));
-        appendLog(`[Şablon] Korku dönüşümü istemi yüklendi: ${btn.textContent.trim()}`);
+        const istem = HORROR_PRESETS[btn.dataset.horrorPreset];
+        if (istem) istemiDegistir(istem, `${btn.textContent.trim()} istemi yazıldı.`);
       });
     });
     updatePhotoEngineUI();
   }
 
-  function refreshPhotoModelBadge() {
-    if (!el.qwenEditStatusBadge) return;
-    const ready = state.photoEngineReady ? state.photoEngineReady[state.photoEngine] : undefined;
-    if (ready === undefined) {
-      el.qwenEditStatusBadge.textContent = 'Durum bilinmiyor';
-      el.qwenEditStatusBadge.className = 'badge badge-subtle';
-      return;
-    }
-    el.qwenEditStatusBadge.textContent = ready ? '✅ Model hazır' : '⏳ Model eksik / indiriliyor';
-    el.qwenEditStatusBadge.className = ready ? 'badge badge-success' : 'badge badge-warning';
-  }
-
   function setProductionMode(mode) {
     if (state.mode === mode) return;
-    if (mode === 'photo') {
+    const foto = mode === 'photo';
+    if (foto) {
       state.savedVideoWidth = state.width || 640;
       state.savedVideoHeight = state.height || 384;
+      state.savedVideoFrames = state.frames;
       state.mode = 'photo';
       if (el.photoEngineSelect && PHOTO_ENGINE_LABELS[el.photoEngineSelect.value]) state.photoEngine = el.photoEngineSelect.value;
-      if (el.btnModePhoto) el.btnModePhoto.classList.add('active');
-      if (el.btnModeVideo) el.btnModeVideo.classList.remove('active');
-      state.savedVideoFrames = state.frames;
-      setFrameIndex(0); // photo jobs always send 56 frames
-      if (el.frameSlider) el.frameSlider.disabled = true;
-      const pw = state.savedPhotoWidth || 768;
-      const ph = state.savedPhotoHeight || 1344;
-      setResolution(pw, ph);
-      syncResolutionUI(pw, ph);
-      if (el.mediaPlayerBox) el.mediaPlayerBox.style.display = 'none';
-      if (el.photoShowcaseBox) {
-        el.photoShowcaseBox.style.display = 'flex';
-        if (!el.photoShowcaseImg.src || el.photoShowcaseImg.style.display === 'none') {
-          if (el.photoEmptyState) el.photoEmptyState.style.display = 'block';
-          if (el.photoActionBar) el.photoActionBar.style.display = 'none';
-        } else if (el.photoActionBar) {
-          el.photoActionBar.style.display = 'flex';
-        }
-      }
-      updatePhotoEngineUI();
-      appendLog(`[Mod] Fotoğraf modu: ${PHOTO_ENGINE_LABELS[state.photoEngine]}.`);
+      setFrameIndex(0);                       // fotoğraf isteği hep 56 kareyle gider
+      setResolution(state.savedPhotoWidth || 768, state.savedPhotoHeight || 1344);
     } else {
       state.savedPhotoWidth = state.width || 768;
       state.savedPhotoHeight = state.height || 1344;
       state.mode = 'video';
-      if (el.btnModeVideo) el.btnModeVideo.classList.add('active');
-      if (el.btnModePhoto) el.btnModePhoto.classList.remove('active');
-      if (el.frameSlider) el.frameSlider.disabled = false;
-      let targetFrames = state.savedVideoFrames;
-      if (!targetFrames || targetFrames === 56) {
-        // Guarantee user doesn't get silently trapped in ultra-short 56-frame mode
-        targetFrames = 209;
-      }
-      state.savedVideoFrames = targetFrames;
       const profile = getActiveProfile();
-      const vw = profile ? profile.width : (state.savedVideoWidth || 640);
-      const vh = profile ? profile.height : (state.savedVideoHeight || 384);
-      setResolution(vw, vh);
-      syncResolutionUI(vw, vh);
-      const idx = FRAME_SEQUENCE.indexOf(targetFrames);
-      setFrameIndex(idx !== -1 ? idx : 9);
-      updateModeTabLabels();
-      if (el.mediaPlayerBox) el.mediaPlayerBox.style.display = 'block';
-      if (el.photoShowcaseBox) el.photoShowcaseBox.style.display = 'none';
-      appendLog('[Mod] Video modu: 17k+5 kare ızgarası.');
+      setResolution(profile ? profile.width : (state.savedVideoWidth || 640), profile ? profile.height : (state.savedVideoHeight || 384));
+      const idx = FRAME_SEQUENCE.indexOf(state.savedVideoFrames);
+      setFrameIndex(idx !== -1 ? idx : FRAME_SEQUENCE.indexOf(209));
     }
-    setGenerateButtonLabel();
+    syncResolutionUI(state.width, state.height);
+    kareBoyutNotu('');
+    if (el.btnModePhoto) el.btnModePhoto.classList.toggle('active', foto);
+    if (el.btnModeVideo) el.btnModeVideo.classList.toggle('active', !foto);
+    goruntuModu(foto);
+    updatePhotoEngineUI();
     updateFlfCap();
-    updatePhotoControlsVisibility();
     savePersistedInputs();
   }
 
+  // Sağdaki görüntü alanı: videoda oynatıcı, fotoğrafta son fotoğraf
+  function goruntuModu(foto) {
+    if (el.mediaPlayerBox) el.mediaPlayerBox.style.display = foto ? 'none' : 'block';
+    if (!el.photoShowcaseBox) return;
+    el.photoShowcaseBox.style.display = foto ? 'flex' : 'none';
+    if (!foto) return;
+    const varMi = !!(el.photoShowcaseImg && el.photoShowcaseImg.src && el.photoShowcaseImg.style.display !== 'none');
+    if (el.photoActionBar) el.photoActionBar.style.display = varMi ? 'flex' : 'none';
+  }
+
+  // =========================================================================
+  // 12.5.4 MODA VE MODELE GÖRE GÖRÜNÜRLÜK
+  // =========================================================================
   function updatePhotoControlsVisibility() {
-    const isPhoto = state.mode === 'photo';
+    const foto = state.mode === 'photo';
     const engine = state.photoEngine || 'z_image_turbo';
     const caps = getPhotoCaps(engine);
-    const profile = isPhoto ? null : getActiveProfile();
-    const hasInit = !!state.initImgPath;
-    const show = (node, on, disp = '') => { if (node && node.style) node.style.display = on ? disp : 'none'; };
-
-    // Video-only cards & prompt tools
-    show(el.cardFrameDuration, !isPhoto);
-    show(el.cardAudioHub, !isPhoto);
-    if (el.slicesContainer && isPhoto) el.slicesContainer.style.display = 'none';
-    ['btnOptimizeAndDistributePrompt', 'btnToggleSlices', 'btnFormatPrompt', 'btnOpenPromptGuideModal'].forEach(id => {
-      show(document.getElementById(id), !isPhoto);
-    });
-
-    // Prompt header & placeholder
-    if (el.promptSectionTitle) {
-      el.promptSectionTitle.textContent = isPhoto ? `Fotoğraf istemi · ${PHOTO_ENGINE_SHORT[engine] || ''}` : 'Video istemi';
-    }
-    if (el.promptInput) {
-      el.promptInput.placeholder = !isPhoto
-        ? 'Tek kesintisiz çekim, 4 eşit zaman dilimi ve ses katmanı içeren isteminizi buraya yazın...'
-        : (caps.refs > 0
-          ? 'Referanslarla ne yapılacağını İngilizce tarif edin (örn. "the man from image 1 and the woman from image 2 sitting together in a warm cafe")...'
-          : (engine === 'minimax_h3'
-            ? 'Kısa bir sahne tarif edin; 56 karelik videonun orta karesi fotoğraf olur...'
-            : 'Fotoğraf sahnenizi doğal dille tarif edin (özne, ışık, kadraj, lens, doku)...'));
-    }
-
-    // Reference images: start/end (video), single I2I image (Z-Image, RealVisXL, MiniMax), reference slots (Qwen)
-    const showInit = isPhoto ? !!caps.init_img : !profile;
-    const showEnd = !isPhoto && !profile;
-    show(el.initDropzone, showInit);
-    show(el.endDropzone, showEnd);
-    show(el.flfGrid, showInit || showEnd);
-    if (el.flfGrid && el.flfGrid.classList) el.flfGrid.classList.toggle('flf-grid-single', !(showInit && showEnd));
-    show(el.btnOpenCollageModal, showInit || showEnd);
-    show(el.qwenEditRefsBox, isPhoto && caps.refs > 0, 'block');
-    show(el.profileRefNote, !!profile);
-    if (el.flfSectionTitle) {
-      el.flfSectionTitle.textContent = !isPhoto
-        ? 'İlk ve son kare'
-        : (caps.refs > 0 ? 'Referans görselleri' : (engine === 'minimax_h3' ? 'İlk kare' : 'Referans görsel (I2I)'));
-    }
-    if (el.flfSectionHint) {
-      el.flfSectionHint.textContent = !isPhoto
-        ? (profile ? 'Hız profili seçiliyken ilk/son kare kullanılmaz.' : 'İsteğe bağlı. Yüklenen ilk ve son kareler arasında akıcı hareket üretilir.')
-        : (caps.refs > 0
-          ? 'Kişileri veya nesneleri ayrı yuvalara yükleyin; istemde "image 1", "image 2" diye anın.'
-          : (engine === 'minimax_h3'
-            ? 'İsteğe bağlı: 56 karelik video bu kareden başlar.'
-            : 'İsteğe bağlı: mevcut bir fotoğrafı stil, ışık veya sahne için dönüştürün.'));
-    }
-
-    // Photo-only cards
-    show(el.cardZImageSettings, isPhoto, 'flex');
-    show(el.photoPromptGuide, isPhoto, 'block');
-    if (isPhoto && el.photoPromptGuideList) {
-      el.photoPromptGuideList.innerHTML = (PHOTO_ENGINE_TIPS[engine] || []).map(t => `<li>${t}</li>`).join('');
-    }
-    show(el.photoStrengthCard, isPhoto && caps.strength && hasInit, 'block');
-    if (el.photoAspectBanner && (!isPhoto || !hasInit || !caps.init_img)) el.photoAspectBanner.style.display = 'none';
-    show(document.getElementById('photoAdvNegativeWrap'), isPhoto && !!caps.negative);
-    show(document.getElementById('photoNegRealvisNote'), engine === 'realvis_xl');
-    show(document.getElementById('photoNegQwenNote'), caps.refs > 0);
-
-    // Size presets by mode / engine
-    document.querySelectorAll('.res-video-only').forEach(btn => { btn.style.display = (!isPhoto && !profile) ? '' : 'none'; });
-    document.querySelectorAll('.res-photo-only').forEach(btn => {
-      const engines = (btn.dataset.engines || '').split(/\s+/);
-      btn.style.display = (isPhoto && engines.includes(engine)) ? '' : 'none';
-    });
-    show(el.customResBlock, isPhoto ? !!caps.resolution : !profile);
-    if (el.resEngineHint) {
-      let hint = '';
-      if (profile) hint = `Hız profili boyutu sabitler: ${profile.width} × ${profile.height}.`;
-      else if (isPhoto && engine === 'realvis_xl') hint = 'SDXL kovaları. 1024 px altındaki boyutlar sunucuda en yakın SDXL kovasına büyütülür.';
-      else if (isPhoto && engine === 'minimax_h3') hint = '56 kare 640×384 veya 384×640 üretilir; yalnız yön seçilir.';
-      el.resEngineHint.textContent = hint;
-      show(el.resEngineHint, !!hint, 'block');
-    }
-
-    // Rule chips
-    show(el.videoRulesSummary, !isPhoto);
-    show(el.photoRulesSummary, isPhoto);
-    if (isPhoto && el.photoRulesSummary) {
-      el.photoRulesSummary.innerHTML = (PHOTO_ENGINE_CHIPS[engine] || [])
-        .map(c => `<span class="rule-chip${c.startsWith('Tiled') ? ' chip-safe' : ''}">${c}</span>`).join('');
-    }
-
-    // Advanced panel blocks
-    document.querySelectorAll('.adv-video-only').forEach(n => { n.style.display = isPhoto ? 'none' : ''; });
-    document.querySelectorAll('.adv-photo-only').forEach(n => { n.style.display = isPhoto ? '' : 'none'; });
-    if (isPhoto) {
-      show(el.photoBatchBlock, !!caps.batch);
-      show(el.photoVramBlock, !!caps.vram_mode);
-      show(el.photoTilingBlock, !!caps.vae_tiling, 'flex');
-      show(el.advPhotoRunBlock, !!(caps.batch || caps.vram_mode || caps.vae_tiling));
-      show(document.getElementById('photoAdvancedBox'), !!caps.advanced);
-      show(el.horrorPresetRow, caps.refs > 0);
-    }
-    if (el.advancedSummaryHint) {
-      el.advancedSummaryHint.textContent = isPhoto
-        ? 'Varyasyon, VRAM, motor ayarları, tohum, şablon'
-        : 'FPS, turbo, tohum, özel boyut, şablon';
-    }
-    show(el.videoProfileRow, !isPhoto && state.profilesAvailable);
-    show(el.videoProfileUnavailable, false); // reason lives in the size card title tooltip
-    updateGateWarning();
-  }
-
-  function syncResolutionUI(w, h) {
-    if (!el.resButtons || !el.resButtons.length) return;
-    let matchedPreset = false;
-    el.resButtons.forEach((btn) => {
-      const bw = parseInt(btn.dataset.w, 10);
-      const bh = parseInt(btn.dataset.h, 10);
-      if (btn.dataset.custom !== 'true' && bw === w && bh === h) {
-        btn.classList.add('active');
-        matchedPreset = true;
-      } else {
-        btn.classList.remove('active');
-      }
-    });
-    if (matchedPreset) {
-      if (el.customResInputs) el.customResInputs.style.display = 'none';
-    } else {
-      const customBtn = Array.from(el.resButtons).find((b) => b.dataset.custom === 'true');
-      if (customBtn) customBtn.classList.add('active');
-      if (el.customResInputs) el.customResInputs.style.display = 'grid';
-      if (el.inputCustomW) el.inputCustomW.value = w;
-      if (el.inputCustomH) el.inputCustomH.value = h;
-      if (el.customResDisplay) el.customResDisplay.textContent = `${w} × ${h}`;
-    }
-  }
-
-  function checkAndApplyAspectMatch(src) {
-    if (!src) return;
-    const img = new Image();
-    img.onload = () => {
-      const nw = img.naturalWidth;
-      const nh = img.naturalHeight;
-      if (!nw || !nh) return;
-
-      const isVertical = nh > nw;
-      const isHorizontal = nw > nh;
-      const isSquare = nw === nh;
-
-      if (state.mode === 'photo') {
-        // Pick the engine's preset with the same orientation and the closest aspect ratio
-        const engine = state.photoEngine || 'z_image_turbo';
-        const orient = (w, h) => (w === h ? 0 : (h > w ? 1 : -1));
-        const imgOrient = isSquare ? 0 : (isVertical ? 1 : -1);
-        const all = Array.from(document.querySelectorAll('.res-photo-only') || [])
-          .filter(btn => (btn.dataset.engines || '').split(/\s+/).includes(engine))
-          .map(btn => [parseInt(btn.dataset.w, 10), parseInt(btn.dataset.h, 10)]);
-        const same = all.filter(([w, h]) => orient(w, h) === imgOrient);
-        const pool = same.length ? same : all;
-        const ar = nw / nh;
-        const best = pool.slice().sort((p1, p2) => (Math.abs(p1[0] / p1[1] - ar) - Math.abs(p2[0] / p2[1] - ar)) || (p2[0] * p2[1] - p1[0] * p1[1]))[0];
-        if (best && (best[0] !== state.width || best[1] !== state.height)) {
-          state.customResActive = false;
-          setResolution(best[0], best[1]);
-          syncResolutionUI(best[0], best[1]);
-          if (el.photoAspectBanner && getPhotoCaps(engine).init_img) {
-            el.photoAspectBanner.style.display = 'flex';
-            if (el.aspectMatchTitle) el.aspectMatchTitle.textContent = `📐 ${isSquare ? 'Kare' : (isVertical ? 'Dikey' : 'Yatay')} görsel algılandı (${nw}×${nh})`;
-            if (el.aspectMatchDesc) el.aspectMatchDesc.textContent = `Yüzün basılmaması için boyut ${best[0]}×${best[1]} olarak uyarlandı.`;
-          }
-          appendLog(`[Otomatik Oran] Referans ${nw}x${nh}; fotoğraf boyutu ${best[0]}x${best[1]} olarak uyarlandı.`);
-        }
-        updatePhotoControlsVisibility();
-      } else if (!getActiveProfile()) {
-        if (isVertical && (state.width !== 384 || state.height !== 640)) {
-          setResolution(384, 640);
-          syncResolutionUI(384, 640);
-          appendLog(`[Otomatik Oran] Dikey referans görsel algılandı (${nw}×${nh}). Kırpılmayı önlemek için video çözünürlüğü 384×640 (Dikey) olarak uyarlandı.`, 'info');
-        } else if (isHorizontal && (state.width !== 640 || state.height !== 384)) {
-          setResolution(640, 384);
-          syncResolutionUI(640, 384);
-          appendLog(`[Otomatik Oran] Yatay referans görsel algılandı (${nw}×${nh}). Kırpılmayı önlemek için video çözünürlüğü 640×384 (Yatay) olarak uyarlandı.`, 'info');
-        } else if (isSquare && (state.width !== 512 || state.height !== 512)) {
-          setResolution(512, 512);
-          syncResolutionUI(512, 512);
-          appendLog(`[Otomatik Oran] Kare referans görsel algılandı (${nw}×${nh}). Kırpılmayı önlemek için video çözünürlüğü 512×512 (Kare) olarak uyarlandı.`, 'info');
-        }
-      }
+    const profile = foto ? null : getActiveProfile();
+    const goster = (dugum, acik) => {
+      const n = typeof dugum === 'string' ? document.getElementById(dugum) : dugum;
+      if (n) n.hidden = !acik;
     };
-    img.src = src;
+    const kok = document.querySelector('.uret-ayar');
+    if (kok && kok.dataset) kok.dataset.tur = foto ? 'foto' : 'video';
+    // Fotoğrafta görünmeyen istem araçları kapatılır; aşağı ok ilk görünen satıra gider
+    document.querySelectorAll('#istemMenusu .yalniz-video').forEach(b => { b.disabled = foto; });
+
+    if (el.promptInput) {
+      el.promptInput.placeholder = !foto ? 'Yağmurlu bir gece, kadın boş perona iner. Kamera yavaşça yaklaşır.'
+        : (caps.refs > 0 ? 'the man from image 1 and the woman from image 2 in a warm cafe' : 'Yaşlı bir balıkçı, pencere kenarında, sabah ışığı');
+    }
+
+    // Kareler: videoda ilk ve son, fotoğrafta tek başlangıç görseli ya da referans yuvaları
+    const ilkVar = foto ? !!caps.init_img : !profile;
+    goster(el.flfGrid, ilkVar);
+    goster(el.btnOpenCollageModal, ilkVar);
+    goster(el.qwenEditRefsBox, foto && caps.refs > 0);
+    goster('profileRefNote', !!profile);
+    goster('flfSectionHint', foto);
+    if (el.flfSectionTitle) {
+      el.flfSectionTitle.textContent = !foto ? 'İlk ve son kare' : (caps.refs > 0 ? 'Referans görselleri' : 'Başlangıç görseli');
+    }
+    const gereklilik = document.getElementById('kareGerekliligi');
+    if (gereklilik) gereklilik.textContent = foto && caps.refs > 0 ? 'en az bir' : 'isteğe bağlı';
+    const ilkAd = document.getElementById('initKareAdi');
+    if (ilkAd) ilkAd.textContent = foto ? 'Görsel ekleyin' : 'İlk kare';
+    if (el.flfSectionHint) {
+      el.flfSectionHint.textContent = caps.refs > 0 ? 'Her kişi için ayrı görsel ekleyin; istemde image 1, image 2 diye anın.'
+        : (engine === 'minimax_h3' ? 'Fotoğraf bu görselden başlayan kısa videodan alınır.' : 'Fotoğraf bu görselden yola çıkar.');
+    }
+
+    // Fotoğraf modelinin aldığı ayarlar
+    goster(el.photoStrengthCard, foto && caps.strength && !!state.initImgPath);
+    goster(el.photoBatchBlock, !!caps.batch);
+    goster(el.photoVramBlock, !!caps.vram_mode);
+    goster(el.photoTilingBlock, !!caps.vae_tiling);
+    goster('photoAdvancedBox', !!caps.advanced);
+    goster('photoAdvNegativeWrap', !!caps.negative);
+    goster(el.horrorPresetRow, caps.refs > 0);
+    if (foto && el.photoPromptGuideList) {
+      el.photoPromptGuideList.innerHTML = (PHOTO_ENGINE_TIPS[engine] || []).map(t => `<li>${vtKacis(t)}</li>`).join('');
+    }
+
+    goster(el.videoProfileRow, !!state.profilesAvailable);
+    validateResolution();
+    uretOzetYaz();
+    updateGateWarning();
   }

@@ -1,0 +1,51 @@
+  <!-- Kart hız ayarı (js/29_hiz_ayari.js, css/29_hiz.css) -->
+  <div class="modal-overlay" id="hizModal" style="display: none;">
+    <div class="modal-content modal-content-md">
+      <div class="modal-header">
+        <h2>Kart hız ayarı</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnHizKapat" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
+      </div>
+      <div class="modal-body hiz-govde">
+        <dl class="kunye" id="hizKunye">
+          <dt>Ekran kartı</dt><dd id="hizKart"></dd>
+          <dt>Kullanılan ayar</dt><dd id="hizEtkin"></dd>
+        </dl>
+
+        <div class="uyari" id="hizUyari" role="status" hidden>
+          <svg class="ikon" aria-hidden="true"><use href="#ik-uyari"></use></svg>
+          <div id="hizUyariMetni"></div>
+        </div>
+
+        <!-- Üç hâlin ortak yeri: ölçülmemiş, ölçülüyor, sonuç -->
+        <div class="hiz-durum">
+          <p class="hiz-karar" id="hizKarar" role="status"></p>
+          <span class="ilerleme" id="hizIlerleme" hidden><span id="hizCizgi"></span></span>
+          <p id="hizAlt"></p>
+        </div>
+
+        <div id="hizSonuc" hidden>
+          <table class="hiz-tablo">
+            <thead>
+              <tr><th scope="col">Ayar</th><th scope="col">Süre</th><th scope="col">Fark</th><th scope="col">Görüntü</th></tr>
+            </thead>
+            <tbody id="hizSatirlar"></tbody>
+          </table>
+          <p class="alan-ipucu" id="hizNot"></p>
+        </div>
+
+        <section class="hiz-karsilastirma" id="hizKarsilastirma" aria-label="Görüntü karşılaştırması" hidden>
+          <p class="hiz-yanlar"><span>Varsayılan</span><span id="hizSagdaki"></span></p>
+          <video id="hizVideo" data-oynatici="hizVideoCubuk" loop muted playsinline></video>
+          <div class="oynatici" id="hizVideoCubuk"></div>
+        </section>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="dugme" id="btnHizVarsayilan" hidden>Varsayılana dön</button>
+        <span class="arac-bosluk"></span>
+        <button type="button" class="dugme" id="btnHizVazgec">Kapat</button>
+        <button type="button" class="dugme" id="btnHizDurdur" hidden>Durdur</button>
+        <button type="button" class="dugme-ana" id="btnHizOlc">Kartı ölç</button>
+        <button type="button" class="dugme dugme-acik" id="btnHizUygula" hidden>Bu ayarı kullan</button>
+      </div>
+    </div>
+  </div>

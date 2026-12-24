@@ -1,219 +1,123 @@
-      <div class="tab-content active" id="tabLiveMonitor">
+      <!-- Görüntü alanı. data-durum: bos | cekim | hazir | hata (js/13_goruntu_alani.js) -->
+      <div class="goruntu active" id="tabLiveMonitor" data-durum="bos" data-tur="video">
+        <div class="goruntu-sahne" id="goruntuSahne" data-tam-ekran>
 
-        <!-- Live status: one progress pair + one compact telemetry strip -->
-        <div class="hud-banner" id="hudBanner">
-          <div class="hud-status-main">
-            <div class="hud-status-left">
-              <span class="hud-state-pill" id="hudStatePill">Boşta</span>
-              <div class="hud-phase-info">
-                <span class="hud-phase-title" id="hudPhaseTitle">İstem bekleniyor</span>
-                <span class="hud-status-text" id="hudStatusText">Soldan isteminizi yazıp "Videoyu Üret"e basın.</span>
-              </div>
-            </div>
-            <div class="hud-pct-badge" id="hudPctBadge">
-              <span class="pct-num" id="hudPctNum">0</span><span class="pct-sym">%</span>
+          <!-- Boş: çekilecek kadrajın kendisi -->
+          <div class="kadraj-yer">
+            <div class="kadraj" id="goruntuBos">
+              <p class="kadraj-olcu" id="kadrajSure"></p>
+              <p class="sayi" id="kadrajOlcu"></p>
+              <p class="kadraj-not" id="kadrajNot">Henüz video yok. İstemi yazıp videoyu üretin.</p>
             </div>
           </div>
 
-          <div class="progress-track-wrapper">
-            <div class="progress-track" title="Genel ilerleme">
-              <div class="progress-bar-fill" id="hudProgressBar" style="width: 0%;"></div>
+          <!-- Üretim sürüyor -->
+          <section class="bekleme" aria-label="Üretimin durumu">
+            <p class="bekleme-bas"><span class="plaka plaka-genis" data-durum="cekiliyor">Üretiliyor</span> <span id="beklemeIs"></span></p>
+            <p class="bekleme-kalan" id="beklemeKalan"></p>
+            <p class="bekleme-evre" id="beklemeEvre"></p>
+            <div class="bekleme-serit" id="beklemeSerit" aria-hidden="true"></div>
+            <div class="bekleme-ayak">
+              <span id="beklemeGecen"></span>
+              <span id="beklemeBitis"></span>
             </div>
-            <div class="hud-sub-bar-wrapper">
-              <span class="hud-sub-bar-label">Aktif katman: <strong id="hudStepProgressLabel">--</strong></span>
-              <div class="progress-track track-step-mini" title="Anlık adım / katman ilerlemesi">
-                <div class="progress-bar-fill step-bar-fill" id="hudStepProgressBar" style="width: 0%;"></div>
-              </div>
-            </div>
-            <div class="progress-markers">
-              <span class="p-marker active" id="markerP1">1. Hazırlık</span>
-              <span class="p-marker" id="markerP2">2. DiT</span>
-              <span class="p-marker" id="markerP3">3. VAE</span>
-              <span class="p-marker" id="markerP4">4. Kalite kapısı</span>
-            </div>
-          </div>
+          </section>
 
-          <div class="hud-strip">
-            <div class="hud-strip-item" title="İşlenen / toplam kare">
-              <span class="hs-label">Kare</span>
-              <span class="hs-val"><span id="hudProcessedFrames">0</span> / <span id="hudTotalFrames">--</span></span>
-              <small>kalan <span id="hudRemainingFrames">--</span></small>
+          <!-- Üretilemedi -->
+          <section class="bos goruntu-hata" id="goruntuHata" role="alert">
+            <span class="plaka plaka-genis" data-durum="hata" id="goruntuHataBaslik"></span>
+            <p id="goruntuHataMetni"></p>
+            <div class="arac">
+              <button type="button" class="dugme" id="btnGoruntuYeniden"><svg class="ikon" aria-hidden="true"><use href="#ik-yenile"></use></svg>Yeniden dene</button>
+              <button type="button" class="dugme dugme-sessiz" id="btnGoruntuGunluk">Günlüğü aç</button>
             </div>
-            <div class="hud-strip-item" title="DiT adımı ve aşama">
-              <span class="hs-label">Adım</span>
-              <span class="hs-val" id="hudStepText">0 / 6</span>
-              <small id="hudStageText">—</small>
+          </section>
+
+          <div class="goruntu-medya">
+            <div class="media-player-box" id="mediaPlayerBox">
+              <video id="activeVideoPlayer" data-oynatici="activeCubuk" controls loop playsinline></video>
             </div>
-            <div class="hud-strip-item" title="Tahmini kalan süre">
-              <span class="hs-label">Kalan</span>
-              <span class="hs-val" id="hudEta">--:--</span>
-              <small>geçen <span id="hudElapsed">00:00</span></small>
-            </div>
-            <div class="hud-strip-item" title="Bu işte görülen en yüksek VRAM">
-              <span class="hs-label">VRAM zirve</span>
-              <span class="hs-val" id="hudPeakVram">-- MB</span>
-              <small>anlık <span id="hudVramUsedText">--</span> MB</small>
+            <div class="photo-showcase-box" id="photoShowcaseBox" style="display: none;">
+              <img id="photoShowcaseImg" src="" alt="Üretilen fotoğraf" style="display: none;">
             </div>
           </div>
         </div>
 
-        <!-- Quality Gate Result Card (shown when a run finishes) -->
-        <div class="gate-result-card" id="gateResultCard" style="display: none;">
-          <div class="gate-header">
-            <span class="gate-badge" id="gateBadge">KAPI GECTI</span>
-            <span class="gate-subinfo" id="gateSubinfo">Kalite kapısı gereksinimleri karşılandı.</span>
-          </div>
-          <div class="gate-metrics">
-            <div class="gate-metric-box">
-              <span class="gm-label">Ham Gürültü (Noise)</span>
-              <span class="gm-val" id="valGateNoise">--</span>
-              <span class="gm-threshold">Eşik: &le; 1.5</span>
+        <div class="oynatici" id="activeCubuk"></div>
+
+        <!-- Künye: süre, tohum, denetim, 12 kare -->
+        <div class="goruntu-kunye" id="goruntuKunye">
+          <span class="plaka plaka-genis" id="kunyePlaka" data-durum="hazir">Video</span>
+          <span class="kunye-sure" id="kunyeSure"></span>
+          <details class="denetim gate-result-card" id="gateResultCard" style="display: none;">
+            <summary><span class="lamba" id="gateLamba"></span><span id="gateBadge"></span></summary>
+            <div class="denetim-ayrinti">
+              <p id="gateSubinfo"></p>
+              <dl class="kunye">
+                <dt>Gürültü</dt><dd><span id="valGateNoise"></span> <span class="y-3">sınır 1,5</span></dd>
+                <dt>Hareket</dt><dd><span id="valGateFlow"></span> <span class="y-3">en az 0,05</span></dd>
+                <dt>Doku</dt><dd id="valGateTexture"></dd>
+              </dl>
             </div>
-            <div class="gate-metric-box">
-              <span class="gm-label">Orta Akış (Middle Flow)</span>
-              <span class="gm-val" id="valGateFlow">--</span>
-              <span class="gm-threshold">Eşik: &gt; 0.05</span>
-            </div>
-            <div class="gate-metric-box">
-              <span class="gm-label">Doku Norm</span>
-              <span class="gm-val" id="valGateTexture">--</span>
-              <span class="gm-threshold">Referans Skoru</span>
-            </div>
-          </div>
+          </details>
+          <span class="arac-bosluk"></span>
+          <span id="paftaBox" style="display: none;">
+            <img id="paftaThumbImg" src="" alt="" hidden>
+            <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnZoomPafta" title="Ani sıçrama ya da bozulma var mı, tek bakışta görülür.">12 kare</button>
+          </span>
+          <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnUseCurrentSeed" style="display: none;" title="Aynı istem ve aynı tohum aynı görüntüyü verir.">Bu tohumu kullan <span class="sayi y-3" id="playerSeedVal"></span></button>
         </div>
 
-        <!-- Media Output Area (Video Player & Pafta Viewer) -->
-        <div class="media-container">
-          <div class="media-player-box" id="mediaPlayerBox">
-            <div class="media-header">
-              <span class="media-title">Video</span>
-              <div class="media-actions">
-                <a id="downloadMp4Btn" class="btn-media btn-media-mp4" href="#" download="video.mp4" style="display: none;" title="Telefon ve sosyal medya için H.264 MP4">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  <span>MP4</span>
-                </a>
-                <a id="downloadVideoBtn" class="btn-media btn-media-avi" href="#" download="video.avi" style="display: none;" title="Orijinal ham MJPEG AVI dosyası">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  <span>AVI</span>
-                </a>
-                <button type="button" id="btnConvertToMp4" class="btn-media btn-media-convert" style="display: none;" title="AVI videoyu kayıpsız H.264/AAC MP4 formatına dönüştür">
-                  <span>MP4'e çevir</span>
-                </button>
-                <button type="button" id="btnOpenEnhanceModal" class="btn-media btn-media-enhance" style="display: none;" title="İyileştir: hazır paketler, AI netleştirme, çözünürlük ve FPS">
-                  <span>✨ İyileştir</span>
-                </button>
-                <button type="button" id="btnOpenMediaEditor" class="btn-media" style="display: none;" title="Videoyu kes, formatla (9:16/1:1), hızlandır veya ses ekle">
-                  <span>✂️ Düzenle</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="video-wrapper">
-              <video id="activeVideoPlayer" controls loop playsinline></video>
-              <div class="video-empty-state" id="videoEmptyState">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                <p>Üretilen video burada oynatılır.</p>
-                <small>24 FPS • sesli veya sessiz</small>
-              </div>
-            </div>
-
-            <!-- Player actions: chain, snapshot, FPS, seed -->
-            <div class="player-action-bar" id="playerActionBar">
-              <button type="button" class="btn-player-action btn-chain" id="btnChainLastFrame" title="Videonun gerçek son karesini kayıpsız PNG olarak ilk kare referansına aktarır">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3"/></svg>
-                <span>Son kareyi ilk kare yap</span>
-              </button>
-              <button type="button" class="btn-player-action btn-snapshot" id="btnCaptureSnapshot" title="Durdurulan saniyedeki kareyi tam çözünürlüklü PNG olarak indirir">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                <span>Kareyi indir (PNG)</span>
-              </button>
-              <button type="button" class="btn-player-action btn-boost-fps" id="btnBoostFps" title="İyileştir › Akıcılık: FFmpeg / RIFE ile 48/60/120 FPS">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                <span>Akıcılaştır (FPS)</span>
-              </button>
-              <button type="button" class="btn-player-action btn-lock-seed" id="btnUseCurrentSeed" style="display: none;" title="Bu videonun tohumunu sabitleyip sonraki üretimlerde kullan">
-                <span>🔒 Tohumu sabitle (<strong id="playerSeedVal">--</strong>)</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Photo Showcase Card (Photo Mode or snapshot inspection) -->
-          <div class="photo-showcase-box" id="photoShowcaseBox" style="display: none;">
-            <div class="media-header">
-              <span class="media-title">Fotoğraf</span>
-              <div class="media-actions">
-                <button type="button" class="btn-media" id="btnUsePhotoAsInit" title="Bu fotoğrafı videonun ilk karesi yap ve Video moduna geç">İlk kare yap</button>
-                <a id="downloadPhotoBtn" class="btn-media" href="#" download="videoturko_foto.png">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  PNG
-                </a>
-                <button type="button" class="btn-media" id="btnZoomPhoto">Büyüt</button>
-              </div>
-            </div>
-            <div class="photo-preview-wrap">
-              <div class="photo-empty-state" id="photoEmptyState" style="display: none;">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                <p>Üretilen fotoğraf burada görüntülenir.</p>
-                <small>PNG</small>
-              </div>
-              <img id="photoShowcaseImg" src="" alt="Üretilen Fotoğraf" style="display: none;">
-            </div>
-
-            <!-- Batch Variations Strip (Visible when batch_count > 1) -->
-            <div class="photo-batch-wrap" id="photoBatchWrap" style="display: none;">
-              <div class="photo-batch-header">
-                <span class="sub-label">Varyasyonlar</span>
-                <span class="badge badge-accent" id="photoBatchCountBadge">4 Fotoğraf</span>
-              </div>
-              <div id="photoBatchStrip" class="photo-batch-strip"></div>
-            </div>
-
-            <!-- Action buttons under the generated photo -->
-            <div class="player-action-bar photo-action-bar" id="photoActionBar" style="display: none;">
-              <button type="button" class="btn-player-action btn-photo-start" id="btnUsePhotoAsVideoStart" title="Bu fotoğrafı video başlangıç karesi (-InitImg) olarak atar ve Video moduna geçer">
-                <span>🎬 Videonun ilk karesi yap</span>
-              </button>
-              <button type="button" class="btn-player-action btn-photo-end" id="btnUsePhotoAsVideoEnd" title="Bu fotoğrafı video bitiş karesi (-EndImg) olarak atar ve Video moduna geçer">
-                <span>🏁 Videonun son karesi yap</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 12-Frame Contact Sheet (Pafta) Card -->
-          <div class="pafta-box" id="paftaBox" style="display: none;">
-            <div class="media-header">
-              <span class="media-title" title="pafta_video.png — hareket tutarlılığını gözle kontrol etmek için">12 karelik pafta</span>
-              <button type="button" class="btn-media" id="btnZoomPafta">Büyüt / incele</button>
-            </div>
-            <div class="pafta-preview-wrap" id="paftaThumbWrap">
-              <img id="paftaThumbImg" src="" alt="12 Kare Pafta">
-            </div>
-          </div>
+        <!-- Biten videodan sonra ne yapılır -->
+        <div class="goruntu-eylem" id="playerActionBar">
+          <button type="button" class="dugme" id="btnYenidenCek" title="Soldaki istem ve ayarlarla, yeni tohumla bir video daha üretir."><svg class="ikon" aria-hidden="true"><use href="#ik-yeniden-cek"></use></svg>Yeniden çek</button>
+          <button type="button" class="dugme" id="btnChainLastFrame" title="Sıradaki video bu videonun bittiği görüntüden başlar."><svg class="ikon" aria-hidden="true"><use href="#ik-gecis-zincir"></use></svg><span>Son kareyi ilk kare yap</span></button>
+          <button type="button" class="dugme" id="btnOpenEnhanceModal" style="display: none;" title="Netlik, boyut, gürültü ve renk.">İyileştir</button>
+          <button type="button" class="dugme" id="btnBoostFps" title="Ara kare ekler, hareket daha akıcı görünür.">Akıcılaştır</button>
+          <button type="button" class="dugme" id="btnOpenMediaEditor" style="display: none;" title="Kesme, oran, hız ve ses.">Düzenle</button>
+          <span class="arac-bosluk"></span>
+          <button type="button" class="dugme dugme-sessiz" id="btnGaleridekiYeri">Galeride gör</button>
+          <button type="button" class="dugme" popovertarget="indirMenu" aria-expanded="false"><svg class="ikon" aria-hidden="true"><use href="#ik-indir"></use></svg>İndir<svg class="ikon" aria-hidden="true"><use href="#ik-ok-asagi"></use></svg></button>
+        </div>
+        <div class="menu" id="indirMenu" popover aria-label="İndirme biçimleri">
+          <a class="menu-oge" id="downloadMp4Btn" href="#" download="video.mp4" style="display: none;">MP4<span class="menu-sag">Telefonda açılır</span></a>
+          <button type="button" class="menu-oge" id="btnConvertToMp4" style="display: none;">MP4 hazırla<span class="menu-sag">Telefonda açılır</span></button>
+          <a class="menu-oge" id="downloadVideoBtn" href="#" download="video.avi" style="display: none;">Ham AVI<span class="menu-sag">Motorun yazdığı dosya</span></a>
+          <button type="button" class="menu-oge" id="btnCaptureSnapshot">Kareyi indir<span class="menu-sag">PNG</span></button>
         </div>
 
-        <!-- Log -->
-        <div class="terminal-card" id="mainTerminalCard">
-          <div class="terminal-header">
-            <div class="terminal-title">
-              <span class="terminal-caption">Günlük</span>
-            </div>
-            <div class="terminal-tools">
-              <div class="log-mode-group">
-                <button type="button" class="btn-term active" id="btnModeFriendly" title="Anlaşılır özet satırları">Sade</button>
-                <button type="button" class="btn-term" id="btnModeRaw" title="Motorun ham çıktısı">Ham</button>
-              </div>
-              <label class="autoscroll-label">
-                <input type="checkbox" id="chkAutoScroll" checked> Otomatik kaydır
-              </label>
-              <button type="button" class="btn-term" id="btnClearLog" title="Günlüğü temizle">Temizle</button>
-              <button type="button" class="btn-term" id="btnCopyLog" title="Günlüğü panoya kopyala">Kopyala</button>
-              <button type="button" class="btn-term btn-term-expand" id="btnToggleTerminalHeight" title="Yüksekliği genişlet / küçült" aria-label="Yüksekliği genişlet / küçült">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-              </button>
-            </div>
-          </div>
-
-          <pre id="logOutput" class="terminal-body"><span class="log-info">[Sistem] VideoTurko Studio UI hazır. İstem bekleniyor...</span></pre>
+        <!-- Fotoğraf bittikten sonra -->
+        <div class="goruntu-eylem" id="photoActionBar" style="display: none;">
+          <button type="button" class="dugme" id="btnUsePhotoAsVideoStart" title="Videonun başladığı görüntü olur.">İlk kare yap</button>
+          <button type="button" class="dugme" id="btnUsePhotoAsVideoEnd" title="Videonun bittiği görüntü olur.">Son kare yap</button>
+          <span class="arac-bosluk"></span>
+          <button type="button" class="dugme dugme-sessiz" id="btnZoomPhoto">Büyüt</button>
+          <a class="dugme" id="downloadPhotoBtn" href="#" download="videoturko_foto.png"><svg class="ikon" aria-hidden="true"><use href="#ik-indir"></use></svg>İndir</a>
+        </div>
+        <div class="deneme-seridi" id="photoBatchWrap" style="display: none;">
+          <span class="alan-etiket" id="photoBatchCountBadge"></span>
+          <div id="photoBatchStrip" class="photo-batch-strip"></div>
         </div>
 
+        <section class="son-cekimler" aria-labelledby="sonCekimlerBaslik" hidden>
+          <h2 class="gizli-yazi" id="sonCekimlerBaslik">Son üretimler</h2>
+          <div class="son-serit" id="sonCekimler"></div>
+        </section>
+
+        <!-- Günlük: kapalı gelir -->
+        <details class="gunluk" id="mainTerminalCard">
+          <summary><span>Günlük</span><small id="gunlukSonSatir"></small></summary>
+          <div class="gunluk-arac">
+            <div class="bolutlu" role="group" aria-label="Günlüğün ayrıntısı">
+              <button type="button" class="active" id="btnModeFriendly">Özet</button>
+              <button type="button" id="btnModeRaw">Tümü</button>
+            </div>
+            <label class="kutu"><input type="checkbox" id="chkAutoScroll" checked> Sona kaydır</label>
+            <span class="arac-bosluk"></span>
+            <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnCopyLog">Kopyala</button>
+            <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnClearLog">Temizle</button>
+            <button type="button" class="dugme dugme-sessiz dugme-simge dugme-dar" id="btnToggleTerminalHeight" aria-label="Günlüğü büyüt ya da küçült" title="Günlüğü büyüt ya da küçült"><svg class="ikon" aria-hidden="true"><use href="#ik-buyut"></use></svg></button>
+          </div>
+          <pre id="logOutput" class="gunluk-govde" tabindex="0"></pre>
+        </details>
       </div>

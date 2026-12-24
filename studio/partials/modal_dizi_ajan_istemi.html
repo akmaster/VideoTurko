@@ -1,19 +1,17 @@
+  <!-- Başka yapay zekâya yazdır (series_agent_prompt.js) -->
   <div class="modal-overlay" id="seriesAgentPromptModal" style="display: none;">
-    <div class="modal-content modal-content-sm u-maxw-760">
+    <div class="modal-content modal-content-md">
       <div class="modal-header">
-        <h3>🤖 Ajana Ver — VideoTurko Mini Dizi Promptu</h3>
-        <button type="button" class="btn-modal-close" id="btnCloseSeriesAgentPromptModal">✕</button>
+        <h2>Başka yapay zekâya yazdır</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnCloseSeriesAgentPromptModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
-      <div class="modal-body">
-        <p class="series-auto-hint u-mt-0">Bu promptu ChatGPT, Claude, Gemini veya Grok'a yapıştırın. Ajan 3 kısa sohbet turunda ilerler; bilmediğiniz her şeyi (süre, stil, karakter, geçiş, FLF) gerekçeli olarak kendi önerir, onayınızla <strong>📥 JSON'dan Toplu Klip Yükle</strong>'ye hazır JSON üretir.</p>
-        <textarea id="seriesAgentPromptText" class="studio-textarea" rows="16" readonly></textarea>
+      <div class="modal-body dizi-pencere">
+        <p>Bu yönergeyi kullandığınız yapay zekâya yapıştırın. Birkaç soru sorar, sonra senaryoyu verir. Verdiği metni Senaryo yapıştır ile alın.</p>
+        <textarea class="girdi dizi-metin" id="seriesAgentPromptText" rows="18" readonly spellcheck="false" aria-label="Yönerge"></textarea>
       </div>
-      <div class="modal-footer u-justify-between">
-        <span class="series-auto-hint u-m-0">Kaynak: <code>docs/MINI_DIZI_AJAN_PROMPTU.md</code></span>
-        <div class="u-flex u-gap-8">
-          <button type="button" class="btn-tool" id="btnCancelSeriesAgentPromptModal">Kapat</button>
-          <button type="button" class="btn-primary-generate" id="btnCopySeriesAgentPrompt">📋 Promptu Kopyala</button>
-        </div>
+      <div class="modal-footer">
+        <button type="button" class="dugme" id="btnCancelSeriesAgentPromptModal">Kapat</button>
+        <button type="button" class="dugme dugme-acik" id="btnCopySeriesAgentPrompt" data-kopyala="#seriesAgentPromptText">Yönergeyi kopyala</button>
       </div>
     </div>
   </div>

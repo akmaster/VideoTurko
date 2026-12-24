@@ -1,25 +1,25 @@
+  <!-- Şablon olarak kaydet (js/08_sablonlar.js) -->
   <div class="modal-overlay" id="savePresetModal" style="display: none;">
     <div class="modal-content modal-content-sm">
       <div class="modal-header">
-        <div class="modal-title-group">
-          <h3>💾 Yeni Şablon Olarak Kaydet</h3>
-        </div>
-        <button type="button" class="btn-modal-close" id="btnCloseSavePresetModal">✕</button>
+        <h2>Şablon olarak kaydet</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnCloseSavePresetModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
       <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" for="presetTitleInput">Şablon Başlığı</label>
-          <input type="text" id="presetTitleInput" class="studio-input" placeholder="Örn: Cyberpunk Gece Sürüşü, Doğa Belgeseli..." maxlength="60" />
+        <div class="alan">
+          <label class="alan-etiket" for="presetTitleInput">Ad</label>
+          <input type="text" class="girdi" id="presetTitleInput" placeholder="Gece yolu, uzak çekim" maxlength="60" autocomplete="off">
         </div>
-        <div class="form-group u-mt-10">
-          <label class="form-label">Kaydedilecek İstem Özeti</label>
-          <textarea id="presetPromptPreview" class="studio-textarea" rows="3" readonly></textarea>
+        <div class="alan">
+          <label class="alan-etiket" for="presetPromptPreview">İstem</label>
+          <textarea class="girdi" id="presetPromptPreview" rows="6"></textarea>
+          <p class="alan-ipucu" id="presetAyarNotu"></p>
         </div>
-        <p class="u-fs-11 u-muted u-mt-8">💡 Bu şablon yalnızca yerel bilgisayarınızda (<code>girdi/sablonlar.json</code>) saklanır; asla internete veya GitHub'a yüklenmez.</p>
+        <p class="alan-ipucu">Şablonlar yalnız bu bilgisayarda saklanır.</p>
       </div>
-      <div class="modal-footer u-flex u-justify-end u-gap-8">
-        <button type="button" class="btn-secondary" id="btnCancelSavePresetModal">Vazgeç</button>
-        <button type="button" class="btn-primary-generate" id="btnConfirmSavePreset">💾 Kaydet</button>
+      <div class="modal-footer">
+        <button type="button" class="dugme" id="btnCancelSavePresetModal">Vazgeç</button>
+        <button type="button" class="dugme dugme-acik" id="btnConfirmSavePreset">Kaydet</button>
       </div>
     </div>
   </div>

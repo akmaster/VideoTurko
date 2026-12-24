@@ -113,7 +113,7 @@ class GenerateRoutesMixin:
         if init_img:
             gpu_info = srv.get_gpu_info()
             vram = gpu_info.get("vram_total_mb") or gpu_info.get("vram_total") or 4096
-            init_cap = 209 if vram >= 8000 else 192
+            init_cap = srv.profiller.kare_sinirlari(vram)["ilk"]
             if mode != "photo" and frames > init_cap:
                 self.send_error_json(f"İlk kare (-InitImg) referansında {vram}MB GPU için en fazla {init_cap} kare üretilebilir", 400)
                 return
@@ -135,8 +135,8 @@ class GenerateRoutesMixin:
         resolved_end = None
         if end_img:
             gpu_info = srv.get_gpu_info()
-            vram = gpu_info.get("vram_total", 4096)
-            cap = 175 if vram < 8192 else 192
+            vram = gpu_info.get("vram_total_mb") or gpu_info.get("vram_total") or 4096
+            cap = srv.profiller.kare_sinirlari(vram)["son"]
             if frames > cap:
                 self.send_error_json(f"Son kare (-EndImg) referansında {vram}MB GPU için tavan {cap} karedir", 400)
                 return
@@ -157,12 +157,12 @@ class GenerateRoutesMixin:
 
         # 3. Check GPU Availability (unless dry-run)
         if not dry_run:
-            active = srv.get_active_job()
-            if active:
-                self.send_error_json(f"GPU meşgul: Aktif bir üretim görevi çalışıyor (İş: {active['job_id']})", 409)
+            mesgul = srv.surec.mesgul_bilgisi()
+            if mesgul:
+                self.send_error_json(srv.surec.mesgul_mesaji(mesgul), 409)
                 return
-            if srv.DUR_FILE.exists():
-                self.send_error_json("ROOT/DUR dosyası mevcut. Önceki durdurma dosyasını kaldırıp tekrar deneyin.", 400)
+            if srv.surec.dur_engeli():
+                self.send_error_json(srv.surec.DUR_VAR, 400)
                 return
 
         # 4. Dry Run (-Kuru) Execution Mode
@@ -244,7 +244,10 @@ class GenerateRoutesMixin:
                 cmd.append("-TekAsama")
 
             try:
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=15, creationflags=srv.CF)
+                # PowerShell writes in the console's code page: with a folder such as "Masaüstü" in a path, reading it
+                # as the Windows (ANSI) code page fails.
+                res = subprocess.run(cmd, capture_output=True, text=True, encoding="oem" if srv._is_windows else "utf-8",
+                                     errors="replace", timeout=15, creationflags=srv.CF)
                 temp_prompt.unlink(missing_ok=True)
                 out_txt = res.stdout + ("\n" + res.stderr if res.stderr else "")
                 if profile_why:
@@ -290,7 +293,7 @@ class GenerateRoutesMixin:
             profile=profile_id,
         )
         if not ok or not meta:
-            status = 409 if err and "GPU meşgul" in err else 400
+            status = 409 if err and err.startswith(srv.surec.MESGUL_ONEKI) else 400
             self.send_error_json(err or "Üretim başlatılamadı", status)
             return
 
@@ -313,15 +316,17 @@ class GenerateRoutesMixin:
     # API: Cancel Job
     # -----------------------------------------------------------------------
     def handle_post_cancel_all(self):
-        """Stops all running operations: still/ref renders, active job, active film, and pending queue."""
-        stopped_still = 0
+        """Stops everything that runs (picture, voice-over, speed test, job, film) and empties the queue."""
         stopped_job = False
         stopped_film = False
         cleared_queue = 0
 
-        # 1. Cancel tracked storyboard / reference portrait renders immediately
+        # 1. The speed test and the voice-over stop at their own signal; first-frame pictures are ended at once
+        stopped_speed = srv.hiz_olcumu.durdur()
+        stopped_library = srv.kutuphane_is.durdur()
+        stopped_voice = series_routes.series_voice_job.iptal_et()
         try:
-            stopped_still = series_routes.cancel_active_still_renders()
+            stopped_still = max(0, series_routes.cancel_active_still_renders() - stopped_voice)
         except Exception:
             stopped_still = 0
 
@@ -383,9 +388,15 @@ class GenerateRoutesMixin:
             pass
 
         parts = []
+        if stopped_speed:
+            parts.append("kart hız ölçümü")
+        if stopped_voice:
+            parts.append("bölüm seslendirme")
+        if stopped_library:
+            parts.append("Karakter sayfasındaki iş")
         if stopped_still:
             parts.append(f"{stopped_still} görsel çizimi")
-        if stopped_job:
+        if stopped_job and not stopped_speed:       # the test renders with uret.ps1 too
             parts.append("aktif video/fotoğraf işi")
         if stopped_film:
             parts.append("aktif film")
@@ -397,6 +408,8 @@ class GenerateRoutesMixin:
             "stopped_still": stopped_still,
             "stopped_job": stopped_job,
             "stopped_film": stopped_film,
+            "stopped_voice": bool(stopped_voice),
+            "stopped_speed_test": stopped_speed,
             "cleared_queue": cleared_queue,
             "message": msg,
         })
@@ -417,9 +430,12 @@ class GenerateRoutesMixin:
                 target_jid = active.get("job_id")
 
         if not target_jid:
-            # Still signal DUR if DUR file or lock exists
+            # Not a job of ours, e.g. started in a terminal. uret.ps1 looks for the signal every 5 seconds only.
             srv.DUR_FILE.write_text("studio_cancel", encoding="utf-8")
+            wait_end = time.time() + 12
             time.sleep(2)
+            while time.time() < wait_end and srv.get_active_job():
+                time.sleep(0.5)
             srv.DUR_FILE.unlink(missing_ok=True)
             self.send_json({"success": True, "message": "Durdurma sinyali (DUR) gonderildi"})
             return

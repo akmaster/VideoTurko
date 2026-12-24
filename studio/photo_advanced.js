@@ -1,20 +1,19 @@
-/* VideoTurko Studio — Fotoğraf Modu "Gelişmiş" motor ayarları (CHG-126)
-   Adım, CFG, örnekleyici, zamanlayıcı, flow shift (yalnız Qwen-Image-Edit) ve ek negatif istem
-   (Qwen-Image-Edit ve RealVisXL). Boş alan = motorun varsayılanı; sunucu da aynı kuralı uygular
-   (server.py parse_photo_overrides). Yerleşik negatif liste / çıplaklık engeli sunucuda her zaman eklenir.
-   Hangi alanın görüneceğine app.js karar verir (window.vtPhotoEngineCaps); bu dosya yalnız
-   alanların varsayılan ipuçlarını ve istek gövdesini hazırlar. */
+/* VideoTurko Studio: fotoğraf modelinin kendi ayarları (Gelişmiş > Model ayarları)
+   Adım, CFG, örnekleyici, zamanlayıcı, flow shift (yalnız Qwen-Image-Edit) ve istenmeyenler.
+   Boş alan modelin varsayılanıdır; sunucu da aynı kuralı uygular (parse_photo_overrides). Modelin kendi
+   istenmeyenler listesi ve çıplaklık engeli sunucuda her zaman eklenir.
+   Hangi bölümün görüneceğine js/14 karar verir; bu dosya ipuçlarını ve istek gövdesini hazırlar. */
 (() => {
   'use strict';
 
   const KEY = 'vt_photo_advanced';
   const DEFAULTS = {
-    z_image_turbo: { steps: 8, cfg: '1.0', sampler: 'euler', scheduler: 'simple' },
-    qwen_edit: { steps: 20, cfg: '2.5', sampler: 'euler', scheduler: '' },
-    qwen_edit_2511: { steps: 20, cfg: '2.5', sampler: 'euler', scheduler: '' },
-    realvis_xl: { steps: 30, cfg: '5.0', sampler: 'dpm++2m', scheduler: 'karras' },
+    z_image_turbo: { steps: 8, cfg: 1, sampler: 'euler', scheduler: 'simple' },
+    qwen_edit: { steps: 20, cfg: 2.5, sampler: 'euler', scheduler: '' },
+    qwen_edit_2511: { steps: 20, cfg: 2.5, sampler: 'euler', scheduler: '' },
+    realvis_xl: { steps: 30, cfg: 5, sampler: 'dpm++2m', scheduler: 'karras' },
   };
-  // Used only when app.js has not published window.vtPhotoEngineCaps
+  // window.vtPhotoEngineCaps (app.js) henüz yoksa kullanılır
   const FALLBACK_CAPS = {
     z_image_turbo: { negative: false, flow_shift: false, advanced: true },
     qwen_edit: { negative: true, flow_shift: true, advanced: true },
@@ -22,12 +21,11 @@
     realvis_xl: { negative: true, flow_shift: false, advanced: true },
     minimax_h3: { negative: false, flow_shift: false, advanced: false },
   };
-  const getEl = (id) => document.getElementById(id);
   const ids = {
     steps: 'photoAdvSteps', cfg: 'photoAdvCfg', sampler: 'photoAdvSampler', scheduler: 'photoAdvScheduler',
     flow: 'photoAdvFlowShift', neg: 'photoAdvNegative'
   };
-
+  const getEl = (id) => document.getElementById(id);
   const engineNow = () => getEl('photoEngineSelect')?.value || 'z_image_turbo';
   const isQwen = (eng) => eng === 'qwen_edit' || eng === 'qwen_edit_2511';
   const capsFor = (eng) => {
@@ -41,7 +39,8 @@
   }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(read())); } catch (_) { /* yok say */ }
+    try { localStorage.setItem(KEY, JSON.stringify(read())); } catch (_) { /* depolama kapalı */ }
+    if (typeof uretOzetYaz === 'function') uretOzetYaz();
   }
 
   function restore() {
@@ -51,27 +50,29 @@
     Object.entries(ids).forEach(([k, id]) => { if (getEl(id) && d[k] !== undefined) getEl(id).value = d[k]; });
   }
 
-  // Placeholders and per-engine fields (visibility of the whole block is decided by app.js).
+  // Boş alanda modelin varsayılanı yazar
   function refresh() {
     const eng = engineNow();
     const def = DEFAULTS[eng];
-    const caps = capsFor(eng);
     if (def) {
-      if (getEl(ids.steps)) getEl(ids.steps).placeholder = `Varsayılan: ${def.steps}`;
-      if (getEl(ids.cfg)) getEl(ids.cfg).placeholder = `Varsayılan: ${def.cfg}`;
-      const smDef = getEl(ids.sampler)?.querySelector('option[value=""]');
-      if (smDef) smDef.textContent = `Varsayılan (${def.sampler})`;
-      const scDef = getEl(ids.scheduler)?.querySelector('option[value=""]');
-      if (scDef) scDef.textContent = def.scheduler ? `Varsayılan (${def.scheduler})` : 'Varsayılan';
+      const varsayilan = (id, deger) => { if (getEl(id)) getEl(id).placeholder = `Varsayılan ${String(deger).replace('.', ',')}`; };
+      varsayilan(ids.steps, def.steps);
+      varsayilan(ids.cfg, def.cfg);
+      const secenek = (id, deger) => {
+        const o = getEl(id)?.querySelector('option[value=""]');
+        if (o) o.textContent = deger ? `Varsayılan (${deger})` : 'Varsayılan';
+      };
+      secenek(ids.sampler, def.sampler);
+      secenek(ids.scheduler, def.scheduler);
     }
-    // Qwen-Image-Edit uses flow shift; a scheduler override has no effect there, so it is hidden.
-    const schedWrap = getEl('photoAdvSchedulerWrap');
-    if (schedWrap) schedWrap.style.display = isQwen(eng) ? 'none' : '';
-    const flowWrap = getEl('photoAdvFlowShiftWrap');
-    if (flowWrap) flowWrap.style.display = caps.flow_shift ? '' : 'none';
+    // Qwen-Image-Edit flow shift kullanır; orada zamanlayıcının etkisi yoktur
+    const zamanlayici = getEl('photoAdvSchedulerWrap');
+    if (zamanlayici) zamanlayici.hidden = isQwen(eng);
+    const flow = getEl('photoAdvFlowShiftWrap');
+    if (flow) flow.hidden = !capsFor(eng).flow_shift;
   }
 
-  // Fields added to /api/generate and /api/queue/add (empty ones are not sent).
+  // /api/generate ve /api/queue/add gövdesine eklenecek alanlar; boş olan gönderilmez
   function payload(engine) {
     const eng = engine || engineNow();
     const caps = capsFor(eng);
@@ -94,11 +95,13 @@
   function reset() {
     ['steps', 'cfg', 'sampler', 'scheduler', 'flow'].forEach((k) => { if (getEl(ids[k])) getEl(ids[k]).value = ''; });
     save();
+    if (typeof setStrengthValue === 'function') setStrengthValue(state.strength);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     restore();
     refresh();
+    if (typeof uretOzetYaz === 'function') uretOzetYaz();
     getEl('photoEngineSelect')?.addEventListener('change', refresh);
     Object.values(ids).forEach((id) => {
       getEl(id)?.addEventListener('change', save);

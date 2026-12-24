@@ -1,0 +1,27 @@
+<!-- Üret: şablonlar ve karakterler. Listeler menüde durur, seçili karakterin adı düğmede yazar. -->
+<div class="bolum kitaplik">
+  <button type="button" class="kitaplik-sec" popovertarget="sablonMenusu" aria-expanded="false">
+    <span>Şablonlar</span>
+    <svg class="ikon" aria-hidden="true"><use href="#ik-ok-asagi"></use></svg>
+  </button>
+  <button type="button" class="kitaplik-sec" popovertarget="karakterMenusu" aria-expanded="false">
+    <span id="karakterSecimi">Karakterler</span>
+    <svg class="ikon" aria-hidden="true"><use href="#ik-ok-asagi"></use></svg>
+  </button>
+</div>
+
+<div class="menu kitaplik-menu" id="sablonMenusu" popover aria-label="Şablonlar" data-hiza="sol">
+  <div class="kitaplik-liste" id="presetButtons"></div>
+  <div class="menu-ayrac" role="separator"></div>
+  <button type="button" class="menu-oge" id="btnOpenSavePresetModal">
+    <svg class="ikon" aria-hidden="true"><use href="#ik-ekle"></use></svg>Şablon olarak kaydet
+  </button>
+</div>
+
+<div class="menu kitaplik-menu" id="karakterMenusu" popover aria-label="Karakterler">
+  <div class="kitaplik-liste" id="characterChipsRow"></div>
+  <div class="menu-ayrac" role="separator"></div>
+  <button type="button" class="menu-oge" id="btnKarakterAlani">
+    <svg class="ikon" aria-hidden="true"><use href="#ik-duzenle"></use></svg>Karakterleri düzenle
+  </button>
+</div>

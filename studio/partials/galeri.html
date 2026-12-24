@@ -1,0 +1,73 @@
+<div>
+  <div class="masa masa-iki galeri-masa" id="galeriMasa" data-bos>
+    <section class="bolme" aria-labelledby="galeriBaslik">
+      <div class="bolme-bas galeri-bas">
+        <h2 id="galeriBaslik">Galeri <span class="sayac" id="runsCountBadge"></span></h2>
+        <div class="bolutlu" id="galeriTur" role="group" aria-label="Tür">
+          <button type="button" class="active" data-tur="">Hepsi</button>
+          <button type="button" data-tur="video">Video</button>
+          <button type="button" data-tur="film">Film</button>
+          <button type="button" data-tur="foto">Fotoğraf</button>
+        </div>
+        <input type="search" id="gallerySearchInput" class="girdi" placeholder="Ad ya da istemde ara" aria-label="Galeride ara">
+        <button type="button" class="dugme dugme-sessiz dugme-simge" id="btnRefreshGallery" aria-label="Yenile" title="Yenile">
+          <svg class="ikon" aria-hidden="true"><use href="#ik-yenile"></use></svg>
+        </button>
+      </div>
+      <div class="bolme-govde galeri-govde" id="galeriGovde">
+        <div id="runsGrid"><div class="bos"><p>Üretimler okunuyor</p></div></div>
+        <div id="galeriDevam" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <aside class="bolme galeri-ayrinti" id="galeriAyrinti" aria-labelledby="galeriAd">
+      <div class="galeri-don">
+        <button type="button" class="dugme dugme-sessiz" id="btnGaleriDon"><svg class="ikon" aria-hidden="true"><use href="#ik-ok-sol"></use></svg>Galeriye dön</button>
+      </div>
+      <div class="goruntu" id="galeriGoruntu" data-durum="hazir" data-tur="video">
+        <div class="goruntu-sahne" id="galeriSahne" data-tam-ekran>
+          <div class="goruntu-medya"><div>
+            <video id="galeriVideo" data-oynatici="galeriCubuk" playsinline preload="metadata"></video>
+            <img id="galeriFoto" alt="" hidden>
+          </div></div>
+          <p class="galeri-hazirlik" id="galeriHazirlik" role="status" hidden></p>
+        </div>
+        <div class="oynatici" id="galeriCubuk"></div>
+        <div class="serit" id="galeriSerit" aria-label="Filmin sahneleri" hidden></div>
+        <div class="galeri-gorseller" id="galeriGorseller" role="group" aria-label="Aynı istemin görselleri" hidden></div>
+        <div class="goruntu-eylem">
+          <button type="button" class="dugme dugme-dar" id="btnGaleriIyilestir" title="Netlik, çözünürlük ve akıcılık">İyileştir</button>
+          <button type="button" class="dugme dugme-dar" id="btnGaleriDuzenle" title="Kesme, oran, hız ve ses">Düzenle</button>
+          <button type="button" class="dugme dugme-dar" id="btnGaleriKareler" title="Videodan eşit aralıklı 12 kare">12 kare</button>
+          <button type="button" class="dugme dugme-dar" id="btnGaleriIndir" popovertarget="galeriIndirMenu">
+            <svg class="ikon" aria-hidden="true"><use href="#ik-indir"></use></svg>İndir
+          </button>
+          <button type="button" class="dugme dugme-dar dugme-sessiz galeri-uret" id="btnGaleriUret" title="Üret alanındaki görüntüde açar">Üret alanında aç</button>
+        </div>
+      </div>
+      <div class="menu" id="galeriIndirMenu" popover data-hiza="sol"></div>
+
+      <div class="bolme-govde">
+        <div class="bolum galeri-ad">
+          <h3 id="galeriAd"></h3>
+          <p id="galeriBilgi"></p>
+        </div>
+        <div class="bolum" id="galeriIstemBolumu">
+          <div class="bolum-bas">
+            <span class="bolum-baslik">İstem</span>
+            <button type="button" class="dugme dugme-sessiz dugme-dar" data-kopyala="#galeriIstem">Kopyala</button>
+          </div>
+          <p class="galeri-istem" id="galeriIstem"></p>
+          <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnGaleriIstemAc" aria-controls="galeriIstem" aria-expanded="false" hidden>Tamamını göster</button>
+        </div>
+        <div class="bolum">
+          <dl class="kunye" id="galeriKunye"></dl>
+        </div>
+      </div>
+      <div class="bolme-ayak galeri-ayak" id="galeriAyak">
+        <button type="button" class="dugme dugme-acik" id="btnGaleriAyarlar" title="İstem, süre, boyut ve tohum Üret alanına yazılır.">Ayarlarını kullan</button>
+        <button type="button" class="dugme" id="btnGaleriMontaj">Montaja ekle</button>
+      </div>
+    </aside>
+  </div>
+</div>

@@ -309,7 +309,7 @@ def handle_post_media_edit(handler: Any, srv_mod: Any) -> None:
                         t["status"] = "error"
                         t["error"] = err or "Düzenleme başarısız"
 
-        threading.Thread(target=_worker, daemon=True).start()
+        srv_mod.surec.sonislem_baslat(task_id, _worker)
         handler.send_json({"success": True, "async": True, "task_id": task_id})
         return
 

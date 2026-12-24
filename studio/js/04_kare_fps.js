@@ -1,96 +1,13 @@
-// VideoTurko Studio — 5. Kare/süre seçimi ve FPS
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 5. Süre (kare sayısı), kare hızı, tek aşama
+// Model hep 24 fps üretir; 30 ve 60 fps yalnız sonradan eklenen ara karedir, süreyi değiştirmez.
   // =========================================================================
-  // 5. FRAME & SLIDER MANAGEMENT (17k + 5) & FPS SELECTION
+  // 5.1 SÜRE
   // =========================================================================
-  function getFrameDuration(frames, fps = 24) {
-    // MiniMax H3 yapay zeka modeli daima 24 FPS doğal zaman frekansında üretir.
-    // 30 veya 60 FPS seçenekleri süreyi yavaşlatmadan hareket enterpolasyonu uygular.
-    return frames / 24.0;
+  function getFrameDuration(frames) {
+    return frames / 24;
   }
 
-  function getFpsBadgeText(fps) {
-    switch (fps) {
-      case 24: return '24 FPS (MiniMax H3 Model Standardı)';
-      case 30: return '30 FPS (Standart Web Akıcılığı • Ses Korunur)';
-      case 60: return '60 FPS (Ultra Akıcı Enterpolasyon • Ses Korunur)';
-      default: return '24 FPS (Doğal MiniMax H3)';
-    }
-  }
-
-  function updateModeTabLabels() {
-    const descEl = document.getElementById('modeVideoDesc');
-    if (!descEl) return;
-    const dur = getFrameDuration(state.frames).toFixed(1);
-    const fps = state.fps || 24;
-    descEl.textContent = `${state.frames} kare • ${dur} sn${fps !== 24 ? ` • ${fps} FPS` : ''}`;
-  }
-
-  function updateFrameStepLabels() {
-    if (!el.frameStepsRow) return;
-    el.frameStepsRow.querySelectorAll('.btn-frame-step').forEach((btn, idx) => {
-      const f = FRAME_SEQUENCE[idx];
-      const sec = getFrameDuration(f).toFixed(1);
-      btn.innerHTML = `${f}f<br><span style="font-size:8px; opacity:0.75">${sec}s</span>`;
-    });
-  }
-
-  function setFps(chosenFps) {
-    if (!chosenFps || ![24, 30, 60].includes(chosenFps)) chosenFps = 24;
-    state.fps = chosenFps;
-    if (el.fpsPillsRow) {
-      el.fpsPillsRow.querySelectorAll('.btn-fps-pill').forEach(b => {
-        b.classList.toggle('active', parseInt(b.dataset.fps, 10) === chosenFps);
-      });
-    }
-    if (el.fpsBadge) {
-      el.fpsBadge.textContent = getFpsBadgeText(chosenFps);
-    }
-    if (el.fpsChip) {
-      el.fpsChip.textContent = `${chosenFps} FPS`;
-    }
-    if (el.valSeconds) {
-      el.valSeconds.textContent = getFrameDuration(state.frames).toFixed(1);
-    }
-    updateFrameStepLabels();
-    updateTimeSliceLabels();
-    updateModeTabLabels();
-    savePersistedInputs();
-  }
-
-  function initFpsSelector() {
-    if (!el.fpsPillsRow) return;
-    el.fpsPillsRow.querySelectorAll('.btn-fps-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const chosenFps = parseInt(btn.dataset.fps, 10);
-        if (!chosenFps) return;
-        setFps(chosenFps);
-        appendLog(`[Ayar] Video kare hızı seçildi: ${chosenFps} FPS (${state.frames} kare = ${getFrameDuration(state.frames).toFixed(1)} sn).`);
-      });
-    });
-  }
-
-  function initFrameSelector() {
-    // Create step buttons for each 17k+5 value
-    el.frameStepsRow.innerHTML = '';
-    FRAME_SEQUENCE.forEach((f, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `btn-frame-step ${idx === 9 ? 'active' : ''}`;
-      btn.dataset.index = idx;
-      btn.innerHTML = `${f}f<br><span style="font-size:8px; opacity:0.75">${getFrameDuration(f).toFixed(1)}s</span>`;
-      btn.addEventListener('click', () => {
-        setFrameIndex(idx);
-      });
-      el.frameStepsRow.appendChild(btn);
-    });
-
-    el.frameSlider.addEventListener('input', (e) => {
-      setFrameIndex(parseInt(e.target.value, 10));
-    });
-  }
-
-  // Highest frame count the current inputs allow (server limits: /api/status max_frames).
+  // Şu anki girdilerle üretilebilen en uzun kare sayısı (sınırlar sunucudan: /api/status max_frames)
   function getMaxAllowedFrames() {
     const profile = getActiveProfile();
     if (profile && Array.isArray(profile.frames) && profile.frames.length) {
@@ -111,35 +28,33 @@
     return frames <= getMaxAllowedFrames();
   }
 
-  function updateFrameStepAvailability() {
-    if (!el.frameStepsRow) return;
-    el.frameStepsRow.querySelectorAll('.btn-frame-step').forEach((btn, idx) => {
-      const allowed = isFrameAllowed(FRAME_SEQUENCE[idx]);
-      btn.classList.toggle('is-locked', !allowed);
-      btn.title = allowed ? '' : 'Bu kare sayısı mevcut ayarlarla (GPU tavanı, ilk/son kare veya hız profili) kullanılamaz';
-    });
+  // Sınırı koyan girdi; yoksa boş
+  function sureSiniriNedeni() {
+    const caps = state.frameCaps || {};
+    if (state.endImgPath && getMaxAllowedFrames() < (caps.t2v || 209)) {
+      return (!state.initImgPath || (caps.end || 175) <= (caps.init || 192)) ? 'Son kare' : 'İlk kare';
+    }
+    return state.initImgPath && getMaxAllowedFrames() < (caps.t2v || 209) ? 'İlk kare' : '';
   }
 
-  function updateStageBanner() {
-    if (!el.stageTitle) return;
-    // The turbo switch already explains single-process mode; the banner only describes 1 / 2 stages
-    if (el.stageBanner && el.stageBanner.style) el.stageBanner.style.display = (state.singleProcess && !getActiveProfile()) ? 'none' : '';
-    if (state.singleProcess && !getActiveProfile()) {
-      el.stageIcon.textContent = '⚡';
-      el.stageTitle.textContent = 'Tek süreç (turbo)';
-      el.stageDesc.textContent = 'Video ve ses tek süreçte bellekte üretilir. 8 GB ve üstü kartlar içindir; kalite ayarları aynıdır.';
-      el.stageBanner?.classList?.remove('stage-safe');
-    } else if (state.frames <= 107) {
-      el.stageIcon.textContent = '⚡';
-      el.stageTitle.textContent = '1 aşama (≤ 107 kare)';
-      el.stageDesc.textContent = 'DiT ve VAE aynı süreçte çözümlenir.';
-      el.stageBanner?.classList?.remove('stage-safe');
-    } else {
-      el.stageIcon.textContent = '🛡️';
-      el.stageTitle.textContent = '2 aşama, bellek yalıtımlı (≥ 124 kare)';
-      el.stageDesc.textContent = 'Önce DiT çalışır, latent diske yazılır; bellek boşaltılıp ayrı VAE sürecine geçilir (4 GB kartlar için).';
-      el.stageBanner?.classList?.add('stage-safe');
-    }
+  // Cetveldeki sürelerin ipucu: ne kadar süreceği, kapalıysa neden kapalı olduğu
+  function sureBasamaklariniYaz() {
+    if (!el.frameStepsRow) return;
+    const enCok = getMaxAllowedFrames();
+    const neden = sureSiniriNedeni();
+    const tablo = vtSureTablosu.kareler || {};
+    el.frameStepsRow.querySelectorAll('[data-index]').forEach(btn => {
+      const kare = FRAME_SEQUENCE[parseInt(btn.dataset.index, 10)];
+      const acik = isFrameAllowed(kare);
+      const secili = kare === state.frames;
+      btn.classList.toggle('active', secili);
+      btn.setAttribute('aria-pressed', secili ? 'true' : 'false');
+      btn.setAttribute('aria-disabled', acik ? 'false' : 'true');
+      const tahmin = tablo[kare] && tablo[kare].yazi && tablo[kare].yazi.gorunen;
+      if (acik) btn.title = `${vtSureKare(kare)}${tahmin ? `, ${tahmin}` : ''}`;
+      else if (getActiveProfile()) btn.title = 'Seçili hazır ayar bu süreyi üretmez.';
+      else btn.title = `${neden ? `${neden} kullanılınca bu` : 'Bu'} kartta en çok ${vtSureKare(enCok)} üretilir.`;
+    });
   }
 
   function setFrameIndex(index) {
@@ -147,117 +62,134 @@
     const profile = getActiveProfile();
     if (!isFrameAllowed(FRAME_SEQUENCE[index])) {
       if (profile && Array.isArray(profile.frames) && profile.frames.length) {
-        // Snap to the closest frame count the profile accepts
-        const target = FRAME_SEQUENCE[index];
-        const best = profile.frames.slice().sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
-        const bi = FRAME_SEQUENCE.indexOf(best);
-        if (bi !== -1) index = bi;
+        const hedef = FRAME_SEQUENCE[index];
+        const yakin = profile.frames.slice().sort((a, b) => Math.abs(a - hedef) - Math.abs(b - hedef))[0];
+        const i = FRAME_SEQUENCE.indexOf(yakin);
+        if (i !== -1) index = i;
       } else {
         const cap = getMaxAllowedFrames();
         while (index > 0 && FRAME_SEQUENCE[index] > cap) index -= 1;
       }
     }
-
-    el.frameSlider.value = index;
     state.frames = FRAME_SEQUENCE[index];
-
-    // Update active button state
-    document.querySelectorAll('.btn-frame-step').forEach((btn, idx) => {
-      btn.classList.toggle('active', idx === index);
-    });
-    updateFrameStepAvailability();
-
-    // Update displays
-    el.valFrames.textContent = state.frames;
-    el.valSeconds.textContent = getFrameDuration(state.frames).toFixed(1);
-    updateFrameEstBadge();
-    updateStageBanner();
+    if (el.frameSlider) {
+      el.frameSlider.value = index;
+      if (el.frameSlider.style.setProperty) el.frameSlider.style.setProperty('--dolu', `${index / (FRAME_SEQUENCE.length - 1) * 100}%`);
+      if (el.frameSlider.setAttribute) el.frameSlider.setAttribute('aria-valuetext', vtSureKare(state.frames));
+    }
+    if (el.valFrames) el.valFrames.textContent = state.frames;
+    if (el.valSeconds) el.valSeconds.textContent = vtSayi(getFrameDuration(state.frames));
+    sureBasamaklariniYaz();
     updateTimeSliceLabels();
-    updateModeTabLabels();
     savePersistedInputs();
   }
 
+  // İlk ya da son kare eklenince sınır düşer: satırda söylenir, süre gerekiyorsa kısaltılır
   function updateFlfCap() {
-    const profile = getActiveProfile();
-    const hasImg = !!(state.initImgPath || state.endImgPath);
-    if (hasImg && !profile && state.mode !== 'photo') {
-      const maxCap = getMaxAllowedFrames();
-      const maxSec = getFrameDuration(maxCap).toFixed(1);
-      const which = state.endImgPath ? (state.initImgPath ? 'İlk ve son kare' : 'Son kare (-EndImg)') : 'İlk kare (-InitImg)';
-      el.flfCapWarning.style.display = 'flex';
-      el.flfCapWarningText.textContent = `${which} referansıyla bu GPU'da en fazla ${maxCap} kare (${maxSec} sn) üretilebilir.`;
-      if (state.frames > maxCap) {
-        const cur = state.frames;
-        setFrameIndex(parseInt(el.frameSlider.value, 10));
-        if (state.frames !== cur) {
-          showFloatingToast('Kare sayısı düşürüldü', `${which} referansı için ${cur} → ${state.frames} kare yapıldı.`, 'info', 4500);
-        }
-      } else {
-        updateFrameStepAvailability();
+    if (!el.flfCapWarning) return;
+    const neden = (getActiveProfile() || state.mode === 'photo') ? '' : sureSiniriNedeni();
+    el.flfCapWarning.hidden = !neden;
+    if (neden) {
+      const enCok = getMaxAllowedFrames();
+      el.flfCapWarning.textContent = `${neden} kullanılınca bu kartta en çok ${enCok}\u00a0kare (${vtSayi(getFrameDuration(enCok))}\u00a0sn) üretilir.`;
+      if (state.frames > enCok) {
+        setFrameIndex(FRAME_SEQUENCE.indexOf(state.frames));
+        if (state.persistReady) vtBildir(`Süre ${state.frames} kareye indirildi.`, 'bilgi');
+        return;
       }
-    } else {
-      el.flfCapWarning.style.display = 'none';
-      updateFrameStepAvailability();
+    }
+    sureBasamaklariniYaz();
+  }
+
+  // ---- Her sürenin tahmini üretim süresi: cetvelin üstüne gelince istenir ----
+  const vtSureTablosu = { imza: '', zaman: 0, kareler: null };
+
+  async function sureTablosuTazele(tekrar = false) {
+    const q = new URLSearchParams({
+      genislik: state.width, yukseklik: state.height,
+      tek_asama: state.singleProcess === false ? 0 : 1,
+      ilk_kare: state.initImgPath ? 1 : 0, son_kare: state.endImgPath ? 1 : 0,
+    });
+    if (state.activeProfileId) q.set('profil', state.activeProfileId);
+    const imza = q.toString();
+    if (!tekrar && imza === vtSureTablosu.imza && Date.now() - vtSureTablosu.zaman < 60000) return;
+    Object.assign(vtSureTablosu, { imza, zaman: Date.now() });
+    try {
+      const res = await fetch(`/api/estimate/table?${imza}`);
+      const data = await res.json();
+      if (!res.ok || !data.kareler || imza !== vtSureTablosu.imza) return;
+      vtSureTablosu.kareler = data.kareler;
+      sureBasamaklariniYaz();
+      if (data.taraniyor && !tekrar) setTimeout(() => sureTablosuTazele(true), 2000);
+    } catch (e) {
+      vtSureTablosu.kareler = null;    // tahmin yoksa ipucunda yalnız süre yazar
     }
   }
 
-  function initTurboMode() {
-    const saved = localStorage.getItem('vt_single_process');
-    // Default to true on 8GB+ GPU like RTX 3070 Ti unless user explicitly turned it off
-    state.singleProcess = (saved !== null) ? (saved === 'true') : true;
-
-    if (el.checkSingleProcess) {
-      el.checkSingleProcess.checked = !!state.singleProcess;
-      updateTurboCardUI();
-
-      el.checkSingleProcess.addEventListener('change', () => {
-        state.singleProcess = el.checkSingleProcess.checked;
-        localStorage.setItem('vt_single_process', state.singleProcess ? 'true' : 'false');
-        updateTurboCardUI();
-        updateStageBanner();
-        if (state.singleProcess) {
-          showFloatingToast('⚡ Tek süreç (turbo) açık', 'Video ve ses tek süreçte üretilir. Yalnız 8 GB ve üstü kartlar için.', 'success');
-        } else {
-          showFloatingToast('🛡️ 2 aşama açık', 'Önce DiT, sonra ayrı VAE süreci çalışır (4 GB koruma modu).', 'info');
-        }
+  function initFrameSelector() {
+    if (el.frameStepsRow) {
+      // Klavyede süre sürgüden seçilir, on iki basamak ayrıca sekme durağı olmaz
+      el.frameStepsRow.innerHTML = FRAME_SEQUENCE.map((kare, i) =>
+        `<button type="button" tabindex="-1" data-index="${i}" aria-label="${vtSureKare(kare)}">${vtSayi(getFrameDuration(kare))}</button>`).join('');
+      el.frameStepsRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-index]');
+        if (btn) setFrameIndex(parseInt(btn.dataset.index, 10));
       });
     }
+    if (el.frameSlider) {
+      el.frameSlider.addEventListener('input', () => setFrameIndex(parseInt(el.frameSlider.value, 10)));
+    }
+    if (el.cardFrameDuration) {
+      ['pointerenter', 'focusin'].forEach(ad => el.cardFrameDuration.addEventListener(ad, () => sureTablosuTazele()));
+    }
+  }
+
+  // =========================================================================
+  // 5.2 KARE HIZI
+  // =========================================================================
+  function setFps(fps) {
+    state.fps = [24, 30, 60].includes(fps) ? fps : 24;
+    if (el.fpsPillsRow) {
+      el.fpsPillsRow.querySelectorAll('[data-fps]').forEach(b => {
+        b.classList.toggle('active', parseInt(b.dataset.fps, 10) === state.fps);
+      });
+    }
+    uretOzetYaz();
+    savePersistedInputs();
+  }
+
+  function initFpsSelector() {
+    if (!el.fpsPillsRow) return;
+    el.fpsPillsRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fps]');
+      if (btn) setFps(parseInt(btn.dataset.fps, 10));
+    });
+  }
+
+  // =========================================================================
+  // 5.3 TEK AŞAMADA ÜRETİM
+  // =========================================================================
+  function initTurboMode() {
+    const saved = localStorage.getItem('vt_single_process');
+    state.singleProcess = (saved !== null) ? (saved === 'true') : true;
+    if (!el.checkSingleProcess) return;
+    el.checkSingleProcess.checked = !!state.singleProcess;
+    updateTurboCardUI();
+    el.checkSingleProcess.addEventListener('change', () => {
+      state.singleProcess = el.checkSingleProcess.checked;
+      try { localStorage.setItem('vt_single_process', state.singleProcess ? 'true' : 'false'); } catch (e) {}
+      updateTurboCardUI();
+    });
   }
 
   function updateTurboCardUI() {
-    if (!el.turboModeCard) return;
-    const profileLocked = !!getActiveProfile();
-    if (el.checkSingleProcess) el.checkSingleProcess.disabled = profileLocked;
-    el.turboModeCard.classList.toggle('turbo-inactive', !state.singleProcess || profileLocked);
-    if (el.turboBadge) {
-      if (profileLocked) {
-        el.turboBadge.textContent = 'Hız profili seçili';
-        el.turboBadge.className = 'badge badge-outline';
-      } else if (state.singleProcess) {
-        el.turboBadge.textContent = 'Açık';
-        el.turboBadge.className = 'badge badge-success';
-      } else {
-        el.turboBadge.textContent = 'Kapalı (2 aşama)';
-        el.turboBadge.className = 'badge badge-outline';
-      }
-    }
-    updateFrameEstBadge();
-    updateStageBanner();
+    if (el.checkSingleProcess) el.checkSingleProcess.disabled = !!getActiveProfile();
+    uretOzetYaz();
   }
 
-  function updateFrameEstBadge() {
-    if (!el.frameEstDurationBadge) return;
-    const f = state.frames || 209;
-    if (state.singleProcess && !getActiveProfile()) {
-      const est = TURBO_ESTIMATED_TIMES[f] || '~3.0 Dk';
-      el.frameEstDurationBadge.textContent = `⚡ ${est}`;
-      el.frameEstDurationBadge.className = 'badge badge-success';
-      el.frameEstDurationBadge.title = `Kaba tahmin (tek süreç, 8 GB kart): ~${est}. Video uzunluğu ${FRAME_DURATIONS[f] || 8.7} sn (${f} kare). Süre karta göre değişir.`;
-    } else {
-      const est = STANDARD_ESTIMATED_TIMES[f] || '~13.0 Dk';
-      el.frameEstDurationBadge.textContent = `🛡️ ${est}`;
-      el.frameEstDurationBadge.className = 'badge badge-outline';
-      el.frameEstDurationBadge.title = `Kaba tahmin (2 aşama, 8 GB kart): ~${est}. 4 GB kartta çok daha uzun sürer (209 kare GTX 1050 Ti'de ~57 dk ölçüldü). Video uzunluğu ${FRAME_DURATIONS[f] || 8.7} sn (${f} kare).`;
-    }
+  // "stock" motorda video zaten tek aşamada üretilir (uret.ps1), anahtarın etkisi yoktur: satır gösterilmez
+  function tekAsamaGoster(durum) {
+    const satir = document.getElementById('tekAsamaSatiri');
+    const motor = durum && durum.profiles && durum.profiles.engine_type;
+    if (satir) satir.hidden = !motor || motor === 'stock';
   }
-

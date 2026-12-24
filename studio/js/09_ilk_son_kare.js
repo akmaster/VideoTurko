@@ -1,194 +1,156 @@
-// VideoTurko Studio — 8. İlk ve son kare (FLF)
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 8. İlk ve son kare
+// Görseller bu bilgisayardaki girdi/ klasörüne yüklenir; üretim isteğinde yalnız yolları gider.
   // =========================================================================
-  // 8. FIRST & LAST FRAME (FLF) DRAG & DROP & HELPERS
+  // 8.1 KAREYİ YAZ, ÇIKAR
   // =========================================================================
+  const KARE_ADI = { init: 'İlk kare', end: 'Son kare' };
+  const kareYuklemeSirasi = { init: 0, end: 0 };    // art arda iki görsel seçilirse sonuncusu kalır
+
+  function kareYeri(tur) {
+    return tur === 'init'
+      ? { kutu: el.initDropzone, dosya: el.initFileInput, bos: el.initPlaceholder, onizleme: el.initPreviewBox, img: el.initPreviewImg, cikar: el.btnInitRemove, yapistir: 'btnPasteInitFrame' }
+      : { kutu: el.endDropzone, dosya: el.endFileInput, bos: el.endPlaceholder, onizleme: el.endPreviewBox, img: el.endPreviewImg, cikar: el.btnEndRemove, yapistir: 'btnPasteEndFrame' };
+  }
+
+  // Sunucu görseli klasör yoluyla ister: /media/runs/a.png -> runs/a.png. Dosya yolu olduğu gibi kalır.
+  function medyaYolu(adres) {
+    const m = String(adres || '').match(/^(?:https?:\/\/[^/]+)?\/media\/([^?#]+)/);
+    return m ? decodeURIComponent(m[1]) : adres;
+  }
+
   function applyInitImage(filePath, previewUrl) {
-    state.initImgPath = filePath;
-    if (el.initPlaceholder) el.initPlaceholder.style.display = 'none';
-    if (el.initPreviewBox) el.initPreviewBox.style.display = 'block';
-    if (el.initPreviewImg) {
-      el.initPreviewImg.src = previewUrl;
-      checkAndApplyAspectMatch(previewUrl);
-    }
-    updateFlfCap();
-    updatePhotoControlsVisibility();
-    savePersistedInputs();
-    if (el.initDropzone) {
-      el.initDropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      el.initDropzone.classList.add('pulse-highlight');
-      setTimeout(() => el.initDropzone.classList.remove('pulse-highlight'), 1800);
-    }
+    kareyiYaz('init', filePath, previewUrl);
+    kareyiGoster(el.initDropzone);
   }
 
   function applyEndImage(filePath, previewUrl) {
-    state.endImgPath = filePath;
-    if (el.endPlaceholder) el.endPlaceholder.style.display = 'none';
-    if (el.endPreviewBox) el.endPreviewBox.style.display = 'block';
-    if (el.endPreviewImg) {
-      el.endPreviewImg.src = previewUrl;
-      checkAndApplyAspectMatch(previewUrl);
-    }
+    kareyiYaz('end', filePath, previewUrl);
+    kareyiGoster(el.endDropzone);
+  }
+
+  // uyarla: boyutu görselin yönüne çevir (sayfa yenilenince geri yüklenen karede yapılmaz)
+  function kareyiYaz(tur, dosya, onizleme, uyarla = true) {
+    const y = kareYeri(tur);
+    const yol = medyaYolu(dosya);
+    // Kolaj önizlemeyi data: olarak verir; saklanan girdilere sığmaz, dosyanın adresi kullanılır
+    const url = onizleme && !/^(data|blob):/.test(onizleme) ? onizleme : `/media/${yol}`;
+    state[tur === 'init' ? 'initImgPath' : 'endImgPath'] = yol;
+    state[tur === 'init' ? 'initImgUrl' : 'endImgUrl'] = url;
+    if (y.img) y.img.src = url;
+    kareGorunumu(tur, true);
+    if (uyarla) checkAndApplyAspectMatch(url);
     updateFlfCap();
     updatePhotoControlsVisibility();
     savePersistedInputs();
-    if (el.endDropzone) {
-      el.endDropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      el.endDropzone.classList.add('pulse-highlight');
-      setTimeout(() => el.endDropzone.classList.remove('pulse-highlight'), 1800);
+  }
+
+  function kareyiCikar(tur) {
+    const y = kareYeri(tur);
+    kareYuklemeSirasi[tur] += 1;
+    state[tur === 'init' ? 'initImgPath' : 'endImgPath'] = null;
+    state[tur === 'init' ? 'initImgUrl' : 'endImgUrl'] = null;
+    if (y.dosya) y.dosya.value = '';
+    if (y.img && y.img.removeAttribute) y.img.removeAttribute('src');
+    kareGorunumu(tur, false);
+    kareBoyutNotu('');
+    updateFlfCap();
+    updatePhotoControlsVisibility();
+    savePersistedInputs();
+    if (y.kutu) y.kutu.focus();
+  }
+
+  function kareGorunumu(tur, dolu) {
+    const y = kareYeri(tur);
+    if (y.bos) y.bos.style.display = dolu ? 'none' : '';
+    if (y.onizleme) y.onizleme.style.display = dolu ? 'block' : 'none';
+    if (y.kutu) {
+      y.kutu.classList.toggle('dolu', dolu);
+      if (y.kutu.setAttribute) y.kutu.setAttribute('aria-label', `${KARE_ADI[tur]}, ${dolu ? 'değiştir' : 'görsel seç'}`);
     }
+  }
+
+  // Kare başka bir yerden (galeri, film, oynatıcı) geldiyse nereye konduğu görülsün
+  function kareyiGoster(kutu) {
+    if (!kutu) return;
+    if (kutu.scrollIntoView) kutu.scrollIntoView({ block: 'nearest' });
+    kutu.classList.add('vt-paste-flash');
+    setTimeout(() => kutu.classList.remove('vt-paste-flash'), 900);
+  }
+
+  // =========================================================================
+  // 8.2 YÜKLEME
+  // =========================================================================
+  // Yükler ve { yol, url } döner. Reddedilen dosya hata fırlatır.
+  async function gorselYukle(file, tur) {
+    if (!file || (file.type && !/^image\//.test(file.type))) throw new Error('görsel değil');
+    const form = new FormData();
+    form.append('file', file);
+    form.append('type', tur);
+    const res = await fetch('/api/upload', { method: 'POST', body: form });
+    const data = await res.json().catch(() => ({}));
+    const yol = data.filepath || data.path;
+    if (!res.ok || !data.success || !yol) throw new Error(data.error || `HTTP ${res.status}`);
+    return { yol, url: data.preview_url || data.media_url || data.url || `/media/${yol}` };
+  }
+
+  function gorselHatasi(e) {
+    appendLog(`Hata: görsel yüklenemedi: ${(e && e.message) || e}`);
+    vtBildir('Görsel açılamadı. PNG, JPG ya da WEBP kullanın.', 'dikkat');
+  }
+
+  async function kareYukle(file, tur) {
+    const sira = ++kareYuklemeSirasi[tur];
+    const { kutu } = kareYeri(tur);
+    if (kutu && kutu.setAttribute) kutu.setAttribute('aria-busy', 'true');
+    try {
+      const { yol, url } = await gorselYukle(file, tur);
+      if (sira === kareYuklemeSirasi[tur]) kareyiYaz(tur, yol, url);
+    } catch (e) {
+      gorselHatasi(e);
+    } finally {
+      if (kutu && kutu.removeAttribute) kutu.removeAttribute('aria-busy');
+    }
+  }
+
+  // Tıklama, Enter, boşluk ve sürükleme. İlk ve son kare, referanslar ve karakter yüzü aynı kodu kullanır.
+  function yuklemeAlaniBagla(kutu, dosya, yukle) {
+    if (!kutu || !dosya) return;
+    kutu.addEventListener('click', (e) => { if (e.target !== dosya) dosya.click(); });
+    kutu.addEventListener('keydown', (e) => {
+      if (e.target === kutu && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dosya.click(); }
+    });
+    kutu.addEventListener('dragover', (e) => { e.preventDefault(); kutu.classList.add('dragover'); });
+    kutu.addEventListener('dragleave', () => kutu.classList.remove('dragover'));
+    kutu.addEventListener('drop', (e) => {
+      e.preventDefault();
+      kutu.classList.remove('dragover');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) yukle(f);
+    });
+    dosya.addEventListener('change', () => {
+      const f = dosya.files && dosya.files[0];
+      if (f) yukle(f);
+      dosya.value = '';           // aynı dosya yeniden seçilebilsin
+    });
   }
 
   function initFlfDropzones() {
-    setupDropzone(
-      el.initDropzone,
-      el.initFileInput,
-      el.initPlaceholder,
-      el.initPreviewBox,
-      el.initPreviewImg,
-      el.btnInitRemove,
-      'init'
-    );
-
-    setupDropzone(
-      el.endDropzone,
-      el.endFileInput,
-      el.endPlaceholder,
-      el.endPreviewBox,
-      el.endPreviewImg,
-      el.btnEndRemove,
-      'end'
-    );
-
-    const flfScope = el.initDropzone && typeof el.initDropzone.closest === 'function' ? el.initDropzone.closest('.card') : null;
-    if (window.vtImageClipboard) {
-      window.vtImageClipboard.registerZone({
-        id: 'init',
-        label: 'İlk Kare (-InitImg)',
-        container: el.initDropzone,
-        scopeContainer: flfScope,
-        pasteButton: document.getElementById('btnPasteInitFrame'),
-        priority: 10,
-        isEmpty: () => !state.initImgPath,
-        onFile: (file) => handleImageUpload(file, 'init', el.initPlaceholder, el.initPreviewBox, el.initPreviewImg)
-      });
-      window.vtImageClipboard.registerZone({
-        id: 'end',
-        label: 'Son Kare (-EndImg)',
-        container: el.endDropzone,
-        scopeContainer: flfScope,
-        pasteButton: document.getElementById('btnPasteEndFrame'),
-        priority: 20,
-        isEmpty: () => !state.endImgPath,
-        onFile: (file) => handleImageUpload(file, 'end', el.endPlaceholder, el.endPreviewBox, el.endPreviewImg)
-      });
-    }
-  }
-
-  function setupDropzone(dropzone, fileInput, placeholder, previewBox, previewImg, removeBtn, type) {
-    dropzone.addEventListener('click', (e) => {
-      if (e.target !== removeBtn && (!e.target.closest || !e.target.closest('.btn-paste-mini'))) {
-        fileInput.click();
+    ['init', 'end'].forEach((tur, i) => {
+      const y = kareYeri(tur);
+      if (!y.kutu) return;
+      yuklemeAlaniBagla(y.kutu, y.dosya, (f) => kareYukle(f, tur));
+      if (y.cikar) y.cikar.addEventListener('click', () => kareyiCikar(tur));
+      if (window.vtImageClipboard) {
+        window.vtImageClipboard.registerZone({
+          id: tur,
+          label: KARE_ADI[tur],
+          container: y.kutu,
+          scopeContainer: el.cardReferenceImages,
+          pasteButton: document.getElementById(y.yapistir),
+          priority: 10 * (i + 1),
+          isEmpty: () => !(tur === 'init' ? state.initImgPath : state.endImgPath),
+          onFile: (file) => kareYukle(file, tur)
+        });
       }
-    });
-
-    dropzone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
-    });
-
-    dropzone.addEventListener('dragleave', () => {
-      dropzone.classList.remove('dragover');
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('dragover');
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleImageUpload(e.dataTransfer.files[0], type, placeholder, previewBox, previewImg);
-      }
-    });
-
-    fileInput.addEventListener('change', () => {
-      if (fileInput.files && fileInput.files[0]) {
-        handleImageUpload(fileInput.files[0], type, placeholder, previewBox, previewImg);
-      }
-    });
-
-    removeBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      clearFlfImage(type, placeholder, previewBox, previewImg, fileInput);
     });
   }
-
-  async function handleImageUpload(file, type, placeholder, previewBox, previewImg) {
-    appendLog(`[Yükleme] ${file.name} yükleniyor...`);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('type', type);
-
-    try {
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData
-      });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-
-      const returnedPath = data.filepath || data.path;
-      if (data.success && returnedPath) {
-        const resolvedPreviewUrl = data.preview_url || data.media_url || URL.createObjectURL(file);
-        placeholder.style.display = 'none';
-        previewBox.style.display = 'block';
-        previewImg.src = resolvedPreviewUrl;
-
-        if (type === 'init') {
-          state.initImgPath = returnedPath;
-        } else {
-          state.endImgPath = returnedPath;
-        }
-        checkAndApplyAspectMatch(resolvedPreviewUrl);
-
-        updateFlfCap();
-        updatePhotoControlsVisibility();
-        appendLog(`[Yükleme Başarılı] ${type === 'init' ? 'İlk Kare (-InitImg)' : 'Son Kare (-EndImg)'}: ${returnedPath}`);
-      } else {
-        throw new Error(data.error || 'Yükleme başarısız');
-      }
-    } catch (err) {
-      appendLog(`[Hata] Görsel yüklenirken sorun oluştu: ${err.message}`, 'error');
-      // Offline fallback: allow local preview
-      const localUrl = URL.createObjectURL(file);
-      placeholder.style.display = 'none';
-      previewBox.style.display = 'block';
-      previewImg.src = localUrl;
-      if (type === 'init') {
-        state.initImgPath = `girdi/${file.name}`;
-      } else {
-        state.endImgPath = `girdi/${file.name}`;
-      }
-      checkAndApplyAspectMatch(localUrl);
-      updateFlfCap();
-      updatePhotoControlsVisibility();
-    }
-  }
-
-  function clearFlfImage(type, placeholder, previewBox, previewImg, fileInput) {
-    if (type === 'init') {
-      state.initImgPath = null;
-      if (el.photoAspectBanner) el.photoAspectBanner.style.display = 'none';
-    } else {
-      state.endImgPath = null;
-    }
-
-    fileInput.value = '';
-    placeholder.style.display = 'flex';
-    previewBox.style.display = 'none';
-    previewImg.src = '';
-
-    updateFlfCap();
-    updatePhotoControlsVisibility();
-    appendLog(`[Kaldırıldı] ${type === 'init' ? 'İlk Kare (-InitImg)' : 'Son Kare (-EndImg)'} temizlendi.`);
-  }
-

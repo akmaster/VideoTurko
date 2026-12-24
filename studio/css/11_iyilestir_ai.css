@@ -1,166 +1,272 @@
-/* VideoTurko Studio — İyileştir düğmesi/modalı ve Qwen istem modları
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* Media Enhance Button */
-.btn-media-enhance {
-  background: rgba(234, 179, 8, 0.15);
-  border-color: rgba(234, 179, 8, 0.35);
-  color: #fbbf24;
-}
-.btn-media-enhance:hover {
-  background: rgba(234, 179, 8, 0.28);
-  border-color: #fbbf24;
-  color: #fff;
-  box-shadow: none;
+/* VideoTurko Studio: medya pencereleri (İyileştir, Düzenle, Kolaj)
+   Solda görüntü ve oynatıcı, sağda ayarlar, ayakta ilerleme ve ana eylem. Kesme şeridi: 19_fps_iyilestir.css */
+
+/* Geniş ekranda pencere de büyür: görüntü ne kadar büyükse ayrıntısı o kadar görünür */
+.modal-content.medya-pencere {
+  width: min(max(1160px, 76vw), 100%);
+  height: min(max(800px, 82dvh), calc(100dvh - 48px));
+  max-height: none;
 }
 
-/* Enhance Modal & Pills */
-.modal-content-sm {
-  max-width: 480px;
+.medya-pencere > .modal-header h2 {
+  flex: none;
 }
-.enhance-pill-group {
+
+.medya-ad {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+  color: var(--yazi-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal-body.medya-govde {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-top: 6px;
-}
-.btn-enhance-pill,
-.btn-fps-pill {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  color: var(--text-main);
-  transition: all 0.15s ease;
-}
-.btn-enhance-pill strong,
-.btn-fps-pill strong {
-  font-size: 13px;
-}
-.btn-enhance-pill small,
-.btn-fps-pill small {
-  font-size: 10px;
-  color: var(--text-dim);
-}
-.btn-enhance-pill.active,
-.btn-fps-pill.active {
-  background: rgba(234, 179, 8, 0.15);
-  border-color: #fbbf24;
-  color: #fbbf24;
-  box-shadow: none;
+  grid-template-columns: minmax(0, 1fr) 348px;
+  padding: 0;
+  overflow: hidden;
 }
 
-/* Qwen AI Prompt Modes Modal */
-.modal-content-md {
-  max-width: 600px !important;
+.medya-goruntu {
+  border-right: 1px solid var(--dikis);
 }
-.ai-prompt-modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-height: 75vh;
+
+.medya-goruntu .goruntu-medya > div {
+  container-type: size;
+}
+
+/* ---- Ayarlar ---- */
+.medya-ayar {
+  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.ai-modal-source-textarea {
-  font-size: 13px;
-  line-height: 1.45;
-  resize: vertical;
+
+.medya-ayar .bolum > .bolum-baslik {
+  display: block;
+  margin-bottom: 10px;
 }
-.ai-label-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+
+.medya-ayar .bolum > :is(.alan-ipucu, .anahtar, .alan) {
+  margin-top: var(--a-3);
 }
-.ai-sub-hint {
-  font-size: 11px;
-  color: var(--text-dim);
+
+.medya-ayar .bolutlu > label {
+  flex: auto;
+  padding: 0 var(--a-2);
 }
-.ai-pill-grid {
+
+.medya-ayar .alan + .alan,
+.medya-ayar .alan .alan-ipucu,
+.medya-ayar .alan .kutu {
+  margin-top: var(--a-2);
+}
+
+.medya-ayar .alan > .alan-etiket {
+  margin-bottom: 6px;
+}
+
+.medya-ayar .alan + .alan {
+  margin-top: 14px;
+}
+
+.medya-ayar [hidden] {
+  display: none;
+}
+
+.medya-sekmeler {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--a-1) var(--a-4) 0;
+  background: var(--kat);
+}
+
+.medya-kutular {
   display: grid;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--a-3);
 }
-.ai-mode-grid,
-.ai-variant-grid {
-  grid-template-columns: repeat(2, 1fr);
+
+.medya-kutular .kutu:has(:disabled) {
+  color: var(--yazi-3);
+  cursor: not-allowed;
 }
-.ai-ref-grid {
-  grid-template-columns: repeat(2, 1fr);
+
+.medya-paketler {
+  padding-inline: 0;
 }
-.ai-style-grid {
-  grid-template-columns: repeat(3, 1fr);
+
+.medya-paketler > .bolum-baslik {
+  padding-inline: var(--a-4);
 }
-@media (max-width: 560px) {
-  .ai-mode-grid,
-  .ai-variant-grid,
-  .ai-ref-grid,
-  .ai-style-grid {
-    grid-template-columns: 1fr;
-  }
+
+.medya-paketler .satir {
+  min-height: 44px;
 }
-.btn-ai-pill {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  padding: 9px 11px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  color: var(--text-main);
-  transition: all 0.15s ease;
+
+/* Pencere zemini panelden açıktır: soluk yazı bir kademe açılır, üstüne gelinen satır görünür kalır */
+.medya-ayar :is(.alan-ipucu, small, .satir-bilgi) {
+  color: var(--yazi-2);
 }
-.btn-ai-pill:hover:not(:disabled) {
-  background: rgba(16, 185, 129, 0.08);
-  border-color: rgba(16, 185, 129, 0.38);
+
+.medya-paketler .satir:not(.secili):hover {
+  background: var(--tus);
 }
-.btn-ai-pill strong {
-  font-size: 12.5px;
-  line-height: 1.3;
+
+/* ---- Ayak ---- */
+.medya-ayak {
+  position: relative;
 }
-.btn-ai-pill small {
-  font-size: 10.5px;
-  color: var(--text-dim);
-  margin-top: 2px;
+
+.medya-ayak > .ilerleme {
+  position: absolute;
+  inset: -3px 0 auto;
+  height: 3px;
 }
-.btn-ai-pill.active {
-  background: rgba(16, 185, 129, 0.16);
-  border-color: #34d399;
-  color: #34d399;
-  box-shadow: none;
+
+.medya-not {
+  flex: 1;
+  min-width: 200px;
+  max-width: none;
+  color: var(--yazi-2);
+  font-variant-numeric: tabular-nums;
 }
-.btn-ai-pill.active small {
-  color: rgba(209, 250, 229, 0.85);
+
+.medya-hata {
+  flex: none;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  padding-inline: var(--a-5);
 }
-.btn-ai-pill-uncensored.active {
-  background: rgba(245, 158, 11, 0.16);
-  border-color: #fbbf24;
-  color: #fbbf24;
-  box-shadow: none;
+
+.medya-hata[hidden],
+.medya-ayak > [hidden] {
+  display: none;
 }
-.btn-ai-pill-uncensored.active small {
-  color: rgba(254, 243, 199, 0.85);
+
+.medya-hata strong {
+  display: inline;
 }
-.ai-group-disabled {
-  opacity: 0.45;
+
+/* ---- Önce ve sonra ---- */
+#enhanceKarsilastir {
+  container-type: size;
+}
+
+#enhanceKarsilastir > div {
+  inset: 50% auto auto 50%;
+  width: min(100cqw - 32px, (100cqh - 24px) * var(--oran, 1.6667));
+  aspect-ratio: var(--oran, 1.6667);
+  translate: -50% -50%;
+}
+
+:fullscreen > #enhanceKarsilastir > div {
+  width: min(100cqw, 100cqh * var(--oran, 1.6667));
+}
+
+#enhanceOnce,
+.once-sonra {
+  position: absolute;
+  inset: 0;
+}
+
+#enhanceOnce {
+  clip-path: inset(0 calc(100% - var(--cizgi, 50%)) 0 0);
+  background: var(--cevre);
   pointer-events: none;
 }
-.enhance-status-area {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  background: rgba(234, 179, 8, 0.1);
-  border: 1px solid rgba(234, 179, 8, 0.25);
-  border-radius: var(--radius-md);
-  color: #fbbf24;
-  font-size: 12px;
-  margin-top: 10px;
+
+.once-sonra {
+  left: var(--cizgi, 50%);
+  z-index: 2;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--yazi) 0 0) center / 2px 100% no-repeat;
+  translate: -50% 0;
+  cursor: ew-resize;
+  touch-action: none;
 }
 
+.once-sonra::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--kose);
+  background: var(--yazi);
+  clip-path: polygon(0 50%, 32% 20%, 32% 42%, 68% 42%, 68% 20%, 100% 50%, 68% 80%, 68% 58%, 32% 58%, 32% 80%);
+  translate: -50% -50%;
+}
+
+.once-sonra:focus-visible {
+  outline: 2px solid var(--odak);
+  outline-offset: -4px;
+}
+
+.once-sonra-ad {
+  position: absolute;
+  bottom: var(--a-2);
+  z-index: 1;
+  padding: 2px var(--a-2);
+  border-radius: 2px;
+  background: var(--perde);
+  font: 500 var(--y-13);
+  pointer-events: none;
+  transition: opacity var(--sure) var(--egri);
+}
+
+.once-sonra-ad[data-yan="once"] {
+  left: var(--a-2);
+}
+
+.once-sonra-ad[data-yan="sonra"] {
+  right: var(--a-2);
+}
+
+.goruntu-medya :is(#enhanceOnce, .once-sonra, .once-sonra-ad)[hidden] {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .modal-overlay:has(> .medya-pencere) {
+    padding: 0;
+  }
+
+  .modal-content.medya-pencere {
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .modal-body.medya-govde {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .medya-goruntu {
+    border-right: 0;
+  }
+
+  .medya-goruntu > .goruntu-sahne {
+    flex: none;
+    height: min(62vw, 46dvh);
+  }
+
+  .medya-ayar {
+    overflow: visible;
+  }
+
+  .medya-not {
+    flex-basis: 100%;
+  }
+
+  .medya-ayak > .dugme {
+    flex: 1;
+  }
+}

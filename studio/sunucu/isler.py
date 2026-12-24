@@ -14,6 +14,9 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
+
+from studio.sunucu import galeri_bilgi as gb
 
 srv = None  # bound by studio/server.py at import time
 
@@ -83,19 +86,31 @@ def get_active_job() -> dict | None:
             pass
 
     # Also check gpu.kilit
-    if srv.GPU_LOCK_FILE.exists():
-        try:
-            pid_str = srv.GPU_LOCK_FILE.read_text(encoding="ascii", errors="ignore").split()[0]
-            pid = int(pid_str)
-            info = srv.proc_info(pid)
-            if info and info[0]:
-                return {"job_id": "external_run", "frames": 0, "started": "", "pid": pid}
-            else:
-                srv.GPU_LOCK_FILE.unlink(missing_ok=True)
-        except Exception:
-            srv.GPU_LOCK_FILE.unlink(missing_ok=True)
-
+    try:
+        yazildi = srv.GPU_LOCK_FILE.stat().st_mtime
+    except OSError:
+        return None
+    try:
+        pid = int(srv.GPU_LOCK_FILE.read_text(encoding="ascii", errors="ignore").split()[0])
+    except (OSError, ValueError, IndexError):
+        pid = 0
+    info = srv.proc_info(pid) if pid else None
+    # A power cut leaves the lock behind, and after the restart its PID can belong to any other program. uret.ps1 runs
+    # before it writes the lock, so a process that started after the lock is not its owner.
+    sahibi = bool(info and info[0]) and not (info[1] and _baslangic_sn(info[1]) > yazildi + 5)
+    # uret.ps1 creates the file first and writes its PID a moment later: a new lock without a PID is a job starting.
+    if sahibi or (not pid and time.time() - yazildi < 10):
+        return {"job_id": "external_run", "frames": 0, "started": "", "pid": pid}
+    try:
+        srv.GPU_LOCK_FILE.unlink(missing_ok=True)
+    except OSError:
+        pass
     return None
+
+
+def _baslangic_sn(filetime: int) -> float:
+    """proc_info()'s process start time (Windows FILETIME) in the unit of time.time()."""
+    return filetime / 1e7 - 11644473600
 
 
 def parse_log_tail(log_path: Path, max_lines: int = 35) -> list[str]:
@@ -240,27 +255,15 @@ def parse_progress_and_gate(job_dir: Path, log_lines: list[str]) -> dict:
         if m_vram and result["peak_vram_mib"] is None:
             result["peak_vram_mib"] = int(m_vram.group(1))
 
-    # Parse Quality Gate from olaylar.txt or logs
-    gate_pat = re.compile(r"KAPI (GECTI|RED):\s*kare=\d+\s*gurultu=([\d.]+)\s*orta_akis=([\d.]+)")
-    doku_pat = re.compile(r"DOKU_NORM[^:]*:\s*video\.avi[^\n]*doku=([\d.]+)\s*N=([\d.]+)")
-
-    sources = []
-    if srv.OLAYLAR_FILE.exists():
-        try:
-            sources.append(srv.OLAYLAR_FILE.read_text(encoding="utf-8", errors="replace"))
-        except Exception:
-            pass
-    sources.append("\n".join(log_lines[-200:]))
-
-    for text in sources:
-        m_gate = gate_pat.search(text)
-        if m_gate:
-            result["gate_status"] = m_gate.group(1)
-            result["gate_noise"] = float(m_gate.group(2))
-            result["gate_flow"] = float(m_gate.group(3))
-        m_doku = doku_pat.search(text)
-        if m_doku:
-            result["gate_texture"] = float(m_doku.group(2))
+    # Quality gate: the last result in this job's own log. runs/olaylar.txt belongs to every job, so there only the
+    # line that names this job's folder counts.
+    metin = "\n".join(log_lines)
+    kapi = gb.kapi_oku(metin)
+    if not kapi["sonuc"]:
+        kapi = (gb.onbellekli(srv.OLAYLAR_FILE, gb.olay_kapilari) or {}).get(f"{job_dir.parent.name}/{job_dir.name}") or kapi
+    dokular = re.findall(r"DOKU_NORM[^:]*:\s*video\.avi[^\n]*doku=[\d.]+\s*N=([\d.]+)", metin)
+    result.update(gate_status=kapi["sonuc"], gate_noise=kapi["gurultu"], gate_flow=kapi["akis"],
+                  gate_texture=float(dokular[-1]) if dokular else None)
 
     return result
 
@@ -306,25 +309,50 @@ def clean_system_memory() -> dict:
         except Exception:
             pass
 
-    # 4. Safely terminate orphan/stale sd-cli.exe processes ONLY IF no active studio job is running
-    try:
-        active = srv.get_active_job()
-        if not active and os.name == "nt":
-            p = subprocess.run(
-                ["tasklist", "/fi", "imagename eq sd-cli.exe", "/fo", "csv", "/nh"],
-                capture_output=True,
-                text=True,
-                creationflags=srv.CF
-            )
-            for line in p.stdout.splitlines():
-                if "sd-cli.exe" in line:
-                    parts = line.split(",")
-                    if len(parts) >= 2:
-                        pid_str = parts[1].strip('"').strip()
-                        if pid_str.isdigit():
-                            subprocess.run(["taskkill", "/f", "/pid", pid_str], capture_output=True, creationflags=srv.CF)
-                            cleaned["orphans_cleared"] += 1
-    except Exception:
-        pass
+    # 4. Terminate sd-cli.exe processes left behind by a crashed run
+    if os.name == "nt":
+        try:
+            cleaned["orphans_cleared"] = _artik_motorlari_kapat()
+        except Exception:
+            pass
 
     return cleaned
+
+
+def _motor_kullanimda() -> bool:
+    """Does work of ours use sd-cli right now? Pictures of a series run it directly: no job.json, no gpu.kilit."""
+    return bool(srv.get_active_job()) or (srv.surec.mesgul_bilgisi() or {}).get("tur") == "dizi_gorseli"
+
+
+def _program_yolu(pid: int) -> str:
+    """Full path of a running program (Windows); "" when it cannot be read."""
+    h = srv._k.OpenProcess(0x1000, False, int(pid)) if srv._k else None
+    if not h:
+        return ""
+    try:
+        ad, uzunluk = ctypes.create_unicode_buffer(32768), wintypes.DWORD(32768)
+        srv._k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        return ad.value if srv._k.QueryFullProcessImageNameW(h, 0, ad, ctypes.byref(uzunluk)) else ""
+    finally:
+        srv._k.CloseHandle(h)
+
+
+def _artik_motorlari_kapat() -> int:
+    """Ends the sd-cli.exe processes of this Studio's engine when no work of ours is running; returns how many.
+
+    sd-cli is a public program: another copy of Studio or another tool can be rendering with its own. The process
+    list is taken before the second look: work is registered before its sd-cli starts, so a listed process either
+    belongs to work that is seen by now or to nobody.
+    """
+    if _motor_kullanimda():
+        return 0
+    p = subprocess.run(["tasklist", "/fi", "imagename eq sd-cli.exe", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", creationflags=srv.CF)
+    motorlar = [srv.ROOT / "engine", srv.get_engine_dir()]
+    pidler = [pid for pid in re.findall(r'^"sd-cli\.exe","(\d+)"', p.stdout or "", re.IGNORECASE | re.MULTILINE)
+              if (yol := _program_yolu(int(pid))) and srv.is_safe_subpath(Path(yol), motorlar)]
+    if not pidler or _motor_kullanimda():
+        return 0
+    for pid in pidler:
+        subprocess.run(["taskkill", "/f", "/pid", pid], capture_output=True, creationflags=srv.CF)
+    return len(pidler)

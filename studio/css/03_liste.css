@@ -1,0 +1,306 @@
+/* VideoTurko Studio: liste satırı, sekme, menü, ilerleme, zaman kodu, künye, uyarı, boş ekran, bekleme */
+
+/* ---- Liste satırı ---- */
+.liste {
+  display: flex;
+  flex-direction: column;
+}
+
+.satir {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--a-3);
+  min-height: 40px;
+  padding: var(--a-1) var(--a-4);
+  border: 0;
+  background: transparent;
+  color: var(--yazi);
+  font: var(--y-13);
+  text-align: left;
+}
+
+button.satir,
+.satir[role="option"],
+.satir[tabindex] {
+  width: 100%;
+  cursor: pointer;
+}
+
+.satir:where(button, [role="option"], [tabindex]):hover {
+  background: var(--satir-ustu);
+}
+
+/* Üstüne gelinen satır seçiliyse seçili kalır: özgüllüğü aynı, sırası sonra */
+.satir:is([aria-selected="true"], [aria-current="true"], .secili) {
+  background: var(--secili);
+}
+
+.satir:focus-visible {
+  outline-offset: -2px;
+}
+
+.satir-govde {
+  flex: 1;
+  min-width: 0;
+}
+
+.satir-ad {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.satir-bilgi {
+  display: block;
+  overflow: hidden;
+  color: var(--yazi-3);
+  font: var(--y-12);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* yazi-3, seçili zeminde 3.5:1 kalır */
+.satir:is([aria-selected="true"], [aria-current="true"], .secili) .satir-bilgi {
+  color: var(--yazi-2);
+}
+
+.satir-gorsel {
+  flex: none;
+  width: 60px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--cevre);
+  object-fit: cover;
+}
+
+/* ---- Sekme: bölme içinde ikinci düzey ---- */
+.sekmeler {
+  display: flex;
+  gap: var(--a-4);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.sekme {
+  position: relative;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--yazi-3);
+  font: 500 var(--y-13);
+  cursor: pointer;
+}
+
+.sekme:hover {
+  color: var(--yazi);
+}
+
+.sekme.active,
+.sekme[aria-selected="true"] {
+  color: var(--yazi);
+  box-shadow: 0 1px 0 var(--yazi), inset 0 -1px 0 var(--yazi);
+}
+
+/* ---- Açılır menü ---- */
+.menu {
+  position: absolute;
+  inset: auto;
+  z-index: var(--z-menu);
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  padding: var(--a-1);
+  border: 0;
+  border-radius: var(--kose-buyuk);
+  background: var(--kat);
+  color: var(--yazi);
+  box-shadow: var(--golge-kat);
+}
+
+.menu:focus-visible {
+  outline: none;
+}
+
+.menu-oge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--k);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--yazi);
+  font: var(--y-13);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-oge:hover,
+.menu-oge:focus-visible {
+  background: var(--tus-ustu);
+}
+
+.menu-oge:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-oge > .ikon {
+  color: var(--yazi-2);
+}
+
+.menu-sag {
+  margin-left: auto;
+  color: var(--yazi-3);
+  font: var(--y-12);
+}
+
+.menu-ayrac {
+  height: 1px;
+  margin: var(--a-1) 0;
+  background: var(--cizgi-guclu);
+}
+
+/* ---- İlerleme ---- */
+.ilerleme {
+  position: relative;
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  background: var(--oluk);
+}
+
+.ilerleme > span {
+  display: block;
+  height: 100%;
+  width: var(--dolu, 0%);
+  background: var(--kayit);
+  transition: width 400ms linear;
+}
+
+.ilerleme-notr > span {
+  background: var(--yazi-2);
+}
+
+/* ---- Zaman kodu ve büyük sayaç ---- */
+.zaman-kodu {
+  font: 600 var(--y-15);
+  font-stretch: var(--dar);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.zaman-kodu .soluk {
+  color: var(--yazi-3);
+  font-weight: 500;
+}
+
+/* ---- Künye: etiket/değer listesi ---- */
+.kunye {
+  display: grid;
+  grid-template-columns: minmax(88px, max-content) minmax(0, 1fr);
+  gap: 6px var(--a-4);
+  font: var(--y-13);
+}
+
+.kunye dt {
+  color: var(--yazi-3);
+}
+
+.kunye dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Satır içi uyarı ---- */
+.uyari {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px var(--a-3);
+  border: 1px solid var(--dikkat-cizgi);
+  border-radius: var(--kose);
+  background: var(--dikkat-zemin);
+  color: var(--yazi);
+  font: var(--y-13);
+}
+
+.uyari > .ikon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--dikkat);
+}
+
+.uyari strong {
+  display: block;
+  font-weight: 600;
+}
+
+.uyari-bilgi {
+  border-color: var(--cizgi-guclu);
+  background: transparent;
+}
+
+.uyari-bilgi > .ikon {
+  color: var(--yazi-2);
+}
+
+/* ---- Boş ekran ---- */
+.bos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--a-2);
+  max-width: 44ch;
+  margin: auto;
+  padding: var(--a-8) var(--a-4);
+  color: var(--yazi-2);
+  text-align: center;
+}
+
+.bos strong {
+  color: var(--yazi);
+  font: 600 var(--y-15);
+}
+
+.bos .dugme {
+  margin-top: var(--a-2);
+}
+
+/* ---- Sayaç ve etiket: gri, düz ---- */
+.sayac {
+  min-width: 18px;
+  color: var(--yazi-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.etiket {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--yazi-2);
+  font: var(--y-12);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Dönen gösterge: yalnız kısa beklemede, düğme içinde ---- */
+.doner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: don 0.8s linear infinite;
+}
+
+@keyframes don {
+  to { transform: rotate(1turn); }
+}

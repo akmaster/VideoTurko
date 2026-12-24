@@ -1,7 +1,6 @@
-// VideoTurko Studio — 15.5. Bildirimler ve bellek temizleme
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 15.5. Masaüstü bildirimi, ses ve bellek boşaltma
+// Uygulama içi bildirim vtBildir'dir (00_arayuz.js).
 
-  // --- 1.5 Notification & Toast System ---
   function playNotificationSound(type = 'success') {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -43,58 +42,31 @@
     }
   }
 
-  function showFloatingToast(title, body, type = 'success', durationMs = 5000) {
-    if (!el.toastContainer) return;
-    const toast = document.createElement('div');
-    toast.className = `toast-item toast-${type}`;
-    
-    const icons = {
-      success: '🎉',
-      warn: '⚠️',
-      error: '❌',
-      info: 'ℹ️'
-    };
-    const icon = icons[type] || '🔔';
-
-    toast.innerHTML = `
-      <div class="toast-icon">${icon}</div>
-      <div class="toast-content">
-        <div class="toast-title">${escapeHtml(title)}</div>
-        <div class="toast-body">${escapeHtml(body)}</div>
-      </div>
-      <button class="toast-close" type="button" title="Kapat">×</button>
-    `;
-
-    const closeBtn = toast.querySelector('.toast-close');
-    const dismiss = () => {
-      toast.classList.add('toast-fade-out');
-      setTimeout(() => {
-        if (toast.parentNode) toast.parentNode.removeChild(toast);
-      }, 300);
-    };
-    if (closeBtn) closeBtn.addEventListener('click', dismiss);
-    setTimeout(dismiss, durationMs);
-
-    el.toastContainer.appendChild(toast);
-  }
-
-  function sendDesktopNotification(title, body, type = 'success') {
-    if (state.notificationsEnabled) {
-      playNotificationSound(type);
+  // Uzun iş bitince: ses, masaüstü bildirimi, uygulama içi bildirim.
+  // alan verilirse ve o çalışma alanı zaten açıksa uygulama içi bildirim çıkmaz; sonuç ekrandadır.
+  function sendDesktopNotification(title, body, type = 'success', alan = '') {
+    const baslik = vtEmojisiz(title);
+    const metin = vtEmojisiz(body);
+    const gorunuyor = alan && alan === vtAlan && !document.hidden;
+    if (state.notificationsEnabled) playNotificationSound(type);
+    if (!gorunuyor) {
+      vtBildir(metin || baslik, type, {
+        baslik: metin ? baslik : '',
+        eylem: alan ? { metin: 'Göster', calistir: () => alanAc(alan) } : null,
+      });
     }
-    
-    showFloatingToast(title, body, type);
 
     if (state.notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
       try {
-        const notif = new Notification(title, {
-          body: body,
+        const notif = new Notification(baslik, {
+          body: metin,
           icon: '/favicon.ico',
           tag: 'videoturko-gen-' + Date.now(),
           requireInteraction: false
         });
         notif.onclick = () => {
           window.focus();
+          if (alan) alanAc(alan);
           notif.close();
         };
       } catch (err) {
@@ -105,53 +77,34 @@
 
   function updateNotifBadge() {
     if (!el.notifBadge) return;
-    if (state.notificationsEnabled) {
-      el.notifBadge.textContent = 'Bildirim Açık';
-      el.notifBadge.className = 'badge badge-success';
-      if (el.notifIcon) el.notifIcon.textContent = '🔔';
-    } else {
-      el.notifBadge.textContent = 'Sessiz';
-      el.notifBadge.className = 'badge badge-outline';
-      if (el.notifIcon) el.notifIcon.textContent = '🔕';
-    }
+    const acik = !!state.notificationsEnabled;
+    el.notifBadge.textContent = acik ? 'Açık' : 'Kapalı';
+    if (el.notifIcon) el.notifIcon.innerHTML = ikon(acik ? 'zil' : 'zil-kapali');
+    if (el.btnToggleNotif && el.btnToggleNotif.setAttribute) el.btnToggleNotif.setAttribute('aria-checked', String(acik));
   }
 
   function initNotifications() {
     state.notificationsEnabled = (localStorage.getItem('vt_notif_enabled') !== 'false');
     updateNotifBadge();
-
-    if (el.btnToggleNotif) {
-      el.btnToggleNotif.addEventListener('click', async () => {
-        if ('Notification' in window && Notification.permission === 'default') {
-          const perm = await Notification.requestPermission();
-          if (perm === 'granted') {
-            state.notificationsEnabled = true;
-            localStorage.setItem('vt_notif_enabled', 'true');
-            showFloatingToast('Masaüstü Bildirimleri Açık', 'Üretim tamamlandığında masaüstü bildirimi ve ses çalınacak.', 'success');
-            playNotificationSound('success');
-          }
-        } else {
-          state.notificationsEnabled = !state.notificationsEnabled;
-          localStorage.setItem('vt_notif_enabled', state.notificationsEnabled ? 'true' : 'false');
-          if (state.notificationsEnabled) {
-            showFloatingToast('Bildirimler Açıldı', 'Sesli ve masaüstü bildirimleri aktif.', 'success');
-            playNotificationSound('success');
-          } else {
-            showFloatingToast('Bildirimler Kapatıldı', 'Bildirimler sessize alındı.', 'info');
-          }
-        }
-        updateNotifBadge();
-      });
-    }
+    if (!el.btnToggleNotif) return;
+    el.btnToggleNotif.addEventListener('click', async () => {
+      state.notificationsEnabled = !state.notificationsEnabled;
+      localStorage.setItem('vt_notif_enabled', state.notificationsEnabled ? 'true' : 'false');
+      updateNotifBadge();
+      if (!state.notificationsEnabled) return;
+      playNotificationSound('success');
+      if (!('Notification' in window)) return;
+      const izin = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+      if (izin === 'denied') vtBildir('Tarayıcı masaüstü bildirimine izin vermiyor, iş bitince yalnız ses çalar.', 'dikkat');
+    });
   }
 
   function initMemoryCleaner() {
     if (!el.btnCleanMemory) return;
     el.btnCleanMemory.addEventListener('click', async () => {
-      if (el.cleanMemBadge) {
-        el.cleanMemBadge.textContent = 'Temizleniyor...';
-        el.cleanMemBadge.className = 'badge badge-warning';
-      }
+      if (el.btnCleanMemory.disabled) return;
+      el.btnCleanMemory.disabled = true;
+      if (el.cleanMemBadge) el.cleanMemBadge.textContent = 'Boşaltılıyor';
       try {
         const res = await fetch('/api/clean_memory', {
           method: 'POST',
@@ -159,25 +112,15 @@
           body: JSON.stringify({})
         });
         const data = await res.json();
-        if (data.success) {
-          if (el.cleanMemBadge) {
-            el.cleanMemBadge.textContent = '✅ Temizlendi';
-            el.cleanMemBadge.className = 'badge badge-success';
-          }
-          showFloatingToast('🧹 Bellek Temizlendi', 'RAM çalışma kümesi ve GPU önbelleği başarıyla işletim sistemine iade edildi.', 'success');
-          fetchStatus();
-        } else {
-          showFloatingToast('Bellek Temizlenemedi', data.error || 'Bilinmeyen hata', 'error');
-        }
+        if (!data.success) throw new Error(data.error || '');
+        vtBildir('Bellek boşaltıldı.', 'hazir');
+        fetchStatus();
       } catch (err) {
-        showFloatingToast('Hata', 'Sunucu ile bağlantı kurulamadı: ' + err.message, 'error');
+        appendLog(`Bellek boşaltılamadı: ${err.message}`, 'error');
+        vtBildir('Bellek boşaltılamadı. Ayrıntısı günlükte.', 'dikkat');
       } finally {
-        setTimeout(() => {
-          if (el.cleanMemBadge) {
-            el.cleanMemBadge.textContent = 'RAM Boşalt';
-            el.cleanMemBadge.className = 'badge badge-subtle';
-          }
-        }, 2500);
+        el.btnCleanMemory.disabled = false;
+        if (el.cleanMemBadge) el.cleanMemBadge.textContent = '';
       }
     });
   }

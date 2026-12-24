@@ -1,19 +1,10 @@
-// VideoTurko Studio — 15. Pafta modalı ve sabit karakterler
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 15. Kare tablosu penceresi ve kayıtlı karakterler
   // =========================================================================
-  // 15. MODAL LIGHTBOX
+  // 15. KARE TABLOSU PENCERESİ (tek görseli büyük gösterir)
   // =========================================================================
   function initModal() {
-    el.btnZoomPafta.addEventListener('click', () => {
-      if (el.paftaThumbImg.src) {
-        openPaftaModal(el.paftaThumbImg.src);
-      }
-    });
-
-    el.btnCloseModal.addEventListener('click', closePaftaModal);
-    el.paftaModal.addEventListener('click', (e) => {
-      if (e.target === el.paftaModal) closePaftaModal();
-    });
+    if (el.btnZoomPafta) el.btnZoomPafta.addEventListener('click', () => { if (el.paftaThumbImg.src) openPaftaModal(el.paftaThumbImg.src); });
+    pencereyiBagla(el.paftaModal, el.btnCloseModal);
   }
 
   function openPaftaModal(src) {
@@ -21,13 +12,6 @@
     el.paftaModal.style.display = 'flex';
   }
 
-  function closePaftaModal() {
-    el.paftaModal.style.display = 'none';
-  }
-
-  // =========================================================================
-  // 15.5. NEW FEATURES: CHARACTERS, QUEUE, STORYBOARD, ENHANCE
-  // =========================================================================
   function escapeHtml(str) {
     if (!str) return '';
     return String(str)
@@ -38,53 +22,38 @@
       .replace(/'/g, '&#039;');
   }
 
-  // --- 1. Characters System (Actor Lock) ---
+  // =========================================================================
+  // 15.5. KARAKTERLER: aynı kişi her üretimde aynı tarif ve aynı yüzle
+  // =========================================================================
   async function fetchCharacters() {
     try {
       const res = await fetch('/api/characters');
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.success && Array.isArray(data.characters)) {
-        state.characters = data.characters;
-        renderCharacterChips();
-      }
+      const data = res.ok ? await res.json() : {};
+      if (data.success && Array.isArray(data.characters)) state.characters = data.characters;
     } catch (e) {
       console.warn('Karakterler yüklenemedi:', e);
     }
+    renderCharacterChips();
   }
 
   function renderCharacterChips() {
     if (!el.characterChipsRow) return;
-    el.characterChipsRow.innerHTML = '';
-    if (!state.characters || state.characters.length === 0) {
-      el.characterChipsRow.innerHTML = '<span class="empty-hint">Henüz yok — ＋ ile ekleyin</span>';
-      return;
+    const liste = state.characters || [];
+    const secili = liste.find(c => c.id === state.activeCharacterId);
+    el.characterChipsRow.innerHTML = liste.length
+      ? liste.map(c => kitaplikSatiri('karakter', c.id, c.name, c.role || (c.face_img ? 'Yüzü var' : ''), c.description || c.prompt_snippet || c.name, c === secili)).join('')
+      : '<p class="kitaplik-bos">Henüz karakter yok</p>';
+    const ozet = document.getElementById('karakterSecimi');
+    if (ozet) {
+      ozet.textContent = secili ? secili.name : 'Karakterler';
+      ozet.classList.toggle('secili', !!secili);
     }
-    state.characters.forEach(char => {
-      const chip = document.createElement('div');
-      chip.className = `char-chip ${state.activeCharacterId === char.id ? 'active' : ''}`;
-      chip.title = `${char.name} — ${char.role}\n${char.description}`;
-      chip.innerHTML = `
-        <div class="char-chip-avatar">${char.face_img ? '👤' : '🎭'}</div>
-        <div class="char-chip-info">
-          <span class="char-chip-name">${escapeHtml(char.name)}</span>
-          <span class="char-chip-role">${escapeHtml(char.role || 'Karakter')}</span>
-        </div>
-        <span class="char-chip-del" title="Karakteri Sil">✕</span>
-      `;
-      chip.addEventListener('click', (e) => {
-        if (e.target.classList.contains('char-chip-del')) {
-          e.stopPropagation();
-          deleteCharacter(char.id);
-          return;
-        }
-        selectCharacter(char);
-      });
-      el.characterChipsRow.appendChild(chip);
-    });
   }
 
+  // Seçilen karakterin görünüş tarifi isteme eklenir, yüzü ilk kareye ya da boş referansa bağlanır.
+  // Yeniden seçilirse yalnız işaret kalkar; istem ve kare kullanıcının elinde kalır.
   function selectCharacter(char) {
+    if (!char) return;
     if (state.activeCharacterId === char.id) {
       state.activeCharacterId = null;
       renderCharacterChips();
@@ -94,150 +63,62 @@
     renderCharacterChips();
 
     if (char.prompt_snippet) {
-      const currentPrompt = el.promptInput.value.trim();
-      if (!currentPrompt.includes(char.prompt_snippet)) {
-        el.promptInput.value = currentPrompt
-          ? `${currentPrompt}\n\n[Actor: ${char.name}] ${char.prompt_snippet}`
-          : `[Actor: ${char.name}] ${char.prompt_snippet}`;
-        updatePromptCounters();
+      const istem = el.promptInput.value.trim();
+      if (!istem.includes(char.prompt_snippet)) {
+        istemiDegistir(`${istem ? `${istem}\n\n` : ''}[Actor: ${char.name}] ${char.prompt_snippet}`);
       }
     }
-
-    if (char.face_img) {
-      const faceUrl = `/media/${char.face_img.replace(/^girdi\//, 'girdi/')}`;
-      if (state.mode === 'photo' && getPhotoCaps(state.photoEngine).refs > 0) {
-        // Qwen-Image-Edit: put the face into the first free reference slot
-        let slot = state.qwenRefImages.findIndex(x => !x);
-        if (slot === -1) slot = 0;
-        setQwenRefSlot(slot, char.face_img, faceUrl);
-        appendLog(`[Karakter Aktif] ${char.name} Referans ${slot + 1} yuvasına bağlandı.`, 'info');
-      } else {
-        state.initImgPath = char.face_img;
-        el.initPlaceholder.style.display = 'none';
-        el.initPreviewBox.style.display = 'block';
-        el.initPreviewImg.src = faceUrl;
-        updateFlfCap();
-        updatePhotoControlsVisibility();
-        appendLog(`[Karakter Aktif] ${char.name} sahneye çağrıldı ve aktör referansı bağlandı.`, 'info');
-      }
+    if (!char.face_img) return;
+    const url = `/media/${char.face_img}`;
+    if (state.mode === 'photo' && getPhotoCaps(state.photoEngine).refs > 0) {
+      const bos = state.qwenRefImages.findIndex(x => !x);
+      const yer = bos === -1 ? 0 : bos;
+      setQwenRefSlot(yer, char.face_img, url);
+      vtBildir(`${char.name}, ${yer + 1}. referansa bağlandı.`, 'bilgi');
     } else {
-      appendLog(`[Karakter Aktif] ${char.name} seçildi ve aktör özellikleri isteme eklendi.`, 'info');
+      applyInitImage(char.face_img, url);
+      vtBildir(`${char.name}, ilk kareye bağlandı.`, 'bilgi');
     }
   }
 
-  async function deleteCharacter(charId) {
-    if (!confirm('Bu karakteri silmek istediğinizden emin misiniz?')) return;
+  async function deleteCharacter(kimlik) {
+    const c = (state.characters || []).find(x => String(x.id) === String(kimlik));
+    if (!c) return;
+    menuyuKapat('karakterMenusu');
+    const onay = await vtOnay({
+      baslik: 'Karakter silinsin mi?',
+      metin: `${c.name} karakteri silinir, geri alınamaz. Üretilmiş videolar durur.`,
+      onayMetni: 'Karakteri sil', yikici: true,
+    });
+    if (!onay) return;
     try {
       const res = await fetch('/api/characters/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: charId })
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id })
       });
       const data = await res.json();
-      if (data.success) {
-        state.characters = data.characters;
-        if (state.activeCharacterId === charId) state.activeCharacterId = null;
-        renderCharacterChips();
-        appendLog(`[Karakter] Karakter silindi.`, 'info');
-      }
-    } catch (err) {
-      alert(`Karakter silinemedi: ${err.message}`);
+      if (!res.ok || !data.success) throw new Error(data.error || `HTTP ${res.status}`);
+      state.characters = data.characters;
+      if (kutup.taslak.karakter && kutup.taslak.karakter.id === c.id) delete kutup.taslak.karakter;
+      if (state.activeCharacterId === c.id) state.activeCharacterId = null;
+      renderCharacterChips();
+    } catch (e) {
+      appendLog(`Hata: karakter silinemedi: ${e.message || e}`);
+      vtBildir('Karakter silinemedi. Yeniden deneyin.', 'dikkat');
     }
   }
 
-  function initCharacterModal() {
-    if (!el.btnOpenNewCharModal) return;
-    let uploadedFacePath = '';
-    const charDropzone = document.getElementById('charFaceDropzone');
-    const charPreview = document.getElementById('charFacePreviewImg');
-
-    el.btnOpenNewCharModal.addEventListener('click', () => {
-      el.charIdInput.value = '';
-      el.charNameInput.value = '';
-      el.charRoleInput.value = '';
-      el.charDescInput.value = '';
-      el.charPromptSnippetInput.value = '';
-      uploadedFacePath = '';
-      el.charFaceName.textContent = 'Görsel seçin, sürükleyin veya Ctrl+V';
-      if (charPreview) { charPreview.src = ''; charPreview.style.display = 'none'; }
-      el.characterModal.style.display = 'flex';
-    });
-
-    el.btnCloseCharModal.addEventListener('click', () => { el.characterModal.style.display = 'none'; });
-    el.btnCancelCharModal.addEventListener('click', () => { el.characterModal.style.display = 'none'; });
-    el.btnSelectCharFace.addEventListener('click', () => el.charFaceFileInput.click());
-
-    async function uploadCharFaceFile(file) {
-      if (!file) return;
-      el.charFaceName.textContent = file.name || 'pano.png';
-      const fd = new FormData();
-      fd.append('file', file);
-      try {
-        const res = await fetch('/api/upload', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (data.success) {
-          uploadedFacePath = data.filepath || data.path;
-          if (charPreview) {
-            charPreview.src = data.preview_url || data.media_url || URL.createObjectURL(file);
-            charPreview.style.display = 'inline-block';
-          }
-        } else {
-          alert(data.error || 'Görsel yüklenemedi');
-        }
-      } catch (err) {
-        alert(`Görsel yüklenemedi: ${err.message}`);
-      }
-    }
-
-    el.charFaceFileInput.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (file) await uploadCharFaceFile(file);
-    });
-
-    if (window.vtImageClipboard && charDropzone) {
-      window.vtImageClipboard.registerZone({
-        id: 'char_face',
-        label: 'Sabit Karakter Görseli',
-        container: charDropzone,
-        modal: el.characterModal,
-        pasteButton: document.getElementById('btnPasteCharFace'),
-        priority: 40,
-        enableDragDrop: true,
-        isEmpty: () => !uploadedFacePath,
-        onFile: (file) => uploadCharFaceFile(file)
-      });
-    }
-
-    el.btnSaveCharacter.addEventListener('click', async () => {
-      const name = el.charNameInput.value.trim();
-      if (!name) {
-        alert('Lütfen karakter adı girin.');
-        return;
-      }
-      const payload = {
-        name: name,
-        role: el.charRoleInput.value.trim(),
-        description: el.charDescInput.value.trim(),
-        prompt_snippet: el.charPromptSnippetInput.value.trim(),
-        face_img: uploadedFacePath,
-      };
-      try {
-        const res = await fetch('/api/characters', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (data.success) {
-          state.characters = data.characters;
-          renderCharacterChips();
-          el.characterModal.style.display = 'none';
-          appendLog(`[Karakter] "${name}" karakter kütüphanesine kaydedildi.`, 'success');
-        } else {
-          alert(data.error || 'Kaydedilemedi');
-        }
-      } catch (err) {
-        alert(`Hata: ${err.message}`);
+  // Karakterler Karakter alanında hazırlanır (31_kutuphane.js); bu menü seçer ve siler
+  function initCharacterMenu() {
+    if (!el.characterChipsRow) return;
+    el.characterChipsRow.addEventListener('click', (e) => {
+      const sil = e.target.closest('[data-karakter-sil]');
+      const sec = e.target.closest('[data-karakter]');
+      if (sil) deleteCharacter(sil.dataset.karakterSil);
+      else if (sec) {
+        selectCharacter(state.characters.find(c => String(c.id) === sec.dataset.karakter));
+        menuyuKapat('karakterMenusu');        // liste yeniden çizildi, ortak menü kodu tıklanan satırı bulamaz
       }
     });
+    const duzenle = document.getElementById('btnKarakterAlani');
+    if (duzenle) duzenle.addEventListener('click', () => { kutup.kol = 'karakter'; alanAc('karakter'); });
   }

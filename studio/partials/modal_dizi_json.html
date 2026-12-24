@@ -1,31 +1,30 @@
+  <!-- Senaryo yapıştır (series_import.js) -->
   <div class="modal-overlay" id="seriesJsonImportModal" style="display: none;">
     <div class="modal-content modal-content-sm">
       <div class="modal-header">
-        <h3>📥 JSON'dan Toplu Klip Yükle</h3>
-        <button type="button" class="btn-modal-close" id="btnCloseSeriesJsonModal">✕</button>
+        <h2>Senaryo yapıştır</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnCloseSeriesJsonModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <div class="u-flex u-wrap u-gap-8 u-items-center u-mb-8">
-            <label class="btn-tool u-pointer">
-              <span>📂 .json Dosyası Seç</span>
-              <input type="file" id="seriesJsonFileInput" accept=".json,application/json,text/plain" style="display:none;">
-            </label>
-            <button type="button" class="btn-tool" id="btnSeriesAgentPromptFromImport" title="Bu JSON'ı ürettirecek hazır yönetmen promptunu aç">🤖 Ajana Ver (Prompt)</button>
-            <select id="seriesJsonImportMode" class="studio-select" aria-label="İçe Aktarma Modu">
-              <option value="replace" selected>🔄 Bölüm Sahnelerini Değiştir</option>
-              <option value="append">➕ Mevcut Sahnelerin Sonuna Ekle</option>
-            </select>
+      <div class="modal-body dizi-pencere">
+        <div class="alan">
+          <div class="bolum-bas">
+            <label class="alan-etiket" for="seriesJsonPasteInput">Senaryo metni</label>
+            <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnSeriesJsonDosya"><svg class="ikon" aria-hidden="true"><use href="#ik-klasor"></use></svg>Dosya seç</button>
+            <input type="file" id="seriesJsonFileInput" accept=".json,.txt,.md,application/json,text/plain" hidden>
           </div>
-          <label class="form-label" for="seriesJsonPasteInput">veya Yapay Zekâ JSON Çıktısını Yapıştırın:</label>
-          <textarea id="seriesJsonPasteInput" class="studio-textarea" rows="8" placeholder='{"title": "1 Dakikalık Film", "scenes": [{"name": "Klip 1", "baglanti": "zincir", "frames": 192, "camera_move": "dolly_in", "hero_prompt": "...", "prompt": "[Style & Camera Setup]: ... 0s-1s: ..."}]}'></textarea>
-          <p class="series-auto-hint">Markdown kod bloğu (<code>```json ... ```</code>) içinde yapıştırsanız da otomatik temizlenir. Bölüm başına en fazla 12 klip (8 sn × 8 klip ≈ 1 dk). Her klibin prompt'u doğrudan sahne kartına aktarılır.</p>
+          <textarea class="girdi dizi-metin" id="seriesJsonPasteInput" rows="12" spellcheck="false" placeholder="Yapay zekânın verdiği metnin tamamını yapıştırın."></textarea>
         </div>
-        <div id="seriesJsonPreview" class="sb-frame-empty" style="display:none;"></div>
+        <div class="dizi-onizleme" id="seriesJsonPreview" role="status" hidden></div>
+        <div class="alan" id="seriesJsonYeri">
+          <span class="alan-etiket" id="seriesJsonYeriAdi">Bölümdeki sahneler</span>
+          <div class="bolutlu" role="group" aria-labelledby="seriesJsonYeriAdi" id="seriesJsonModeBolutlu"><button type="button" value="replace">Sahnelerin yerine koy</button><button type="button" value="append">Sona ekle</button></div>
+          <input type="hidden" id="seriesJsonImportMode" value="replace">
+        </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-tool" id="btnCancelSeriesJsonModal">İptal</button>
-        <button type="button" class="btn-primary-generate" id="btnConfirmSeriesJsonImport">📥 Klipleri Aktar</button>
+        <button type="button" class="dugme dugme-sessiz dizi-ayak-sol" id="btnSeriesAgentPromptFromImport">Başka yapay zekâya yazdır</button>
+        <button type="button" class="dugme" id="btnCancelSeriesJsonModal">Vazgeç</button>
+        <button type="button" class="dugme dugme-acik" id="btnConfirmSeriesJsonImport">Sahneleri al</button>
       </div>
     </div>
   </div>

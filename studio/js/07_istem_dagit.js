@@ -1,179 +1,98 @@
-// VideoTurko Studio — 6b. İstemi alanlara dağıtma
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 6b. Hazır istemi alanlara dağıtma
+// Başka bir yapay zekânın çıktısındaki süre, kare hızı, ses katmanları ve zaman dilimleri kendi alanlarına yazılır.
   // =========================================================================
-  // 6b. SMART OPTIMIZE & DISTRIBUTE PROMPT TO FIELDS (FB-0058 / AI Outputs)
+  // 6b. ALANLARA DAĞIT
   // =========================================================================
-  async function optimizeAndDistributePrompt() {
-    let rawText = el.promptInput.value.trim();
-    if (!rawText) {
-      // Try to read from clipboard if prompt is empty
-      try {
-        if (navigator.clipboard && navigator.clipboard.readText) {
-          const clip = await navigator.clipboard.readText();
-          if (clip && (clip.includes('One continuous shot') || clip.includes('[DIRECT GENERATION PROMPT]') || clip.includes('[VIDEOTURKO STUDIO FORM FIELDS]'))) {
-            rawText = clip.trim();
-            el.promptInput.value = rawText;
-          }
-        }
-      } catch (_) {}
-    }
+  const DAGIT_ISTEM = '[DIRECT GENERATION PROMPT]';
+  const DAGIT_ALANLAR = '[VIDEOTURKO STUDIO FORM FIELDS]';
+  const kodCitiniSoy = (metin) => metin.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/i, '').trim();
 
-    if (!rawText) {
-      alert('Lütfen önce istem kutusuna yapay zekâdan aldığınız çıktıyı yapıştırın.');
-      el.promptInput.focus();
+  async function optimizeAndDistributePrompt() {
+    const metin = el.promptInput.value.trim() || await panodanIstemAl();
+    if (!metin) {
+      vtAlanHatasi(el.promptInput, 'İstem boş. Dağıtılacak metni buraya yapıştırın.');
       return;
     }
+    const parcalar = metin.split(DAGIT_ALANLAR);
+    const istem = kodCitiniSoy(parcalar[0].replace(DAGIT_ISTEM, '').trim());
+    const alanlar = (parcalar[1] || '').trim();
+    const dagitilan = [];
 
-    let directPrompt = '';
-    let formFieldsBlock = '';
-
-    // Check if output contains [DIRECT GENERATION PROMPT]
-    if (rawText.includes('[DIRECT GENERATION PROMPT]')) {
-      const parts = rawText.split('[VIDEOTURKO STUDIO FORM FIELDS]');
-      const promptPart = parts[0].replace('[DIRECT GENERATION PROMPT]', '').trim();
-      directPrompt = promptPart.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/i, '').trim();
-      if (parts.length > 1) {
-        formFieldsBlock = parts[1].trim();
-      }
-    } else if (rawText.includes('[VIDEOTURKO STUDIO FORM FIELDS]')) {
-      const parts = rawText.split('[VIDEOTURKO STUDIO FORM FIELDS]');
-      directPrompt = parts[0].trim();
-      formFieldsBlock = parts[1].trim();
-    } else {
-      // Pure prompt or unstructured
-      directPrompt = rawText.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/i, '').trim();
+    const kare = dagitKareBul(alanlar, metin, istem);
+    if (kare) {
+      setFrameIndex(FRAME_SEQUENCE.indexOf(kare));
+      dagitilan.push('süre');
     }
-
-    const reportDetails = [];
-
-    // 1. Parse Frame Count
-    let detectedFrames = null;
-    const frameMatch = formFieldsBlock.match(/(?:Hedef\s*Kare|Kare|Frames?)[^:\d]*[:=]?\s*(\d{2,3})/i) ||
-                       rawText.match(/(?:Hedef\s*Kare|Kare|Frames?)[^:\d]*[:=]?\s*(\d{2,3})/i);
-    if (frameMatch) {
-      const fVal = parseInt(frameMatch[1], 10);
-      if (FRAME_SEQUENCE.includes(fVal)) {
-        detectedFrames = fVal;
-      }
+    const fps = (alanlar.match(/FPS(?:[^\d]*)\s*[:=]?\s*(\d{2})/i) || metin.match(/FPS(?:[^\d]*)\s*[:=]?\s*(\d{2})/i) || [])[1];
+    if ([24, 30, 60].includes(parseInt(fps, 10))) {
+      setFps(parseInt(fps, 10));
+      dagitilan.push('kare hızı');
     }
-    // Fallback: estimate from time slices if not in form fields
-    if (!detectedFrames) {
-      const allSlices = [...directPrompt.matchAll(/\[[0-9.]+\s*to\s*([0-9.]+)\s*s\]/gi)];
-      if (allSlices.length > 0) {
-        const lastSec = parseFloat(allSlices[allSlices.length - 1][1]);
-        if (lastSec >= 8.5) detectedFrames = 209;
-        else if (lastSec >= 7.5) detectedFrames = 192;
-        else if (lastSec >= 5.5) detectedFrames = 141;
-        else if (lastSec >= 4.0) detectedFrames = 107;
-        else if (lastSec >= 2.0) detectedFrames = 56;
-      }
+    if (dagitSesleri(alanlar, istem)) dagitilan.push('ses');
+    if (dagitDilimleri(istem)) dagitilan.push('zaman dilimleri');
+
+    // Model tek paragraf bekler; ses katmanı varsa "no music" ile biter
+    let temiz = istem;
+    if (/audio:/i.test(temiz) && !/no music/i.test(temiz)) temiz = temiz.replace(/;?\s*$/, '; no music');
+    temiz = temiz.replace(/\s+/g, ' ').trim();
+
+    const sonuc = dagitilan.length
+      ? `Alanlara dağıtıldı: ${dagitilan.join(', ')}.`
+      : 'İstemde süre, ses ya da zaman dilimi bulunamadı.';
+    if (temiz !== el.promptInput.value.trim() && el.promptInput.value.trim()) istemiDegistir(temiz, sonuc);
+    else {
+      istemiDegistir(temiz);
+      vtBildir(sonuc, dagitilan.length ? 'hazir' : 'bilgi');
     }
-    if (detectedFrames) {
-      const fIdx = FRAME_SEQUENCE.indexOf(detectedFrames);
-      if (fIdx !== -1) {
-        setFrameIndex(fIdx);
-        reportDetails.push(`${detectedFrames} Kare`);
-      }
-    }
-
-    // 2. Parse FPS
-    let detectedFps = null;
-    const fpsMatch = formFieldsBlock.match(/FPS(?:[^\d]*)\s*[:=]?\s*(\d{2})/i) ||
-                     rawText.match(/FPS(?:[^\d]*)\s*[:=]?\s*(\d{2})/i);
-    if (fpsMatch) {
-      const fpsVal = parseInt(fpsMatch[1], 10);
-      if ([24, 30, 60].includes(fpsVal)) {
-        detectedFps = fpsVal;
-      }
-    }
-    if (detectedFps) {
-      setFps(detectedFps);
-      reportDetails.push(`${detectedFps} FPS (${getFrameDuration(state.frames).toFixed(1)}s)`);
-    }
-
-    // 3. Parse Audio Fields (Voice, Action, Ambience)
-    let voiceText = '';
-    let actionText = '';
-    let ambienceText = '';
-
-    // First try formFieldsBlock
-    if (formFieldsBlock) {
-      const vM = formFieldsBlock.match(/(?:Konuşma|Replik|Voice)[^:]*:\s*([^\r\n]+)/i);
-      if (vM) voiceText = vM[1].trim();
-
-      const aM = formFieldsBlock.match(/(?:Aksiyon|Hareket|Action)[^:]*:\s*([^\r\n]+)/i);
-      if (aM) actionText = aM[1].trim();
-
-      const ambM = formFieldsBlock.match(/(?:Oda\s*Akustiği|Ambiyans|Ambience)[^:]*:\s*([^\r\n]+)/i);
-      if (ambM) ambienceText = ambM[1].trim();
-    }
-
-    // Fallback: parse from prompt's "audio: foreground ..., mid ..., background ..."
-    if (!voiceText || !actionText || !ambienceText) {
-      const audioMatch = directPrompt.match(/audio:\s*(?:foreground\s+([^,;]+))?(?:,\s*mid\s+([^,;]+))?(?:,\s*background\s+([^;]+))?/i);
-      if (audioMatch) {
-        if (!voiceText && audioMatch[1]) voiceText = audioMatch[1].trim();
-        if (!actionText && audioMatch[2]) actionText = audioMatch[2].trim();
-        if (!ambienceText && audioMatch[3]) ambienceText = audioMatch[3].trim();
-      }
-    }
-
-    if (voiceText || actionText || ambienceText) {
-      if (voiceText && el.audioVoice) el.audioVoice.value = voiceText;
-      if (actionText && el.audioAction) el.audioAction.value = actionText;
-      if (ambienceText && el.audioAmbience) el.audioAmbience.value = ambienceText;
-
-      // Enable Audio Toggle
-      state.audioEnabled = true;
-      if (el.audioToggle) el.audioToggle.checked = true;
-      if (el.audioModeLabel) el.audioModeLabel.textContent = 'Sesli Üretim';
-      if (el.audioFieldsContainer) el.audioFieldsContainer.style.display = 'flex';
-      reportDetails.push('Ses Katmanları');
-    }
-
-    // 4. Parse the 4 Time Slices into the Slice Builder Inputs
-    const sliceRegex = /\[([0-9.]+)\s*to\s*([0-9.]+)\s*s\]\s*([^;\[\.\n]+(?:;[^;\[\.\n]+)?)/gi;
-    const slicesFound = [...directPrompt.matchAll(sliceRegex)];
-    if (slicesFound.length >= 4) {
-      if (el.sliceInput1) el.sliceInput1.value = slicesFound[0][3].trim().replace(/;$/, '');
-      if (el.sliceInput2) el.sliceInput2.value = slicesFound[1][3].trim().replace(/;$/, '');
-      if (el.sliceInput3) el.sliceInput3.value = slicesFound[2][3].trim().replace(/;$/, '');
-      if (el.sliceInput4) el.sliceInput4.value = slicesFound[3][3].trim().replace(/;$/, '');
-
-      if (el.sliceLabel1) el.sliceLabel1.textContent = `[${slicesFound[0][1]} to ${slicesFound[0][2]} s]`;
-      if (el.sliceLabel2) el.sliceLabel2.textContent = `[${slicesFound[1][1]} to ${slicesFound[1][2]} s]`;
-      if (el.sliceLabel3) el.sliceLabel3.textContent = `[${slicesFound[2][1]} to ${slicesFound[2][2]} s]`;
-      if (el.sliceLabel4) el.sliceLabel4.textContent = `[${slicesFound[3][1]} to ${slicesFound[3][2]} s]`;
-
-      // Extract subject/style description after slice 4 before audio
-      const afterSlice4 = directPrompt.substring(slicesFound[3].index + slicesFound[3][0].length);
-      const descPart = afterSlice4.split(/;\s*audio:/i)[0].replace(/^[;, ]+/, '').trim();
-      if (descPart && el.sliceDesc) {
-        el.sliceDesc.value = descPart;
-      }
-
-      if (el.slicesContainer) {
-        el.slicesContainer.style.display = 'block';
-      }
-      reportDetails.push('4 Zaman Dilimi Düzenleyicisi');
-    }
-
-    // 5. Clean up Direct Prompt: ensure strict VideoTurko continuous single paragraph
-    let cleanPrompt = directPrompt;
-    // Remove duplicate audio or fix missing no music
-    if (cleanPrompt.toLowerCase().includes('audio:') && !cleanPrompt.toLowerCase().includes('no music')) {
-      cleanPrompt = cleanPrompt.replace(/;?\s*$/, '; no music');
-    }
-    // Clean multiple newlines and spaces into a solid single paragraph
-    cleanPrompt = cleanPrompt.replace(/\r?\n+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-
-    el.promptInput.value = cleanPrompt;
-    updatePromptCounters();
-    savePersistedInputs();
-
-    // 6. UI Feedback
-    const summary = reportDetails.length > 0 ? reportDetails.join(' • ') : 'Standart Format';
-    showFloatingToast('✨ Akıllı Dağıtım Tamamlandı', `İstem optimize edildi ve stüdyo alanlarına aktarıldı: ${summary}`, 'success');
-    appendLog(`[Optimizasyon] Yapay zekâ çıktısı başarıyla ayrıştırıldı: ${summary}`);
   }
 
+  // İstem alanı boşsa panodaki metin alınır, ama yalnız bir istem çıktısına benziyorsa
+  async function panodanIstemAl() {
+    try {
+      const pano = await navigator.clipboard.readText();
+      if (/One continuous shot/i.test(pano) || pano.includes(DAGIT_ISTEM) || pano.includes(DAGIT_ALANLAR)) return pano.trim();
+    } catch (e) { /* tarayıcı panoya izin vermedi */ }
+    return '';
+  }
+
+  // Yazılı kare sayısı; yoksa son zaman diliminin bittiği saniyeye en yakın uzunluk
+  function dagitKareBul(alanlar, metin, istem) {
+    const kalip = /(?:Hedef\s*Kare|Kare|Frames?)[^:\d]*[:=]?\s*(\d{2,3})/i;
+    const yazili = parseInt((alanlar.match(kalip) || metin.match(kalip) || [])[1], 10);
+    if (FRAME_SEQUENCE.includes(yazili)) return yazili;
+    const sonlar = [...istem.matchAll(/\[[0-9.]+\s*to\s*([0-9.]+)\s*s\]/gi)].map(m => parseFloat(m[1]));
+    if (!sonlar.length) return 0;
+    const hedef = sonlar[sonlar.length - 1] * 24;
+    return FRAME_SEQUENCE.reduce((a, b) => (Math.abs(b - hedef) < Math.abs(a - hedef) ? b : a));
+  }
+
+  function dagitSesleri(alanlar, istem) {
+    const oku = (kalip) => ((alanlar.match(kalip) || [])[1] || '').trim();
+    let konusma = oku(/(?:Konuşma|Replik|Voice)[^:]*:\s*([^\r\n]+)/i);
+    let hareket = oku(/(?:Aksiyon|Hareket|Action)[^:]*:\s*([^\r\n]+)/i);
+    let ortam = oku(/(?:Oda\s*Akustiği|Ortam|Ambiyans|Ambience)[^:]*:\s*([^\r\n]+)/i);
+    const katman = istem.match(/audio:\s*(?:foreground\s+([^,;]+))?(?:,\s*mid\s+([^,;]+))?(?:,\s*background\s+([^;]+))?/i) || [];
+    konusma = konusma || (katman[1] || '').trim();
+    hareket = hareket || (katman[2] || '').trim();
+    ortam = ortam || (katman[3] || '').trim();
+    if (!konusma && !hareket && !ortam) return false;
+    if (konusma) el.audioVoice.value = konusma;
+    if (hareket) el.audioAction.value = hareket;
+    if (ortam) el.audioAmbience.value = ortam;
+    sesiAc(true);
+    return true;
+  }
+
+  function dagitDilimleri(istem) {
+    const bulunan = [...istem.matchAll(/\[([0-9.]+)\s*to\s*([0-9.]+)\s*s\]\s*([^;\[\.\n]+(?:;[^;\[\.\n]+)?)/gi)];
+    if (bulunan.length < 4) return false;
+    [el.sliceInput1, el.sliceInput2, el.sliceInput3, el.sliceInput4].forEach((girdi, i) => {
+      girdi.value = bulunan[i][3].trim().replace(/;$/, '');
+    });
+    // Dördüncü dilimden sonra, ses katmanından önce gelen kısım kişi ve ortam tarifidir
+    const kalan = istem.slice(bulunan[3].index + bulunan[3][0].length);
+    const ortam = kalan.split(/;\s*audio:/i)[0].replace(/^[;,. ]+/, '').trim();
+    if (ortam) el.sliceDesc.value = ortam;
+    dilimleriAc(true);
+    return true;
+  }

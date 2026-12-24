@@ -1,189 +1,49 @@
-/* VideoTurko Studio — Mod seçici, fotoğraf ve zincirleme eylemleri
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* =========================================================================
-   17. MODE SWITCHER & PHOTO / CHAINING ACTIONS
-   ========================================================================= */
+/* VideoTurko Studio: üretilen fotoğraf (sağ bölme) ve çoklu fotoğrafta deneme şeridi */
 
-/* Mode Switcher (Video Modu vs Fotoğraf Modu) */
-.card-mode-switch {
-  padding: 8px;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  margin-bottom: 14px;
-}
-.mode-switch-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.btn-mode-tab {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: var(--radius-md);
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: all 0.25s ease;
-  text-align: left;
-}
-.btn-mode-tab:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--text-main);
-  border-color: rgba(255, 255, 255, 0.15);
-}
-.btn-mode-tab.active {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: var(--accent-emerald);
-  color: #fff;
-  box-shadow: none;
-}
-.btn-mode-tab.active .mode-icon {
-  transform: scale(1.15);
-}
-.mode-icon {
-  font-size: 20px;
-  transition: transform 0.2s ease;
-}
-.mode-text {
-  display: flex;
-  flex-direction: column;
-}
-.mode-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-/* Player Action Bar (Zincirleme + Snapshot) */
-.player-action-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-.btn-player-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-main);
-}
-.btn-player-action:hover {
-  transform: translateY(-1px);
-}
-.btn-player-action.btn-chain {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.4);
-  color: var(--accent-cyan);
-}
-.btn-player-action.btn-chain:hover {
-  background: rgba(16, 185, 129, 0.25);
-  border-color: var(--accent-cyan);
-  box-shadow: none;
-}
-.btn-player-action.btn-snapshot {
-  background: rgba(255, 255, 255, 0.075);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: var(--accent-violet);
-}
-.btn-player-action.btn-snapshot:hover {
-  background: rgba(255, 255, 255, 0.125);
-  border-color: var(--accent-violet);
-  box-shadow: none;
-}
-.btn-player-action.btn-lock-seed {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.4);
-  color: var(--accent-amber);
-}
-.btn-player-action.btn-lock-seed:hover {
-  background: rgba(245, 158, 11, 0.25);
-  border-color: var(--accent-amber);
-  box-shadow: none;
-}
-
-/* Photo Showcase Card */
 .photo-showcase-box {
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  box-shadow: var(--shadow-card);
-  display: flex;
-  flex-direction: column;
-}
-.photo-preview-wrap {
-  background: #000;
-  border-radius: var(--radius-md);
-  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 220px;
-}
-.photo-preview-wrap > img {
   width: 100%;
-  max-height: 320px;
+  height: 100%;
+  min-height: 0;
+}
+
+.photo-showcase-box > img {
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
-  border-radius: var(--radius-md);
 }
 
-/* Photo Action Bar Under Photo Showcase */
-.photo-action-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
+/* Birden çok fotoğraf: hangisi açıksa kenarı beyazdır */
+.photo-batch-strip {
+  gap: var(--a-2);
+  min-width: 0;
+  overflow-x: auto;
 }
 
-.btn-player-action.btn-photo-start {
-  background: rgba(16, 185, 129, 0.18);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  color: var(--accent-cyan);
-  font-weight: 500;
-  transition: all 0.2s ease;
+.foto-deneme {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 2px;
+  background: var(--oluk);
+  cursor: pointer;
 }
 
-.btn-player-action.btn-photo-start:hover {
-  background: rgba(16, 185, 129, 0.3);
-  border-color: var(--accent-cyan);
-  box-shadow: none;
-  transform: translateY(-1px);
+.foto-deneme > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
-.btn-player-action.btn-photo-end {
-  background: rgba(16, 185, 129, 0.18);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  color: var(--accent-emerald);
-  font-weight: 500;
-  transition: all 0.2s ease;
+.foto-deneme:hover {
+  border-color: var(--cizgi-canli);
 }
 
-.btn-player-action.btn-photo-end:hover {
-  background: rgba(16, 185, 129, 0.3);
-  border-color: var(--accent-emerald);
-  box-shadow: none;
-  transform: translateY(-1px);
+.foto-deneme[aria-pressed="true"] {
+  border-color: var(--odak);
 }
-
-.pulse-highlight {
-  animation: pulse-border 0.6s ease-in-out 3 alternate !important;
-  border-color: var(--accent-emerald) !important;
-}
-

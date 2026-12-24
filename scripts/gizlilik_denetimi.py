@@ -15,7 +15,7 @@ Bu dosya ASCII'dir ve kendi kapisindan gecer: sahte sir/yol testte calisma anind
 import re, os, fnmatch
 
 BOYUT_TAVANI = 32 * 1024 * 1024   # bundan buyuk dosya taranamaz = bulgu (yesil gizlenmez)
-IKILI_UZANTI = frozenset(('.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.zip', '.gz', '.7z', '.xz', '.bin', '.gguf', '.safetensors',
+IKILI_UZANTI = frozenset(('.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.woff2', '.zip', '.gz', '.7z', '.xz', '.bin', '.gguf', '.safetensors',
                           '.mp4', '.avi', '.mkv', '.webm', '.wav', '.mp3', '.flac', '.ogg', '.pyc', '.pdf', '.dll', '.exe', '.onnx', '.pt', '.pth', '.npy'))
 
 # ---------------------------------------------------------------- kurallar

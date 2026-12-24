@@ -40,9 +40,9 @@ SERIES_STYLE_DIRECTIVES = {
     ),
 }
 
-_TURKISH_CHARS_RE = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
+_TURKISH_WORD_RE = re.compile(r"\w*[çğıöşüÇĞİÖŞÜ]\w*")
 _TURKISH_WORDS_RE = re.compile(
-    r"\b(?:bir|ve|ile|icin|gibi|ama|fakat|ancak|sonra|önce|kadar|olan|olarak|"
+    r"\b(?:bir|ve|ile|icin|gibi|ama|fakat|ancak|sonra|kadar|olan|olarak|"
     r"yapar|gider|bakar|durur|yurur|acar|kapatir|sokakta|odada|gece|gecede|yagmur|yagmurlu|"
     r"adam|kadin|kiz|cocuk|masada|kapi|gunes|deniz|kirmizi|siyah|mavi|beyaz|"
     r"karanlik|isik|sesi|konusur|gulumser|kosar|oturur|dedektif|hikaye|bolum|sahne|"
@@ -50,26 +50,26 @@ _TURKISH_WORDS_RE = re.compile(
     re.IGNORECASE,
 )
 _ENGLISH_MARKERS_RE = re.compile(
-    r"\b(?:the|a|an|with|and|of|in|on|at|to|from|by|for|into|under|over|"
-    r"standing|walking|holding|wearing|looking|camera|shot|lighting|light|frame|audio)\b",
+    r"\b(?:the|a|an|with|and|of|in|on|at|to|from|by|for|into|under|over|is|are|as|his|her|he|she|it|"
+    r"walks|turns|looks|says|opens|stands|standing|walking|holding|wearing|looking|camera|shot|lighting|light|frame|audio)\b",
     re.IGNORECASE,
 )
+# Tırnak içindeki konuşma: 'Kemal'in defteri nerede?' gibi içinde kesme işareti olabilir; captain's coat konuşma değildir.
+_REPLIK_RE = re.compile(r"\"[^\"\n]+\"|“[^”\n]+”|‘[^’\n]+’|(?<!\w)'(?:[^'\n]|(?<=\w)'(?=\w))+'(?!\w)")
 
 
-def has_turkish_text(text: str) -> bool:
-    """Metinde Türkçe karakter veya Türkçe kelimeler varsa True döner; salt İngilizce özel isimli metni ayırt eder."""
-    s = str(text or "").strip()
-    if not s:
-        return False
-    if _TURKISH_WORDS_RE.search(s):
-        return True
-    tr_hits = len(_TURKISH_CHARS_RE.findall(s))
-    if tr_hits == 0:
-        return False
-    en_hits = len(_ENGLISH_MARKERS_RE.findall(s))
-    if tr_hits <= 2 and en_hits >= 3:
-        return False
-    return True
+def tirnakli_konusmalar(text: str) -> list[str]:
+    """İstemdeki tırnaklı konuşmalar, tırnakları olmadan."""
+    return [r[1:-1].strip() for r in _REPLIK_RE.findall(str(text or ""))]
+
+
+def has_turkish_text(text: str, istendi: bool = False) -> bool:
+    """Metin çevrilecek kadar Türkçe mi? İngilizce istemdeki Türkçe konuşma (tırnak içinde) ile kişi ve yer adları sayılmaz:
+    çeviri metni dil modeline baştan yazdırır, değişmeyen sahne de yeniden çekilir. istendi: çeviriyi kullanıcı istedi,
+    tırnak dışında tek Türkçe sözcük yeter."""
+    s = _REPLIK_RE.sub(" ", str(text or ""))
+    turkce = len({m.start() for r in (_TURKISH_WORD_RE, _TURKISH_WORDS_RE) for m in r.finditer(s)})
+    return turkce > 0 and (istendi or 2 * turkce > len(_ENGLISH_MARKERS_RE.findall(s)))
 
 
 def build_single_translation_prompt(
@@ -101,11 +101,16 @@ def build_single_translation_prompt(
             if include_audio
             else "Do NOT include any 'audio:' section."
         )
+        dil_kurali = (
+            "Output ONLY English, except the quoted spoken lines: copy each quoted line word for word in Turkish, inside single quotes."
+            if tirnakli_konusmalar(text)
+            else "Output ONLY ASCII English — zero Turkish words, zero Turkish letters (ç/ğ/ı/ö/ş/ü), zero quotes."
+        )
         sys_p = (
             "You are a VideoTurko MiniMax H3 (24 FPS) prompt translator. Convert the Turkish scene prompt into a single natural English paragraph "
             "starting with 'One continuous shot with no cuts, no edits and no transitions, [camera move]:' followed by 4 equal time slices "
             "([0 to 2.0 s], [2.0 to 4.0 s], [4.0 to 6.0 s], [6.0 to 8.0 s]). "
-            f"{audio_rule}{char_line}\n{style_hint}\nOutput ONLY ASCII English — zero Turkish words, zero Turkish letters (ç/ğ/ı/ö/ş/ü), zero quotes."
+            f"{audio_rule}{char_line}\n{style_hint}\n{dil_kurali}"
         )
     return sys_p.strip(), str(text or "").strip()
 

@@ -1,140 +1,88 @@
-/* VideoTurko Mini Dizi Oto-Showrunner, Bölüm Silme ve TR -> EN Çeviri Modülü */
-(() => {
-  'use strict';
+// VideoTurko Studio: Mini dizi, yeni dizi pencereleri ("Hikâyeden dizi kur" ve "Boş dizi ekle")
 
-  const getBridge = () => window.vtSeriesBridge || null;
+  const diziAlan = (kimlik) => String((diziEl(kimlik) || {}).value || '').trim();
 
-  function wireAutoSetupModal() {
-    const b = getBridge();
-    if (!b) return;
-    const { getEl, postJson, withBusy, upsertSeriesLocal, renderSeriesSelector, toast, setActiveEpisodeNo } = b;
-    const modal = getEl('seriesAutoSetupModal');
-    const toggle = (show) => { if (modal) modal.style.display = show ? 'flex' : 'none'; };
+  // =========================================================================
+  // HİKÂYEDEN DİZİ KUR
+  // =========================================================================
+  let diziTaslakBasi = 0;
+  let diziTaslakSayaci = null;
 
-    getEl('btnSeriesAutoSetup')?.addEventListener('click', () => toggle(true));
-    getEl('btnSeriesAutoSetupEmpty')?.addEventListener('click', () => toggle(true));
-    getEl('btnCloseAutoSetupModal')?.addEventListener('click', () => toggle(false));
-    getEl('btnCancelAutoSetupModal')?.addEventListener('click', () => toggle(false));
-
-    getEl('btnConfirmAutoSetup')?.addEventListener('click', () => {
-      const story = getEl('autoSetupStoryInput')?.value.trim() || '';
-      if (!story) return toast('Hikâye Gerekli', 'Diziyi kurmak için Türkçe hikâyenizi veya fikrinizi yazın.', 'error');
-      const epRaw = parseInt(getEl('autoSetupEpCount')?.value || '0', 10);
-      const epCount = Number.isFinite(epRaw) && epRaw > 0 ? epRaw : 0;
-
-      withBusy(getEl('btnConfirmAutoSetup'), '⏳ Qwen 2.5 Diziyi Tasarlıyor...', 'Oto-Showrunner Hatası', async () => {
-        const res = await postJson('/api/series/blueprint', {
-          story_tr: story,
-          episode_count: epCount,
-          visual_style: getEl('autoSetupStyleSelect')?.value || 'auto',
-          aspect: getEl('autoSetupAspectSelect')?.value || 'landscape',
-          model_variant: getEl('autoSetupVariantSelect')?.value || 'censored',
-          storyboard_engine: getEl('autoSetupEngineSelect')?.value || 'z_image_turbo',
-          include_title_card: true,
-        });
-        upsertSeriesLocal(res.series);
-        setActiveEpisodeNo(1);
-        renderSeriesSelector();
-        if (getEl('autoSetupStoryInput')) getEl('autoSetupStoryInput').value = '';
-        toggle(false);
-        const castN = (res.series?.cast || []).length;
-        const epN = (res.series?.episodes || []).length;
-        toast('🎉 Dizi Taslağı Hazır', `${castN} karakter/mekân ve ${epN} Türkçe bölüm oluşturuldu. İstediğinizi düzenleyip silebilirsiniz.`, 'success', 6000);
-      });
-    });
+  // Model birkaç dakika yazabilir: pencere kapatılabilir, iş sürer
+  function diziTaslakHali() {
+    const suruyor = !!diziTaslakBasi;
+    diziMetin('btnConfirmAutoSetup', suruyor ? `Taslak kuruluyor, ${vtSayac(Math.floor((Date.now() - diziTaslakBasi) / 1000))}` : 'Taslağı kur');
+    diziKapali('btnConfirmAutoSetup', suruyor);
+    diziMetin('btnCancelAutoSetupModal', suruyor ? 'Kapat' : 'Vazgeç');
+    clearTimeout(diziTaslakSayaci);
+    if (suruyor) { diziTaslakSayaci = setTimeout(diziTaslakHali, 1000); if (diziTaslakSayaci && diziTaslakSayaci.unref) diziTaslakSayaci.unref(); }
   }
 
-  function wireEpisodeDelete() {
-    const b = getBridge();
-    if (!b) return;
-    const { getEl, activeSeries, activeEpisode, postJson, withBusy, upsertSeriesLocal, renderSeriesSelector, toast, setActiveEpisodeNo } = b;
-
-    getEl('btnSeriesDeleteEpisode')?.addEventListener('click', () => {
-      const ser = activeSeries(), ep = activeEpisode();
-      if (!ser || !ep) return;
-      if ((ser.episodes || []).length <= 1) {
-        return toast('Silinemez', 'Dizide en az 1 bölüm kalmalıdır; son bölümü silemezsiniz.', 'warning');
-      }
-      if (typeof confirm === 'function' && !confirm(`Bölüm ${ep.episode_no} (${ep.title || 'Taslak'}) silinsin mi? Kalan bölümler sırayla yeniden numaralanır.`)) {
-        return;
-      }
-      withBusy(getEl('btnSeriesDeleteEpisode'), '⏳ Siliniyor...', 'Bölüm Silme Hatası', async () => {
-        const deletedNo = Number(ep.episode_no);
-        const res = await postJson('/api/series/episode/delete', {
-          series_id: ser.series_id,
-          episode_no: deletedNo,
-        });
-        const nextEps = res.series?.episodes || [];
-        const fallbackNo = Math.min(deletedNo, nextEps.length || 1);
-        setActiveEpisodeNo(fallbackNo);
-        upsertSeriesLocal(res.series);
-        renderSeriesSelector();
-        toast('Bölüm Silindi', `Bölüm ${deletedNo} kaldırıldı ve kalan bölümler yeniden sıralandı.`, 'info');
-      });
-    });
+  async function diziTaslagiKur() {
+    const hikaye = diziAlan('autoSetupStoryInput');
+    if (!hikaye) { vtAlanHatasi(diziEl('autoSetupStoryInput'), 'Hikâye boş. Bir iki cümle yazın.'); return; }
+    if (diziTaslakBasi || diziMasa.istek) return;
+    diziTaslakBasi = Date.now();
+    diziTaslakHali();
+    diziGoster('autoSetupHata', false);
+    let hata = '';
+    const data = await diziIstek('taslak', () => filmIste('/api/series/blueprint', {
+      story: hikaye,
+      episode_count: Number(diziAlan('autoSetupEpCount')) || 0,
+      visual_style: diziAlan('autoSetupStyleSelect') || 'auto',
+      aspect: diziAlan('autoSetupAspectSelect') || 'landscape',
+      model_variant: diziAlan('autoSetupVariantSelect') || 'censored',
+      storyboard_engine: diziAlan('autoSetupEngineSelect') || 'z_image_turbo',
+      include_title_card: true,
+    }), { hata: (e) => { hata = diziHataMetni(e); } });
+    diziTaslakBasi = 0;
+    diziTaslakHali();
+    if (!data) {
+      diziMetin('autoSetupHata', hata || 'Taslak kurulamadı. Yeniden deneyin.');
+      diziGoster('autoSetupHata', true);
+      const p = diziEl('seriesAutoSetupModal');
+      if (p && p.style.display === 'none') vtBildir(hata, 'dikkat', { baslik: 'Dizi taslağı kurulamadı', eylem: { metin: 'Yeniden dene', calistir: () => diziPencere('seriesAutoSetupModal', true) } });
+      return;
+    }
+    const s = data.series;
+    const alan = diziEl('autoSetupStoryInput');
+    if (alan) alan.value = '';
+    diziPencere('seriesAutoSetupModal', false);
+    diziYerineKoy(s);
+    diziAc(s.series_id);
+    const ozet = `Taslak hazır: ${(s.episodes || []).length} bölüm, ${(s.cast || []).length} karakter ve mekân.`;
+    vtBildir(ozet, 'hazir');
+    sendDesktopNotification('Dizi taslağı hazır', ozet, 'success', 'dizi');
   }
 
-  function registerSceneCardHook() {
-    const b = getBridge();
-    if (!b) return;
-    const { mk, postJson, withBusy, saveDraftQuiet, toast, activeSeries } = b;
-
-    window.vtSeriesAutoHook = {
-      onRenderSceneCard({ footer, ser, ep, sc, heroTa, vidTa }) {
-        const btnTr = mk('button', 'btn-tool btn-tr-translate', '🌐 TR ➔ EN', footer);
-        btnTr.type = 'button';
-        btnTr.title = 'Bu sahnedeki Türkçe görsel/video istemlerini yapay zekâ için İngilizceye çevirir';
-        btnTr.addEventListener('click', () => {
-          const heroTxt = heroTa?.value?.trim() || '';
-          const vidTxt = vidTa?.value?.trim() || '';
-          if (!heroTxt && !vidTxt) return toast('İstem Boş', 'Çevrilecek bir görsel veya video istemi yazın.', 'error');
-
-          withBusy(btnTr, '⏳ Çevriliyor...', 'Çeviri Hatası', async () => {
-            const curSer = activeSeries() || ser;
-            let didTranslate = false;
-            if (heroTxt) {
-              const r1 = await postJson('/api/series/translate_prompt', {
-                series_id: curSer.series_id,
-                text: heroTxt,
-                kind: 'hero_image',
-                visual_style: curSer.visual_style,
-                model_variant: curSer.model_variant,
-              });
-              if (r1.english_text) {
-                heroTa.value = r1.english_text;
-                sc.hero_prompt = r1.english_text;
-                if (r1.translated) didTranslate = true;
-              }
-            }
-            if (vidTxt) {
-              const r2 = await postJson('/api/series/translate_prompt', {
-                series_id: curSer.series_id,
-                text: vidTxt,
-                kind: 'video',
-                visual_style: curSer.visual_style,
-                model_variant: curSer.model_variant,
-              });
-              if (r2.english_text) {
-                vidTa.value = r2.english_text;
-                sc.prompt = r2.english_text;
-                if (r2.translated) didTranslate = true;
-              }
-            }
-            await saveDraftQuiet(curSer, ep);
-            toast(
-              didTranslate ? '✅ İngilizceye Çevrildi' : 'ℹ️ Zaten İngilizce',
-              didTranslate ? 'İstemler AI motorları için İngilizceye çevrilip kaydedildi.' : 'İstemlerde Türkçe metin algılanmadı, mevcut metin korundu.',
-              didTranslate ? 'success' : 'info'
-            );
-          });
-        });
-      },
-    };
+  // =========================================================================
+  // BOŞ DİZİ EKLE
+  // =========================================================================
+  async function diziBosEkle() {
+    const ad = diziAlan('newSeriesTitleInput');
+    if (!ad) { vtAlanHatasi(diziEl('newSeriesTitleInput'), 'Ad boş, bir ad yazın.'); return; }
+    const data = await diziIstek('yeni', () => filmIste('/api/series/create', {
+      title: ad,
+      logline: diziAlan('newSeriesLoglineInput'),
+      visual_style: diziAlan('newSeriesStyleSelect') || 'cinema_35mm',
+      aspect: diziAlan('newSeriesAspectSelect') || 'landscape',
+      storyboard_engine: diziAlan('newSeriesEngineSelect') || 'z_image_turbo',
+      include_title_card: true,
+    }));
+    if (!data) return;
+    ['newSeriesTitleInput', 'newSeriesLoglineInput'].forEach(k => { const d = diziEl(k); if (d) d.value = ''; });
+    diziPencere('seriesNewModal', false);
+    diziYerineKoy(data.series);
+    diziAc(data.series.series_id);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    wireAutoSetupModal();
-    wireEpisodeDelete();
-    registerSceneCardHook();
+    const ac = (pencere, girdi) => () => diziPencere(pencere, true, girdi);
+    ['btnSeriesAutoSetup', 'btnSeriesAutoSetupEmpty'].forEach(k => diziDinle(k, 'click', ac('seriesAutoSetupModal', 'autoSetupStoryInput')));
+    ['btnSeriesNew', 'btnSeriesNewEmpty'].forEach(k => diziDinle(k, 'click', ac('seriesNewModal', 'newSeriesTitleInput')));
+    ['btnCloseAutoSetupModal', 'btnCancelAutoSetupModal'].forEach(k => diziDinle(k, 'click', () => diziPencere('seriesAutoSetupModal', false)));
+    ['btnCloseSeriesNewModal', 'btnCancelSeriesNewModal'].forEach(k => diziDinle(k, 'click', () => diziPencere('seriesNewModal', false)));
+    diziDinle('btnConfirmAutoSetup', 'click', diziTaslagiKur);
+    diziDinle('btnConfirmSeriesCreate', 'click', diziBosEkle);
+    diziDinle('newSeriesTitleInput', 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); diziBosEkle(); } });
   });
-})();

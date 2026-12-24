@@ -1,119 +1,120 @@
-/* VideoTurko Studio — Form modalları ve yardımcı bileşenler
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* Form Modals & Eksik Yardımcı Bileşen Stilleri */
-.modal-body:has(.form-group),
-.modal-body:has(form),
-.modal-body:has(.enhance-options),
-#characterModal .modal-body,
-#savePresetModal .modal-body,
-#enhanceModal .modal-body,
-#promptGuideModal .modal-body,
-#autoFilmImportModal .modal-body {
+/* VideoTurko Studio: pencere
+   Yeni: <dialog class="pencere"> (vtOnay, vtMetinSor ya da elle), .pencere-baslik / .pencere-govde / .pencere-ayak
+   Var olan pencereler: .modal-overlay (style.display ile açılır) > .modal-content > .modal-header / .modal-body / .modal-footer.
+   İkisi aynı görünür; odak tuzağı ve Esc 00_arayuz.js'dedir. */
+
+.pencere,
+.modal-content {
+  width: min(560px, 100%);
+  max-height: min(880px, calc(100dvh - 48px));
+  border: 0;
+  border-radius: var(--kose-buyuk);
+  background: var(--kat);
+  color: var(--yazi);
+  box-shadow: var(--golge-kat);
+}
+
+.pencere {
+  width: min(440px, calc(100vw - 32px));
+  margin: auto;
+  padding: var(--a-5) var(--a-5) var(--a-4);
+  overflow: auto;
+}
+
+.pencere::backdrop {
+  background: var(--perde);
+}
+
+.pencere-baslik {
+  font: 600 var(--y-20);
+}
+
+.pencere-govde {
+  margin-top: var(--a-2);
+  color: var(--yazi-2);
+}
+
+.pencere-govde > * + * {
+  margin-top: var(--a-2);
+}
+
+.pencere-govde .alan {
+  margin-top: var(--a-3);
+}
+
+.pencere-ayak {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--a-2);
+  margin-top: var(--a-5);
+}
+
+/* ---- Kaplamalı pencere ---- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-pencere);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--a-6);
+  background: var(--perde);
+}
+
+.modal-content {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 12px;
-  width: 100%;
-  max-height: 75dvh;
+  overflow: hidden;
+}
+
+.modal-content-sm { width: min(560px, 100%); }
+.modal-content-md { width: min(720px, 100%); }
+.modal-content-lg { width: min(1040px, 100%); }
+
+.modal-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--a-3);
+  min-height: 52px;
+  padding: var(--a-2) var(--a-2) var(--a-2) var(--a-5);
+  border-bottom: 1px solid var(--cizgi-guclu);
+}
+
+.modal-header h2,
+.modal-header h3 {
+  flex: 1;
+  min-width: 0;
+  font: 600 var(--y-15);
+}
+
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--a-4) var(--a-5) var(--a-5);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-#charForm {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
+.modal-body > .alan + .alan {
+  margin-top: var(--a-4);
 }
 
-.modal-content-sm .modal-footer,
-#characterModal .modal-footer,
-#enhanceModal .modal-footer {
+.modal-footer {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--a-2);
+  padding: var(--a-3) var(--a-5);
+  border-top: 1px solid var(--cizgi-guclu);
 }
 
-.char-face-uploader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+/* Yazı kutunun üstünde koyu kalsın: pencere zemini panelden açıktır */
+.pencere :is(.girdi, .secim),
+.modal-content :is(.girdi, .secim, .bolutlu) {
+  background-color: var(--zemin);
 }
-
-.enhance-options {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: 100%;
-}
-
-.enh-step-name {
-  font-size: 12px;
-  color: var(--text-main);
-}
-
-.enh-telem-item {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.fps-options-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-}
-
-.sp-hint-text {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-
-.photo-empty-state {
-  text-align: center;
-  color: var(--text-dim);
-  padding: 20px;
-  font-size: 12px;
-}
-
-.auto-film-container,
-.manual-stitch-container {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: 100%;
-}
-
-.film-scene-header-right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.media-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.mb-0 {
-  margin-bottom: 0 !important;
-}
-
-.btn-media-avi {
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #e8eaee;
-}
-
-.collage-controls-col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-

@@ -108,11 +108,15 @@ from studio.llm_bridge import (
 from studio.sunucu import (
     foto, profiller, surec, medya, iyilestirme, kayitlar, kuyruk, telemetri, isler, uretim,
     rota_is, rota_galeri, rota_uretim, rota_dosya, rota_kuyruk, rota_sonislem, rota_film, sayfa,
+    film_yeniden, sure_tahmini, hiz_olcumu, dizi_ses, ek_rotalar,
+    kutuphane, kutuphane_is, kutuphane_doldur, kutuphane_foto,
 )
 
 _SUNUCU_MODULES = (
     foto, profiller, surec, medya, iyilestirme, kayitlar, kuyruk, telemetri, isler, uretim,
     rota_is, rota_galeri, rota_uretim, rota_dosya, rota_kuyruk, rota_sonislem, rota_film, sayfa,
+    film_yeniden, sure_tahmini, hiz_olcumu, dizi_ses, ek_rotalar,
+    kutuphane, kutuphane_is, kutuphane_doldur, kutuphane_foto,
 )
 for _sunucu_mod in _SUNUCU_MODULES:
     _sunucu_mod.srv = sys.modules[__name__]
@@ -459,6 +463,10 @@ class StudioRequestHandler(
             self.handle_get_film_list()
             return
 
+        if path == "/api/film/preview":
+            self.handle_get_film_preview(parsed.query if parsed else "")
+            return
+
         # 6.5. API: Postprocess (Upscale / FPS Boost) Status
         if path == "/api/postprocess_status":
             self.handle_get_postprocess_status(parsed.query if parsed else "")
@@ -480,9 +488,17 @@ class StudioRequestHandler(
             if series_routes.handle_series_get(self, path, sys.modules[__name__]):
                 return
 
+        # 6.7.1. API: feature modules (retake, estimates, speed test, series voices)
+        if path.startswith("/api/") and ek_rotalar.get_yonlendir(self, path, parsed.query):
+            return
+
         # 6.8. Favicon SVG
         if path == "/favicon.ico":
-            svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0a0d14"/><path d="M9 8l16 8-16 8V8z" fill="#00f2fe"/></svg>'
+            svg = (
+                b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="#1f1f1f" d="M0 0h16v16H0z"/>'
+                b'<path fill="#d9322a" d="M1 2h14v3H1z"/>'
+                b'<path fill="#ededed" d="M3 6h3.25L8 10.67 9.75 6H13l-3 8H6z"/></svg>'
+            )
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml")
             self.send_header("Content-Length", str(len(svg)))
@@ -617,6 +633,9 @@ class StudioRequestHandler(
 
         if path == "/api/film/generate_script":
             self.handle_post_film_generate_script()
+            return
+
+        if ek_rotalar.post_yonlendir(self, path):
             return
 
         if path.startswith("/api/series/"):

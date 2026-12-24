@@ -6,13 +6,11 @@ binds it at import time, so patches such as mock.patch.object(srv, "JOBS_DIR") r
 """
 
 import json
-import os
 import re
-import subprocess
-import sys
-import threading
 import time
 import uuid
+
+from studio.series_scenes import bos_ad
 
 srv = None  # bound by studio/server.py at import time
 
@@ -145,35 +143,24 @@ class QueueRoutesMixin:
         self.send_json({"success": True, "item": item, "queue_len": len(srv._job_queue)})
 
     def handle_post_restart(self):
-        """Gracefully restarts server only after any active generation job finishes."""
-        active = srv.get_active_job()
-        if active:
+        """Restarts the server. Work on the graphics card, scene breaks of a film included, is never cut short."""
+        beklenen = srv.kuyruk.yeniden_baslat()
+        if beklenen:
             self.send_json({
                 "success": True,
                 "waiting": True,
                 "status": "waiting",
-                "active_job": active["job_id"],
-                "message": f"Aktif üretim görevi ({active['job_id']}) devam ediyor. İşlem tamamlandıktan hemen sonra yeniden başlatılacak."
+                "active_job": beklenen["kimlik"],
+                "message": f"Şu an {srv.surec.mesgul_ne(beklenen)} sürüyor. Bitince Studio kendiliğinden yeniden açılacak. "
+                           "O zamana kadar kuyruktan yeni iş başlamaz."
             })
         else:
             self.send_json({
                 "success": True,
                 "waiting": False,
                 "status": "restarting",
-                "message": "Sunucu hemen yeniden başlatılıyor..."
+                "message": "Studio yeniden başlatılıyor."
             })
-
-        def _do_restart():
-            srv.wait_for_active_job_completion(timeout_sec=3600)
-            time.sleep(1.0)
-            print("🔄 [Restart] Sunucu yeniden başlatılıyor...")
-            try:
-                subprocess.Popen([sys.executable] + sys.argv, creationflags=srv.CF)
-            except Exception as e:
-                print(f"Yeniden başlatma hatası: {e}")
-            os._exit(0)
-
-        threading.Thread(target=_do_restart, daemon=True).start()
 
     def handle_post_queue_remove(self):
         length = int(self.headers.get("Content-Length", 0))
@@ -225,11 +212,14 @@ class QueueRoutesMixin:
             self.send_error_json("Karakter adı boş olamaz", 400)
             return
 
+        chars = srv.load_characters()
         cid = str(body.get("id") or "").strip().lower()
         if not cid:
-            cid = re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-")
-            if not cid:
-                cid = "char-" + uuid.uuid4().hex[:4]
+            # The same name again updates that character. Another name with the same plain letters (Gül and Göl are both
+            # g-l) is another character and must not replace it.
+            ayni = (str(c.get("id") or "") for c in chars if str(c.get("name")).casefold() == name.casefold())
+            kok = re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-") or "char-" + uuid.uuid4().hex[:4]
+            cid = next(ayni, "") or bos_ad(kok, {c.get("id") for c in chars})
 
         role = str(body.get("role") or "").strip()
         description = str(body.get("description") or "").strip()
@@ -237,7 +227,6 @@ class QueueRoutesMixin:
         face_img = str(body.get("face_img") or "").strip()
         avatar_url = str(body.get("avatar_url") or "").strip()
 
-        chars = srv.load_characters()
         updated = False
         for c in chars:
             if c.get("id") == cid:
@@ -261,7 +250,9 @@ class QueueRoutesMixin:
                 "face_img": face_img,
                 "avatar_url": avatar_url,
             })
-        srv.save_characters(chars)
+        if not srv.save_characters(chars):
+            self.send_error_json("Karakter kaydedilemedi. Diskte yer kalmamış ya da dosya başka bir programda açık olabilir.", 500)
+            return
         self.send_json({"success": True, "characters": chars, "character_id": cid})
 
     def handle_post_characters_delete(self):
@@ -277,7 +268,9 @@ class QueueRoutesMixin:
             return
         chars = srv.load_characters()
         new_chars = [c for c in chars if c.get("id") != cid]
-        srv.save_characters(new_chars)
+        if not srv.save_characters(new_chars):
+            self.send_error_json("Karakter silinemedi. Dosya başka bir programda açık olabilir.", 500)
+            return
         self.send_json({"success": True, "characters": new_chars})
 
     def handle_post_presets(self):
@@ -346,7 +339,9 @@ class QueueRoutesMixin:
                 "action": action,
                 "ambience": ambience,
             })
-        srv.save_presets(presets)
+        if not srv.save_presets(presets):
+            self.send_error_json("Şablon kaydedilemedi. Diskte yer kalmamış ya da dosya başka bir programda açık olabilir.", 500)
+            return
         self.send_json({"success": True, "presets": presets, "preset_id": pid})
 
     def handle_post_presets_delete(self):
@@ -362,5 +357,7 @@ class QueueRoutesMixin:
             return
         presets = srv.load_presets()
         new_presets = [p for p in presets if p.get("id") != pid]
-        srv.save_presets(new_presets)
+        if not srv.save_presets(new_presets):
+            self.send_error_json("Şablon silinemedi. Dosya başka bir programda açık olabilir.", 500)
+            return
         self.send_json({"success": True, "presets": new_presets})

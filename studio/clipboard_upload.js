@@ -1,4 +1,5 @@
-/* VideoTurko Standart Pano (Ctrl+V / Clipboard API) & Sürükle-Bırak Görsel Yükleme Modülü */
+/* VideoTurko Studio: panodan (Ctrl+V, Yapıştır düğmesi) ve sürükleyerek görsel yükleme.
+   Üret, kolaj, karakter ve mini dizi aynı modülü kullanır: vtImageClipboard.registerZone({ id, container, onFile, ... }) */
 (() => {
   'use strict';
 
@@ -6,8 +7,9 @@
   const zones = [];
   const pState = { hoveredId: null, lastFocusedId: null, wired: false };
 
-  function toast(title, msg, kind = 'info', ms = 3600) {
-    if (typeof window.vtShowToast === 'function') window.vtShowToast(title, msg, kind, ms);
+  // Eklenen görsel zaten alanda görünür; yalnız sorun olursa bildirilir
+  function uyar(metin) {
+    if (typeof vtBildir === 'function') vtBildir(metin, 'dikkat');
   }
 
   function isElementVisible(node) {
@@ -107,7 +109,6 @@
     const file = await normalizeImageFile(rawFile);
     flashZone(zone.container);
     await zone.onFile(file, source);
-    toast('📋 Görsel Yapıştırıldı', `${zone.label} alanına aktarıldı (${file.name || 'pano.png'}).`, 'success', 2800);
     return true;
   }
 
@@ -130,14 +131,14 @@
     try {
       const file = await readClipboardImage();
       if (!file) {
-        toast('Panoda Görsel Yok', 'Önce bir resim/ekran görüntüsü kopyalayın veya doğrudan alana tıklayıp Ctrl+V yapın.', 'warning', 4200);
+        uyar('Panoda görsel yok. Önce bir görsel kopyalayın.');
         zone.container?.focus?.();
         return false;
       }
       return await dispatchImageToZone(zone, file, 'clipboard_btn');
     } catch (_) {
       zone.container?.focus?.();
-      toast('Ctrl+V Kullanın', 'Tarayıcı doğrudan pano okumayı engelledi; bu alana odaklanıldı — şimdi Ctrl+V ile yapıştırabilirsiniz.', 'info', 4200);
+      uyar('Tarayıcı panoyu okumadı. Alana tıklayıp Ctrl+V tuşlarına basın.');
       return false;
     }
   }
@@ -184,9 +185,7 @@
       const target = pickTargetZone();
       if (!target) return;
       e.preventDefault();
-      dispatchImageToZone(target, imgFile, 'paste').catch((err) => {
-        toast('Yapıştırma Hatası', err?.message || 'Görsel yüklenemedi', 'error');
-      });
+      dispatchImageToZone(target, imgFile, 'paste').catch(() => uyar('Görsel eklenemedi. PNG, JPG ya da WEBP kullanın.'));
     });
   }
 
@@ -215,7 +214,7 @@
           e.preventDefault();
           el.classList?.remove('dragover');
           const imgFile = extractImageFromDataTransfer(e.dataTransfer);
-          if (imgFile) dispatchImageToZone(entry, imgFile, 'drop');
+          if (imgFile) dispatchImageToZone(entry, imgFile, 'drop').catch(() => uyar('Görsel eklenemedi. PNG, JPG ya da WEBP kullanın.'));
         });
       }
     }

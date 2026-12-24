@@ -1,233 +1,135 @@
-/* VideoTurko Studio — Kuyruk düğmesi, karakterler, kuyruk çekmecesi
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* ==========================================================================
-   Features 3, 4, 5, 6 UI Components (Storyboard, Enhance, Character, Queue)
-   ========================================================================== */
+/* VideoTurko Studio: şablon ve karakter kitaplığı (sol bölmedeki iki düğme, menüleri, karakter penceresi) */
 
-/* Header HUD Queue Button */
-.btn-hud-queue {
+.kitaplik {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+}
+
+.kitaplik-sec {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--a-2);
+  min-width: 0;
+  min-height: var(--k-buyuk);
+  padding: 0 var(--a-4);
+  border: 0;
   background: transparent;
-  border: none;
+  color: var(--yazi-2);
+  font: 500 var(--y-13);
+  text-align: left;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  transition: background 0.15s ease;
-}
-.btn-hud-queue:hover {
-  background: rgba(255, 255, 255, 0.08);
+  transition: background-color var(--sure) var(--egri), color var(--sure) var(--egri);
 }
 
-.btn-hud-cancel-all {
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 0.76rem;
-  font-weight: 600;
+.kitaplik-sec + .kitaplik-sec {
+  border-left: 1px solid var(--cizgi);
+}
+
+.kitaplik-sec:hover,
+.kitaplik-sec[aria-expanded="true"] {
+  background: var(--satir-ustu);
+  color: var(--yazi);
+}
+
+.kitaplik-sec:focus-visible {
+  outline-offset: -3px;
+}
+
+.kitaplik-sec > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.btn-hud-cancel-all:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.28);
-  border-color: rgba(248, 113, 113, 0.8);
-  color: #fff;
-}
-.btn-hud-cancel-all:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
-/* Character Presets Card */
-.btn-tool-accent {
-  background: rgba(16, 185, 129, 0.15) !important;
-  border-color: rgba(16, 185, 129, 0.4) !important;
-  color: var(--accent-emerald) !important;
-}
-.btn-tool-accent:hover {
-  background: rgba(16, 185, 129, 0.28) !important;
-  border-color: var(--accent-emerald) !important;
-  color: #fff !important;
-}
-.character-chips-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-.char-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-.char-chip:hover {
-  background: rgba(16, 185, 129, 0.1);
-  border-color: rgba(16, 185, 129, 0.4);
-  transform: translateY(-1px);
-}
-.char-chip.active {
-  background: rgba(16, 185, 129, 0.2);
-  border-color: var(--accent-emerald);
-  box-shadow: none;
-}
-.char-chip-avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  border: 1px solid var(--border-subtle);
-}
-.char-chip-info {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-.char-chip-name {
-  font-size: 12.5px;
+.kitaplik-sec > .secili {
+  color: var(--yazi);
   font-weight: 600;
-  color: var(--text-main);
-}
-.char-chip-role {
-  font-size: 10.5px;
-  color: var(--text-dim);
-}
-.char-chip-del {
-  margin-left: 4px;
-  font-size: 11px;
-  color: var(--text-dim);
-  opacity: 0.6;
-  transition: opacity 0.15s ease, color 0.15s ease;
-}
-.char-chip-del:hover {
-  opacity: 1;
-  color: #ef4444;
 }
 
-/* Action Footer Queue Button */
-.btn-queue {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: var(--accent-violet);
-}
-.btn-queue:hover {
-  background: rgba(255, 255, 255, 0.125);
-  border-color: var(--accent-violet);
-  color: #fff;
-  box-shadow: none;
+/* ---- Menü: seç ve sil iki ayrı düğme ---- */
+.kitaplik-menu {
+  width: 320px;
 }
 
-/* Floating Queue Drawer */
-.queue-drawer {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  width: 380px;
-  max-width: calc(100vw - 48px);
-  max-height: 480px;
-  background: rgba(13, 17, 23, 0.95);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid var(--border-subtle);
-}
-.drawer-title-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.drawer-title {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--text-main);
-}
-.drawer-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.drawer-body {
-  padding: 12px 16px;
+.kitaplik-liste {
+  max-height: min(320px, 48dvh);
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  overscroll-behavior: contain;
 }
-.queue-empty-state {
-  text-align: center;
-  color: var(--text-dim);
-  font-size: 13px;
-  padding: 24px 0;
-}
-.queue-item-card {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.q-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.q-card-meta {
-  font-size: 11px;
-  color: var(--text-dim);
-}
-.q-card-prompt {
-  font-size: 12px;
-  color: var(--text-main);
-  line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.q-card-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 4px;
-}
-.q-tag-pending { color: #eab308; background: rgba(234, 179, 8, 0.15); padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
-.q-tag-running { color: #10b981; background: rgba(16, 185, 129, 0.15); padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
-.q-tag-completed { color: #10b981; background: rgba(16, 185, 129, 0.15); padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
-.q-tag-failed { color: #ef4444; background: rgba(239, 68, 68, 0.15); padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
 
+.kitaplik-oge {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.kitaplik-oge > .menu-oge {
+  flex: 1;
+  min-width: 0;
+}
+
+.kitaplik-oge > [aria-pressed="true"] {
+  background: var(--secili);
+  font-weight: 600;
+}
+
+.kitaplik-oge > .dugme {
+  color: var(--yazi-3);
+}
+
+.kitaplik-oge > .dugme:hover {
+  color: var(--yazi);
+}
+
+.kitaplik-ad {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kitaplik-menu .menu-sag {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kitaplik-bos {
+  padding: 6px 10px;
+  color: var(--yazi-3);
+  font: var(--y-13);
+}
+
+/* ---- Karakter penceresi: yüz görseli tek satır ---- */
+.yuz-alani {
+  display: flex;
+  align-items: center;
+  gap: var(--a-2);
+  min-height: 60px;
+  padding: var(--a-2) var(--a-3);
+  border: 1px dashed var(--cizgi-canli);
+  border-radius: var(--kose);
+}
+
+.yuz-alani.dragover {
+  border-style: solid;
+  border-color: var(--odak);
+  background: var(--tus);
+}
+
+.yuz-alani.dolu {
+  border-style: solid;
+  border-color: var(--cizgi-guclu);
+}
+
+.yuz-adi {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--yazi-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

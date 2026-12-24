@@ -1,0 +1,65 @@
+    <header class="ust">
+      <a class="marka" href="#uret" aria-label="VideoTurko Studio, Üret alanını aç">
+        <svg class="ikon" aria-hidden="true"><use href="#ik-logo"></use></svg>
+        <span>VideoTurko</span>
+      </a>
+
+      <!-- Çalışma alanları (js/00_calisma_alani.js alanAc) -->
+      <div class="gezinme" role="tablist" aria-label="Çalışma alanları">
+        <button type="button" class="gezinme-dugme" role="tab" id="sekmeUret" data-alan="uret" aria-controls="alanUret" aria-selected="true" title="Alt+1">Üret</button>
+        <button type="button" class="gezinme-dugme" role="tab" id="btnSubmodeAutoFilm" data-alan="film" aria-controls="alanFilm" aria-selected="false" tabindex="-1" title="Alt+2">Film</button>
+        <button type="button" class="gezinme-dugme" role="tab" id="btnSubmodeMiniSeries" data-alan="dizi" aria-controls="alanDizi" aria-selected="false" tabindex="-1" title="Alt+3">Mini dizi</button>
+        <button type="button" class="gezinme-dugme" role="tab" id="sekmeKarakter" data-alan="karakter" aria-controls="alanKarakter" aria-selected="false" tabindex="-1" title="Alt+4">Karakter</button>
+        <button type="button" class="gezinme-dugme" role="tab" id="btnSubmodeManualStitch" data-alan="montaj" aria-controls="alanMontaj" aria-selected="false" tabindex="-1" title="Alt+5">Montaj</button>
+        <button type="button" class="gezinme-dugme" role="tab" id="sekmeGaleri" data-alan="galeri" aria-controls="tabRunsGallery" aria-selected="false" tabindex="-1" title="Alt+6">Galeri</button>
+      </div>
+
+      <div class="ust-sag">
+        <button type="button" class="ust-durum" id="ustDurum" data-durum="bos" aria-live="polite">
+          <span class="lamba" id="ustLamba" data-durum="bos"></span>
+          <span id="ustDurumMetni">Boşta</span>
+        </button>
+        <button type="button" class="dugme dugme-sessiz" id="btnToggleQueueDrawer" aria-label="Kuyruk" aria-expanded="false" aria-controls="queueDrawer">
+          <svg class="ikon" aria-hidden="true"><use href="#ik-kuyruk"></use></svg>
+          <span class="dar-gizle">Kuyruk</span>
+          <span class="sayac" id="queueCountBadge" hidden></span>
+        </button>
+        <button type="button" class="dugme dugme-sessiz" id="btnAyarlar" popovertarget="ayarlarMenu" aria-label="Ayarlar" aria-expanded="false">
+          <svg class="ikon" aria-hidden="true"><use href="#ik-ayar"></use></svg>
+          <span class="dar-gizle">Ayarlar</span>
+        </button>
+      </div>
+      <div class="ust-ilerleme" id="ustIlerleme" hidden><span></span></div>
+    </header>
+
+    <!-- Yalnız sorun varken: sunucuya ulaşılamıyor, motor ya da model eksik -->
+    <p class="ust-serit" id="ustSerit" role="alert" hidden></p>
+
+    <div class="menu menu-ayarlar" id="ayarlarMenu" popover aria-label="Ayarlar">
+      <button type="button" class="menu-oge" id="btnToggleNotif" role="switch" aria-checked="true" data-acik-kal title="İş bitince masaüstü bildirimi gösterir ve ses çalar.">
+        <span id="notifIcon"><svg class="ikon" aria-hidden="true"><use href="#ik-zil"></use></svg></span>
+        <span>Bildirimler</span>
+        <span class="menu-sag" id="notifBadge">Açık</span>
+      </button>
+      <button type="button" class="menu-oge" id="btnCleanMemory" data-acik-kal title="Açık kalmış üretim süreçlerini kapatır. Süren işe dokunmaz.">
+        <svg class="ikon" aria-hidden="true"><use href="#ik-bellek"></use></svg>
+        <span>Belleği boşalt</span>
+        <span class="menu-sag" id="cleanMemBadge"></span>
+      </button>
+      <button type="button" class="menu-oge" id="btnHizAyari" hidden>
+        <svg class="ikon" aria-hidden="true"><use href="#ik-hiz"></use></svg>
+        <span>Kart hız ayarı</span>
+        <span class="menu-sag" id="hizAyariOzet"></span>
+      </button>
+      <button type="button" class="menu-oge" id="btnCancelAllJobs" title="Süren üretimi ve sıradaki işleri durdurur." hidden>
+        <svg class="ikon" aria-hidden="true"><use href="#ik-dur"></use></svg>
+        <span>Hepsini durdur</span>
+      </button>
+      <div class="menu-ayrac" role="separator"></div>
+      <dl class="kunye menu-kunye" aria-label="Bilgisayarın durumu">
+        <dt>Ekran kartı</dt><dd id="gpuName"></dd>
+        <dt>Kart belleği</dt><dd><span id="gpuVram"></span><span class="ilerleme ilerleme-notr"><span id="vramMiniBar"></span></span></dd>
+        <dt>RAM</dt><dd id="ustRam"></dd>
+        <dt>İşlemci</dt><dd id="ustIslemci"></dd>
+      </dl>
+    </div>

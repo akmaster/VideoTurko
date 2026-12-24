@@ -1,486 +1,272 @@
-// VideoTurko Studio — 15.5. Manuel montaj (storyboard)
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 15.5 Montaj: şeritteki klipler ve filmin birleştirilmesi
+// Video havuzu 22_montaj_havuz.js, görüntü 22_montaj_goruntu.js, sürükleme 22_montaj_surukle.js dosyasındadır.
+  // =========================================================================
+  // 15.5 MONTAJ
+  // =========================================================================
+  const MONTAJ_ERIME_SN = 0.75;          // sunucunun erime süresi (scripts/film_birlestir.py)
+  const MONTAJ_KAYIT = 'vt_montaj';
+  const vtMontaj = { secili: -1, gecis: 'kesme', ses: true, serit: null, film: null, degisti: false, suruyor: false, yuklendi: false };
 
-  // --- 3. Storyboard Timeline System ---
-  function getVideoThumbUrl(videoSrc, fallbackPafta) {
-    if (videoSrc) {
-      return `/api/video_thumb?path=${encodeURIComponent(videoSrc)}`;
-    }
-    return fallbackPafta || '';
-  }
-
-  function attachHoverVideoPreview(thumbWrap, videoSrc) {
-    if (!thumbWrap || !videoSrc) return;
-    let hoverTimer = null;
-
-    const cleanupVideo = () => {
-      if (hoverTimer) {
-        clearTimeout(hoverTimer);
-        hoverTimer = null;
-      }
-      const existing = thumbWrap.querySelector('video.vt-hover-video');
-      if (existing) {
-        try {
-          existing.pause();
-          existing.removeAttribute('src');
-          existing.load();
-        } catch (_) {}
-        existing.remove();
-      }
-    };
-
-    thumbWrap.addEventListener('mouseenter', () => {
-      if (hoverTimer) clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(() => {
-        if (thumbWrap.querySelector('video.vt-hover-video')) return;
-        const vid = document.createElement('video');
-        vid.className = 'vt-hover-video';
-        vid.src = videoSrc;
-        vid.muted = true;
-        vid.playsInline = true;
-        vid.loop = true;
-        vid.autoplay = true;
-        vid.preload = 'auto';
-        thumbWrap.appendChild(vid);
-        vid.play().catch(() => {});
-      }, 120);
-    });
-
-    thumbWrap.addEventListener('mouseleave', cleanupVideo);
-  }
-
+  // Birleştirmeye motorun yazdığı özgün dosya gider; oynatma için MP4 kopyası ayrıca hazırlanır
   function buildClipFromRun(run) {
-    const videoSrc = run.mp4_url || run.video_url || '';
-    const durNum = Number(run.duration_s ?? run.duration_sec ?? ((run.frames || 209) / 24));
-    const durStr = Number.isFinite(durNum) && durNum > 0 ? `${durNum.toFixed(1)}s` : '8.7s';
+    const url = run.video_url || run.mp4_url || '';
     return {
       id: run.id,
-      name: run.name || run.id,
-      url: videoSrc,
-      thumbUrl: getVideoThumbUrl(videoSrc, run.pafta_url || ''),
+      anahtar: uretimAnahtari(run),
+      name: uretimAdi(run),
+      url,
+      path: url.replace('/media/', ''),
+      thumbUrl: uretimKucukResmi(run),
       paftaUrl: run.pafta_url || '',
-      path: videoSrc ? videoSrc.replace('/media/', '') : '',
-      duration: durStr,
-      frames: `${run.frames || 209}k`
+      duration: uretimSuresi(run),
+      frames: run.frames || null,
+      run,
     };
   }
 
-  function updateSbBatchUI() {
-    const selCount = state.sbPickerSelectedIds.size;
-    if (el.sbSelectedCount) el.sbSelectedCount.textContent = selCount;
-    if (el.btnAddSelectedToSb) el.btnAddSelectedToSb.disabled = selCount === 0;
-    if (el.btnClearPickerSelection) {
-      el.btnClearPickerSelection.style.display = selCount > 0 ? 'inline-flex' : 'none';
-    }
-    if (el.sbBatchHint) {
-      el.sbBatchHint.textContent = selCount > 0
-        ? `${selCount} video seçildi — topluca kurguya ekleyebilirsiniz.`
-        : 'Toplu eklemek için kartlara veya kutucuklara tıklayın';
-    }
+  const montajRun = (klip) => galeriRun(klip.anahtar) || klip.run;
+  const montajKlipSn = (klip) => Number(klip.duration) || 1;
+  const montajOncesi = (i) => state.storyboardClips.slice(0, i).reduce((t, k) => t + montajKlipSn(k), 0);
+  const montajSure = (sn) => (sn < 60 ? `${vtSayi(sn)} sn` : vtKisaSure(sn));
+
+  function montajToplam() {
+    const n = state.storyboardClips.length;
+    return Math.max(0, montajOncesi(n) - (vtMontaj.gecis === 'erime' ? Math.max(0, n - 1) * MONTAJ_ERIME_SN : 0));
   }
 
-  function getFilteredPickerRuns() {
-    const sourceRuns = Array.isArray(state.allRuns) ? state.allRuns : [];
-    const query = (el.sbPickerSearch ? el.sbPickerSearch.value : '').trim().toLowerCase();
-    const filterMode = el.sbPickerFilter ? el.sbPickerFilter.value : 'all';
-    const sortMode = el.sbPickerSort ? el.sbPickerSort.value : 'newest';
-    const timelineIds = new Set(state.storyboardClips.map(c => c.id));
-
-    let list = sourceRuns.filter(run => {
-      if (run.is_photo) return false;
-      const videoSrc = run.mp4_url || run.video_url;
-      if (!videoSrc) return false;
-      if (filterMode === 'pass' && run.gate_status && run.gate_status !== 'KAPI GECTI') return false;
-      if (filterMode === 'in_timeline' && !timelineIds.has(run.id)) return false;
-      if (query) {
-        const hay = `${run.id || ''} ${run.name || ''} ${run.prompt || ''}`.toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
-      return true;
-    });
-
-    if (sortMode === 'oldest') {
-      list = [...list].sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
-    } else if (sortMode === 'longest') {
-      list = [...list].sort((a, b) => {
-        const da = Number(a.duration_s ?? a.duration_sec ?? ((a.frames || 0) / 24));
-        const db = Number(b.duration_s ?? b.duration_sec ?? ((b.frames || 0) / 24));
-        return db - da;
-      });
-    } else {
-      list = [...list].sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
-    }
-    return list;
-  }
-
-  function initStoryboard() {
-    if (el.btnReverseStoryboard) {
-      el.btnReverseStoryboard.addEventListener('click', () => {
-        if (state.storyboardClips.length < 2) return;
-        state.storyboardClips.reverse();
-        renderStoryboard();
-        appendLog('[Kurgu] Zaman çizelgesi sırası ters çevrildi.', 'info');
-      });
-    }
-
-    if (el.btnClearStoryboard) {
-      el.btnClearStoryboard.addEventListener('click', () => {
-        if (state.storyboardClips.length === 0) return;
-        if (!confirm('Kurgu zaman çizelgesindeki tüm klipleri kaldırmak istiyor musunuz?')) return;
-        state.storyboardClips = [];
-        renderStoryboard();
-      });
-    }
-
-    if (el.sbPickerSearch) {
-      el.sbPickerSearch.addEventListener('input', () => renderStoryboardPicker());
-    }
-    if (el.sbPickerFilter) {
-      el.sbPickerFilter.addEventListener('change', () => renderStoryboardPicker());
-    }
-    if (el.sbPickerSort) {
-      el.sbPickerSort.addEventListener('change', () => renderStoryboardPicker());
-    }
-    if (el.btnRefreshPicker) {
-      el.btnRefreshPicker.addEventListener('click', () => fetchRuns());
-    }
-    if (el.btnSelectAllVisiblePicker) {
-      el.btnSelectAllVisiblePicker.addEventListener('click', () => {
-        const visible = getFilteredPickerRuns();
-        visible.forEach(r => state.sbPickerSelectedIds.add(r.id));
-        renderStoryboardPicker();
-      });
-    }
-    if (el.btnClearPickerSelection) {
-      el.btnClearPickerSelection.addEventListener('click', () => {
-        state.sbPickerSelectedIds.clear();
-        renderStoryboardPicker();
-      });
-    }
-    if (el.btnAddSelectedToSb) {
-      el.btnAddSelectedToSb.addEventListener('click', () => {
-        if (state.sbPickerSelectedIds.size === 0) return;
-        const visible = getFilteredPickerRuns();
-        const runMap = new Map(state.allRuns.map(r => [r.id, r]));
-        let added = 0;
-        // Önce görünen sıraya göre, sonra seçili olan diğerleri
-        visible.forEach(r => {
-          if (state.sbPickerSelectedIds.has(r.id)) {
-            state.storyboardClips.push(buildClipFromRun(r));
-            added++;
-          }
-        });
-        state.sbPickerSelectedIds.forEach(id => {
-          if (!visible.some(v => v.id === id) && runMap.has(id)) {
-            state.storyboardClips.push(buildClipFromRun(runMap.get(id)));
-            added++;
-          }
-        });
-        state.sbPickerSelectedIds.clear();
-        renderStoryboard();
-        if (added > 0) {
-          appendLog(`[Kurgu] ${added} klip topluca zaman çizelgesine eklendi.`, 'success');
-        }
-      });
-    }
-
-    if (el.btnStitchFilm) {
-      el.btnStitchFilm.addEventListener('click', async () => {
-        if (state.storyboardClips.length < 2) {
-          alert('Tek parça film oluşturmak için en az 2 klip eklemelisiniz.');
-          return;
-        }
-
-        el.btnStitchFilm.disabled = true;
-        el.stitchSpinner.style.display = 'inline-block';
-        appendLog(`[Kurgu & Montaj] ${state.storyboardClips.length} klip tek parça kesintisiz film olarak birleştiriliyor...`);
-
-        try {
-          const payload = {
-            clips: state.storyboardClips.map(c => c.path || c.url)
-          };
-          const res = await fetch('/api/stitch_clips', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const data = await res.json();
-          if (!data.success) {
-            throw new Error(data.error || 'Montaj işlemi başarısız');
-          }
-
-          appendLog(`[Montaj Başarılı] Film oluşturuldu: ${data.filename} (${Math.round(data.file_size_bytes / 1024)} KB)`, 'success');
-          el.stitchedResultBox.style.display = 'block';
-          el.stitchedVideoPlayer.src = data.url;
-          el.stitchedVideoPlayer.dataset.videoPath = data.output_path || data.url;
-          el.stitchedVideoPlayer.dataset.sourceType = 'stitch';
-          el.stitchedVideoPlayer.load();
-          el.stitchedVideoPlayer.play().catch(() => {});
-          el.downloadStitchedBtn.href = data.url;
-          el.downloadStitchedBtn.download = data.filename || 'film.mp4';
-
-          state.lastLoadedVideoPath = data.output_path;
-          state.lastLoadedMp4Url = data.url;
-          state.lastLoadedJobId = null;
-
-          el.stitchedResultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        } catch (err) {
-          appendLog(`[Hata] Montaj başarısız: ${err.message}`, 'error');
-          alert(`Montaj hatası: ${err.message}`);
-        } finally {
-          el.btnStitchFilm.disabled = state.storyboardClips.length < 2;
-          el.stitchSpinner.style.display = 'none';
-        }
-      });
-    }
-
-    if (el.btnPlayStitchedInMain) {
-      el.btnPlayStitchedInMain.addEventListener('click', () => {
-        if (el.stitchedVideoPlayer.src) {
-          const stitchedSrc = el.stitchedVideoPlayer.getAttribute('src') || el.stitchedVideoPlayer.src;
-          const stitchedPath = el.stitchedVideoPlayer.dataset.videoPath || stitchedSrc;
-          el.activeVideoPlayer.src = stitchedSrc;
-          el.activeVideoPlayer.load();
-          el.activeVideoPlayer.play().catch(() => {});
-          el.videoEmptyState.style.display = 'none';
-          el.downloadMp4Btn.href = stitchedSrc;
-          el.downloadMp4Btn.style.display = 'inline-flex';
-          if (el.btnOpenEnhanceModal) el.btnOpenEnhanceModal.style.display = 'inline-flex';
-          if (el.btnBoostFps) el.btnBoostFps.style.display = 'inline-flex';
-          state.lastLoadedMp4Url = stitchedSrc;
-          state.lastLoadedVideoPath = stitchedPath;
-          state.lastLoadedJobId = null;
-          switchTab('liveMonitor');
-          appendLog('[Kurgu] Birleştirilen film ana video oynatıcıya aktarıldı.', 'info');
-        }
-      });
-    }
-  }
-
-  function addClipToStoryboard(clip) {
-    state.storyboardClips.push(clip);
-    renderStoryboard();
-    appendLog(`[Kurgu] Klip eklendi: ${clip.name} (${clip.duration || '8.7s'})`, 'info');
-  }
-
+  // ---- Şerit ------------------------------------------------------------------
   function renderStoryboard() {
-    const count = state.storyboardClips.length;
-    if (el.storyboardCountBadge) el.storyboardCountBadge.textContent = count;
-    if (el.btnStitchFilm) el.btnStitchFilm.disabled = count < 2;
-    if (el.btnReverseStoryboard) el.btnReverseStoryboard.disabled = count < 2;
+    const klipler = state.storyboardClips;
+    const n = klipler.length;
+    vtMontaj.secili = n ? Math.min(Math.max(vtMontaj.secili, -1), n - 1) : -1;
+    if (!el.storyboardTrack || !vtMontaj.serit) return;
 
-    let totalSec = 0;
-    state.storyboardClips.forEach(c => {
-      const sec = parseFloat(c.duration) || 8.7;
-      totalSec += sec;
+    el.storyboardTrack.hidden = !n;
+    document.getElementById('montajBos').hidden = n > 0;
+    vtMontaj.serit.yaz(klipler.map((k, i) => ({
+      no: i + 1, ad: k.name, sn: montajKlipSn(k), durum: uretimGecmedi(montajRun(k)) ? 'hata' : 'hazir', gorsel: k.thumbUrl, gecis: vtMontaj.gecis,
+    })), vtMontaj.secili);
+    el.storyboardTrack.querySelectorAll('.klip').forEach(b => { b.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight Delete'); });
+
+    el.sbTotalDuration.textContent = n ? `${n} klip, ${montajSure(montajToplam())}` : 'Şerit';
+    document.querySelectorAll('#montajKlipIslem button').forEach(b => {
+      const i = vtMontaj.secili;
+      b.disabled = i < 0 || (b.dataset.klip === 'one' && i === 0) || (b.dataset.klip === 'geri' && i === n - 1);
     });
-    if (el.sbTotalDuration) {
-      el.sbTotalDuration.textContent = `${count} Klip • ${totalSec.toFixed(1)} sn`;
-    }
-
-    if (!el.storyboardTrack) return;
-    if (count === 0) {
-      el.storyboardTrack.innerHTML = `
-        <div class="sb-empty-state" id="sbEmptyState">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
-            <line x1="7" y1="2" x2="7" y2="22"></line>
-            <line x1="17" y1="2" x2="17" y2="22"></line>
-          </svg>
-          <p>Zaman çizelgesine henüz klip eklenmedi.</p>
-          <small>Aşağıdaki video havuzundan klipleri <strong>+ Ekle</strong> ile ekleyin veya çoklu seçip aktarın.</small>
-        </div>
-      `;
-      if (state.allRuns.length > 0) renderStoryboardPicker();
-      return;
-    }
-
-    el.storyboardTrack.innerHTML = '';
-    state.storyboardClips.forEach((clip, idx) => {
-      const card = document.createElement('div');
-      card.className = 'sb-clip-card';
-      card.draggable = true;
-      card.dataset.idx = String(idx);
-      const firstFrameUrl = clip.thumbUrl || getVideoThumbUrl(clip.url, clip.paftaUrl);
-      const thumbHtml = firstFrameUrl
-        ? `<img src="${firstFrameUrl}" alt="${escapeHtml(clip.name)}" loading="lazy">`
-        : '';
-
-      card.innerHTML = `
-        <span class="sb-clip-order">#${idx + 1}</span>
-        <div class="sb-clip-thumb">
-          ${thumbHtml}
-        </div>
-        <div class="sb-clip-info">
-          <span class="sb-clip-name" title="${escapeHtml(clip.name)}">${escapeHtml(clip.name)}</span>
-          <span class="sb-clip-meta">${clip.duration || '8.7s'} • ${clip.frames || '209k'}</span>
-          <div class="sb-clip-tools">
-            <button type="button" class="sb-btn-tool" data-action="left" title="Sola Taşı" ${idx === 0 ? 'disabled' : ''}>◀</button>
-            <button type="button" class="sb-btn-tool" data-action="right" title="Sağa Taşı" ${idx === count - 1 ? 'disabled' : ''}>▶</button>
-            <button type="button" class="sb-btn-tool" data-action="dup" title="Çoğalt">⧉</button>
-            <button type="button" class="sb-btn-tool del" data-action="del" title="Kaldır">✕</button>
-          </div>
-        </div>
-      `;
-
-      // YouTube tarzı fare üzerine gelince oynatma
-      attachHoverVideoPreview(card.querySelector('.sb-clip-thumb'), clip.url);
-
-      // Drag & drop sıralama
-      card.addEventListener('dragstart', (e) => {
-        state.sbDragIdx = idx;
-        card.classList.add('dragging');
-        if (e.dataTransfer) {
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', String(idx));
-        }
-      });
-      card.addEventListener('dragend', () => {
-        state.sbDragIdx = null;
-        card.classList.remove('dragging');
-        el.storyboardTrack.querySelectorAll('.sb-clip-card').forEach(c => c.classList.remove('drag-over'));
-      });
-      card.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        if (state.sbDragIdx !== null && state.sbDragIdx !== idx) {
-          card.classList.add('drag-over');
-        }
-      });
-      card.addEventListener('dragleave', () => {
-        card.classList.remove('drag-over');
-      });
-      card.addEventListener('drop', (e) => {
-        e.preventDefault();
-        card.classList.remove('drag-over');
-        const fromIdx = state.sbDragIdx;
-        if (fromIdx === null || fromIdx === idx) return;
-        const [moved] = state.storyboardClips.splice(fromIdx, 1);
-        state.storyboardClips.splice(idx, 0, moved);
-        state.sbDragIdx = null;
-        renderStoryboard();
-      });
-
-      // Karttaki drag & drop olayları yukarıda; ek inline oynatma kaldırıldı (hover yeterli)
-
-      card.querySelectorAll('.sb-btn-tool').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const action = btn.dataset.action;
-          if (action === 'del') {
-            state.storyboardClips.splice(idx, 1);
-            renderStoryboard();
-          } else if (action === 'dup') {
-            state.storyboardClips.splice(idx + 1, 0, { ...clip });
-            renderStoryboard();
-          } else if (action === 'left' && idx > 0) {
-            const temp = state.storyboardClips[idx - 1];
-            state.storyboardClips[idx - 1] = state.storyboardClips[idx];
-            state.storyboardClips[idx] = temp;
-            renderStoryboard();
-          } else if (action === 'right' && idx < count - 1) {
-            const temp = state.storyboardClips[idx + 1];
-            state.storyboardClips[idx + 1] = state.storyboardClips[idx];
-            state.storyboardClips[idx] = temp;
-            renderStoryboard();
-          }
-        });
-      });
-
-      el.storyboardTrack.appendChild(card);
-    });
-
-    if (state.allRuns.length > 0) renderStoryboardPicker();
+    el.btnReverseStoryboard.disabled = n < 2;
+    el.btnClearStoryboard.disabled = !n;
+    montajDugmeyiYaz();
+    montajHavuzIsaretle();
+    montajKaydet();
   }
 
-  function renderStoryboardPicker(runs) {
-    if (Array.isArray(runs)) {
-      state.allRuns = runs;
-    }
-    if (!el.sbPickerGrid) return;
-
-    const filteredRuns = getFilteredPickerRuns();
-    if (el.sbPickerCountLabel) {
-      const totalVideoCount = (state.allRuns || []).filter(r => !r.is_photo && (r.mp4_url || r.video_url)).length;
-      el.sbPickerCountLabel.textContent = filteredRuns.length === totalVideoCount
-        ? `${totalVideoCount} Video`
-        : `${filteredRuns.length} / ${totalVideoCount} Video`;
-    }
-
-    updateSbBatchUI();
-    el.sbPickerGrid.innerHTML = '';
-
-    if (filteredRuns.length === 0) {
-      el.sbPickerGrid.innerHTML = '<div style="color:var(--text-dim);padding:16px;grid-column:1/-1;text-align:center;">Filtreye uygun video bulunamadı.</div>';
-      return;
-    }
-
-    // Kurgudaki sıra numaralarını haritala
-    const timelineOrders = new Map();
-    state.storyboardClips.forEach((c, idx) => {
-      if (!timelineOrders.has(c.id)) timelineOrders.set(c.id, []);
-      timelineOrders.get(c.id).push(`#${idx + 1}`);
-    });
-
-    filteredRuns.forEach(run => {
-      const item = document.createElement('div');
-      const isSelected = state.sbPickerSelectedIds.has(run.id);
-      const orders = timelineOrders.get(run.id) || [];
-      item.className = `sb-picker-item${isSelected ? ' is-selected' : ''}${orders.length > 0 ? ' in-timeline' : ''}`;
-
-      const videoSrc = run.mp4_url || run.video_url;
-      const durNum = Number(run.duration_s ?? run.duration_sec ?? ((run.frames || 209) / 24));
-      const durStr = Number.isFinite(durNum) && durNum > 0 ? `${durNum.toFixed(1)}s` : '8.7s';
-      const isPass = !run.gate_status || run.gate_status === 'KAPI GECTI';
-      const gateLabel = isPass ? 'GEÇTİ' : 'RED';
-      const firstFrameUrl = getVideoThumbUrl(videoSrc, run.pafta_url || '');
-      const thumbHtml = `<img src="${firstFrameUrl}" alt="${escapeHtml(run.name || run.id)}" loading="lazy">`;
-
-      item.innerHTML = `
-        <div class="sb-picker-thumb">
-          <input type="checkbox" class="sb-picker-check" ${isSelected ? 'checked' : ''} aria-label="Toplu seçim">
-          <span class="sb-picker-gate-badge ${isPass ? 'pass' : 'red'}">${gateLabel}</span>
-          ${orders.length > 0 ? `<span class="sb-picker-in-badge">✓ ${orders.join(', ')}</span>` : ''}
-          <span class="sb-picker-dur-badge">${run.frames || 209}k • ${durStr}</span>
-          ${thumbHtml}
-        </div>
-        <div class="sb-picker-info">
-          <span class="sb-picker-title" title="${escapeHtml(run.name || run.id)}">${escapeHtml(run.name || run.id)}</span>
-          <span class="sb-picker-prompt" title="${escapeHtml(run.prompt || '')}">${escapeHtml(run.prompt || 'İstem bilgisi yok.')}</span>
-        </div>
-        <div class="sb-picker-actions">
-          <button type="button" class="sb-picker-btn">+ Kurguya Ekle</button>
-        </div>
-      `;
-
-      const thumbWrap = item.querySelector('.sb-picker-thumb');
-      attachHoverVideoPreview(thumbWrap, videoSrc);
-
-      const checkbox = item.querySelector('.sb-picker-check');
-      const toggleSelect = () => {
-        if (state.sbPickerSelectedIds.has(run.id)) {
-          state.sbPickerSelectedIds.delete(run.id);
-        } else {
-          state.sbPickerSelectedIds.add(run.id);
-        }
-        renderStoryboardPicker();
-      };
-
-      checkbox.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleSelect();
-      });
-
-      item.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
-        toggleSelect();
-      });
-
-      item.querySelector('.sb-picker-btn').addEventListener('click', (e) => {
-        e.stopPropagation();
-        addClipToStoryboard(buildClipFromRun(run));
-      });
-
-      el.sbPickerGrid.appendChild(item);
-    });
+  function montajDugmeyiYaz() {
+    const b = el.btnStitchFilm;
+    const n = state.storyboardClips.length;
+    b.disabled = vtMontaj.suruyor || n < 2;
+    b.innerHTML = vtMontaj.suruyor ? '<span class="doner"></span>Birleştiriliyor' : 'Filmi birleştir';
+    if (vtMontaj.suruyor) return;
+    const not = n === 1 ? 'Birleştirmek için en az 2 klip ekleyin.'
+      : (n > 1 && vtMontaj.gecis === 'erime' ? `Önceki sahne silinirken yeni sahne belirir. Film her erimede ${vtSayi(MONTAJ_ERIME_SN, 2)} sn kısalır.` : '');
+    montajNotYaz(vtMontaj.film && !vtMontaj.degisti ? vtMontaj.film.not : not);
   }
 
+  function montajNotYaz(metin) {
+    document.getElementById('montajNot').textContent = metin || '';
+    document.getElementById('btnMontajRapor').hidden = !(vtMontaj.film && !vtMontaj.degisti && vtMontaj.film.rapor);
+  }
+
+  // Şerit değişince eldeki film eski sırayla kalır
+  function montajDegisti(secili = vtMontaj.secili) {
+    vtMontaj.degisti = true;
+    vtMontaj.secili = secili;
+    renderStoryboard();
+    montajBasligiYaz();
+  }
+
+  function montajOdakla(i) {
+    const d = el.storyboardTrack.querySelector(`.klip[data-sira="${i}"]`);
+    if (d) { d.focus({ preventScroll: true }); d.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  }
+
+  function addClipToStoryboard(klip, yer = state.storyboardClips.length) {
+    state.storyboardClips.splice(yer, 0, klip);
+    montajDegisti(yer <= vtMontaj.secili ? vtMontaj.secili + 1 : vtMontaj.secili);
+    montajHazirla([klip]);
+    appendLog(`[Montaj] Klip eklendi: ${klip.name}`, 'info');
+  }
+
+  // Klipler sırayla tarayıcı için hazırlanır; şerit baştan sona beklemeden oynasın
+  let montajSirasi = Promise.resolve();
+  function montajHazirla(klipler) {
+    klipler.forEach(k => { montajSirasi = montajSirasi.then(() => uretimOynat(montajRun(k))).catch(() => {}); });
+  }
+
+  function montajTasi(i, hedef) {
+    const l = state.storyboardClips;
+    if (i < 0 || hedef < 0 || hedef >= l.length || i === hedef) return;
+    const [k] = l.splice(i, 1);
+    l.splice(hedef, 0, k);
+    const s = vtMontaj.secili;
+    montajDegisti(s === i ? hedef : (s > i && s <= hedef ? s - 1 : (s < i && s >= hedef ? s + 1 : s)));
+  }
+
+  function montajKlipIslemi(is) {
+    const i = vtMontaj.secili;
+    const klip = state.storyboardClips[i];
+    if (!klip) return;
+    if (is === 'one') montajTasi(i, i - 1);
+    else if (is === 'geri') montajTasi(i, i + 1);
+    else if (is === 'cogalt') {
+      state.storyboardClips.splice(i + 1, 0, { ...klip });
+      montajDegisti(i + 1);
+    } else {
+      montajGeriAlinir(`${i + 1}. klip şeritten çıkarıldı.`, () => { state.storyboardClips.splice(i, 1); montajDegisti(Math.min(i, state.storyboardClips.length - 1)); });
+      if (vtMontaj.secili >= 0) montajKlipAc(vtMontaj.secili); else montajGoruntuyuBosalt();
+    }
+  }
+
+  // Onay sorulmaz: videolar galeride durur, bildirimdeki düğme eski şeridi geri getirir
+  function montajGeriAlinir(metin, is) {
+    const once = [...state.storyboardClips];
+    const secili = vtMontaj.secili;
+    is();
+    vtBildir(metin, 'bilgi', { eylem: { metin: 'Geri al', calistir: () => { state.storyboardClips = once; montajDegisti(secili); if (secili >= 0) montajKlipAc(secili); } } });
+  }
+
+  // ---- Kalıcılık: sayfa yenilenince şerit yerinde kalır --------------------------
+  function montajKaydet() {
+    if (!vtMontaj.yuklendi) return;
+    try {
+      localStorage.setItem(MONTAJ_KAYIT, JSON.stringify({ klipler: state.storyboardClips.map(k => k.anahtar), gecis: vtMontaj.gecis, ses: vtMontaj.ses }));
+    } catch (e) { /* depolama kapalı: şerit yalnız bu oturumda kalır */ }
+  }
+
+  function montajYukle() {
+    if (vtMontaj.yuklendi || !(state.allRuns || []).length) return;
+    vtMontaj.yuklendi = true;
+    let kayit = null;
+    try { kayit = JSON.parse(localStorage.getItem(MONTAJ_KAYIT) || 'null'); } catch (e) { kayit = null; }
+    if (!kayit || state.storyboardClips.length) return;
+    state.storyboardClips = (Array.isArray(kayit.klipler) ? kayit.klipler : []).map(galeriRun).filter(Boolean).map(buildClipFromRun);
+    vtMontaj.ses = kayit.ses !== false;
+    const ses = document.getElementById('montajSes');
+    if (ses) ses.checked = vtMontaj.ses;
+    montajGecisiSec(kayit.gecis === 'erime' ? 'erime' : 'kesme');
+    vtMontaj.degisti = false;
+  }
+
+  function montajGecisiSec(gecis) {
+    vtMontaj.gecis = gecis;
+    document.querySelectorAll('#montajGecis button').forEach(b => b.classList.toggle('active', b.dataset.gecis === gecis));
+    montajDegisti();
+  }
+
+  // ---- Birleştirme --------------------------------------------------------------
+  async function montajBirlestir() {
+    if (vtMontaj.suruyor || state.storyboardClips.length < 2) return;
+    const klipler = [...state.storyboardClips];
+    vtMontaj.suruyor = true;
+    montajDugmeyiYaz();
+    montajNotYaz('');
+    vtDurum('montaj', { metin: 'Film birleştiriliyor', alan: 'montaj' });
+    try {
+      const res = await fetch('/api/stitch_clips', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clips: klipler.map(k => k.path || k.url), gecis: vtMontaj.gecis, ses_esitle: vtMontaj.ses }),
+      });
+      const veri = await res.json().catch(() => ({}));
+      if (!res.ok || !veri.success) throw new Error(veri.error || 'Sunucu yanıt vermedi.');
+      const ayni = klipler.length === state.storyboardClips.length && klipler.every((k, i) => k.anahtar === state.storyboardClips[i].anahtar);
+      vtMontaj.film = { url: veri.url, path: veri.output_path || veri.url, dosya: veri.filename || 'film.mp4', rapor: veri.rapor, sn: (veri.rapor || {}).sure_sn, not: montajSonucMetni(veri.rapor || {}) };
+      vtMontaj.degisti = !ayni;
+      state.lastLoadedVideoPath = veri.output_path;
+      state.lastLoadedMp4Url = veri.url;
+      state.lastLoadedJobId = null;
+      montajRaporuYaz(veri.rapor || {});
+      montajKipSec('film', { oynat: vtAlan === 'montaj' });
+      if (vtAlan !== 'montaj') vtBildir('Film hazır.', 'hazir', { eylem: { metin: 'Montajı aç', calistir: () => alanAc('montaj') } });
+      appendLog(`[Montaj] Film hazır: ${vtMontaj.film.dosya}`, 'success');
+      fetchRuns();
+    } catch (hata) {
+      appendLog(`[Hata] Montaj: ${hata.message}`, 'error');
+      vtBildir(hata.message, 'dikkat', { baslik: 'Film birleştirilemedi.' });
+    } finally {
+      vtMontaj.suruyor = false;
+      vtDurum('montaj', null);
+      montajDugmeyiYaz();
+    }
+  }
+
+  // "Film 39,3 sn. 2 sahnenin ses düzeyi düzeltildi. 3. sahne erime için çok kısa, kesme yapıldı."
+  function montajSonucMetni(rapor) {
+    const duzelen = (rapor.sahneler || []).filter(s => Math.abs(Number(s.kazanc_db) || 0) >= 0.1).length;
+    const kisalar = (rapor.erimeler || []).filter(e => Number(e.sn) === 0).map(e => e.sahne);
+    return [
+      rapor.sure_sn ? `Film ${montajSure(rapor.sure_sn)}.` : 'Film hazır.',
+      !vtMontaj.ses || !(rapor.sahneler || []).length ? '' : (duzelen ? `${duzelen} sahnenin ses düzeyi düzeltildi.` : 'Ses düzeyi zaten dengeli.'),
+      kisalar.length ? `${kisalar.join(', ')}. sahne erime için çok kısa, kesme yapıldı.` : '',
+    ].filter(Boolean).join(' ');
+  }
+
+  function montajRaporuYaz(rapor) {
+    const lufs = (d) => (d === null || d === undefined ? '' : `${vtSayi(d)} LUFS`);
+    const satirlar = (rapor.sahneler || []).map(s => `<tr><td>${vtPlaka(s.no, 'hazir')}</td><td>${lufs(s.once_lufs)}</td><td>${lufs(s.sonra_lufs)}</td><td>${vtKacis(s.not || '')}</td></tr>`).join('');
+    document.getElementById('montajRapor').innerHTML = `<table><thead><tr><th>Sahne</th><th>Önce</th><th>Sonra</th><th></th></tr></thead><tbody>${satirlar}</tbody></table>
+      ${rapor.film_lufs !== null && rapor.film_lufs !== undefined ? `<p>Filmin tamamı ${lufs(rapor.film_lufs)}</p>` : ''}${rapor.not ? `<p>${vtKacis(rapor.not)}</p>` : ''}`;
+  }
+
+  // Birleşik film kutusundaki "Üret alanında aç"
+  function montajFilmiUretteAc() {
+    const v = el.stitchedVideoPlayer;
+    const adres = v && v.getAttribute('src');
+    if (!adres) return;
+    v.pause();
+    loadRunToPlayer({ id: 'film', anahtar: adresinAnahtari(adres), ad: 'Film', video_url: v.dataset.videoPath ? `/media/${v.dataset.videoPath.replace(/\\/g, '/')}` : adres, mp4_url: adres, seed: null });
+  }
+
+  // ---- Kurulum --------------------------------------------------------------------
+  function initStoryboard() {
+    // Birim testlerin eksik sayfasında kurulmaz (toggleAttribute gerçek öğede her zaman vardır)
+    if (!el.storyboardTrack || !el.storyboardTrack.toggleAttribute) return;
+    vtMontaj.serit = seritKur(el.storyboardTrack, { sec: (i) => montajKlipAc(i), git: montajSerittenGit });
+    // Shift ile ok klibi taşır; vtSerit'in seçim gezdiren dinleyicisinden önce yakalanır
+    el.storyboardTrack.addEventListener('keydown', (e) => {
+      const d = e.target.closest('.klip');
+      const adim = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!d || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (adim && e.shiftKey) {
+        const i = Number(d.dataset.sira);
+        vtMontaj.secili = i;
+        montajTasi(i, i + adim);
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        vtMontaj.secili = Number(d.dataset.sira);
+        montajKlipIslemi('cikar');
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        montajOynatDurdur(Number(d.dataset.sira));
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+      montajOdakla(vtMontaj.secili);
+    }, true);
+
+    const tikla = (d, is) => { if (d) d.addEventListener('click', is); };
+    document.querySelectorAll('#montajKlipIslem button').forEach(b => tikla(b, () => {
+      montajKlipIslemi(b.dataset.klip);
+      if (b.disabled) montajOdakla(vtMontaj.secili);
+    }));
+    document.querySelectorAll('#montajGecis button').forEach(b => tikla(b, () => montajGecisiSec(b.dataset.gecis)));
+    document.getElementById('montajSes').addEventListener('change', (e) => { vtMontaj.ses = e.target.checked; montajDegisti(); });
+    tikla(el.btnReverseStoryboard, () => { state.storyboardClips.reverse(); montajDegisti(vtMontaj.secili < 0 ? -1 : state.storyboardClips.length - 1 - vtMontaj.secili); });
+    tikla(el.btnClearStoryboard, () => {
+      montajGeriAlinir('Şerit temizlendi.', () => { state.storyboardClips = []; montajDegisti(-1); });
+      montajGoruntuyuBosalt();
+    });
+    tikla(el.btnStitchFilm, montajBirlestir);
+    tikla(el.btnPlayStitchedInMain, montajFilmiUretteAc);
+    montajHavuzKur();
+    montajGoruntuKur();
+    montajSurukleKur();
+    renderStoryboard();
+  }

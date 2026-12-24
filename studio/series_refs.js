@@ -1,102 +1,82 @@
-/* VideoTurko Mini Dizi: reference images and the storyboard engine field.
- * - Cast reference photo (file input, drag & drop, clipboard paste) -> /api/upload
- * - Four Qwen-Image-Edit storyboard reference slots (-r 1..4), shown only for the Qwen engines
- * Split out of series.js; talks to it through window.vtSeriesBridge and shares window.vtSeriesQwenRefs.
- */
+// VideoTurko Studio: Mini dizi, görsel ekleme
+// Kadro kaydının referans görseli (seç, sürükle, yapıştır) ve Qwen-Image-Edit'in bakarak çizdiği 4 görsel.
+
 (() => {
   'use strict';
 
-  const REF_SLOTS = 4;
-  const getEl = (id) => document.getElementById(id);
-  const bridge = () => window.vtSeriesBridge || null;
-  const toast = (title, msg, kind = 'info') => bridge()?.toast(title, msg, kind);
-  const refs = () => window.vtSeriesQwenRefs || (window.vtSeriesQwenRefs = new Array(REF_SLOTS).fill(''));
+  const YUVA_SAYISI = 4;
+  const yollar = window.vtSeriesQwenRefs = new Array(YUVA_SAYISI).fill('');
+  const adresler = new Array(YUVA_SAYISI).fill('');
 
-  // The Qwen reference box is only useful for the Qwen-Image-Edit storyboard engines.
+  // Yuvalar yalnız ilk kareleri Qwen-Image-Edit çizerken işe yarar
   function syncRefsUI() {
-    const box = getEl('seriesQwenRefsBox');
-    if (!box) return;
-    const engine = getEl('seriesMetaEngine')?.value || bridge()?.activeSeries()?.storyboard_engine || 'z_image_turbo';
-    box.style.display = String(engine).startsWith('qwen_edit') ? 'block' : 'none';
+    diziGoster('seriesQwenRefsBox', diziGorselModeli().startsWith('qwen_edit'));
   }
 
-  function wireRefSlot(idx) {
-    const slot = document.querySelector(`.qwen-ref-slot[data-series-ref-idx="${idx}"]`);
-    const inp = getEl(`seriesQwenRefInput${idx}`);
-    const img = getEl(`seriesQwenRefPreview${idx}`);
-    const emp = getEl(`seriesQwenRefEmpty${idx}`);
-    const clr = getEl(`seriesQwenRefClear${idx}`);
-    if (!slot || !inp) return;
-    slot.addEventListener('click', (ev) => {
-      if (ev.target === clr) return;
-      inp.click();
-    });
-    clr?.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      refs()[idx] = '';
-      inp.value = '';
-      if (img) { img.src = ''; img.style.display = 'none'; }
-      if (emp) emp.style.display = 'flex';
-      clr.style.display = 'none';
-    });
-    inp.addEventListener('change', async () => {
-      const file = inp.files && inp.files[0];
-      if (!file) return;
-      const fd = new FormData();
-      fd.append('file', file);
-      try {
-        const res = await fetch('/api/upload', { method: 'POST', body: fd });
-        const d = await res.json();
-        if (d.success && d.path) {
-          refs()[idx] = d.path;
-          if (img) { img.src = d.url || `/media/${d.path}`; img.style.display = 'block'; }
-          if (emp) emp.style.display = 'none';
-          if (clr) clr.style.display = 'block';
-        } else {
-          toast('Referans Hatası', d.error || `Referans ${idx + 1} yüklenemedi`, 'error');
-        }
-      } catch (err) {
-        toast('Referans Hatası', err.message, 'error');
-      }
+  function yuvaYaz(i) {
+    const kap = diziEl(`diziReferans${i}`);
+    if (!kap) return;
+    const yuva = kap.querySelector('.yukleme');
+    const img = kap.querySelector('img');
+    const dolu = !!yollar[i];
+    yuva.classList.toggle('dolu', dolu);
+    yuva.setAttribute('aria-label', dolu ? `Görsel ${i + 1}, değiştir` : `Görsel ${i + 1} seç`);
+    if (dolu) img.src = adresler[i]; else img.removeAttribute('src');
+    filmGoster(img, dolu);
+    filmGoster(kap.querySelector('.yukleme > span'), !dolu);
+    filmGoster(kap.querySelector('[data-cikar]'), dolu);
+  }
+
+  async function yuvayaYukle(i, file) {
+    try {
+      const { yol, url } = await gorselYukle(file, 'ref');
+      yollar[i] = yol;
+      adresler[i] = url;
+      yuvaYaz(i);
+      diziEkraniYaz();
+    } catch (e) {
+      gorselHatasi(e);
+    }
+  }
+
+  function yuvalariKur() {
+    const kap = diziEl('diziReferanslar');
+    if (!kap || typeof kap.querySelector !== 'function' || !kap.insertAdjacentHTML) return;
+    kap.innerHTML = yollar.map((_, i) => `<div class="dizi-referans" id="diziReferans${i}">
+        <div class="yukleme" role="button" tabindex="0" aria-label="Görsel ${i + 1} seç"><input type="file" accept="image/png,image/jpeg,image/webp" hidden><span>${i + 1}</span><img alt="" hidden></div>
+        <button type="button" class="dugme dugme-sessiz dugme-simge dugme-dar" data-cikar aria-label="Görsel ${i + 1}, çıkar" title="Görseli çıkar" hidden>${ikon('kapat')}</button>
+      </div>`).join('');
+    yollar.forEach((_, i) => {
+      const d = diziEl(`diziReferans${i}`);
+      yuklemeAlaniBagla(d.querySelector('.yukleme'), d.querySelector('input'), (f) => yuvayaYukle(i, f));
+      d.querySelector('[data-cikar]').addEventListener('click', () => { yollar[i] = ''; adresler[i] = ''; yuvaYaz(i); d.querySelector('.yukleme').focus(); });
     });
   }
 
-  // Cast reference photo: the file input, drag & drop and clipboard paste share one upload.
-  function uploadCastRefFile(file) {
-    const b = bridge();
-    if (!file || !b) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const res = await b.postJson('/api/upload', { filename: file.name, data: reader.result });
-        b.getState().uploadedCastRef = res.path || res.filepath || '';
-        if (getEl('seriesCastRefStatus')) getEl('seriesCastRefStatus').textContent = `Yüklendi: ${file.name}`;
-        const pv = getEl('seriesCastPreviewImg');
-        if (pv) { pv.src = res.preview_url || reader.result; pv.style.display = 'inline-block'; }
-      } catch (err) { toast('Yükleme Hatası', err.message, 'error'); }
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function wireCastRef() {
-    getEl('seriesCastUploadInput')?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) uploadCastRefFile(file);
-    });
-    window.vtImageClipboard?.registerZone({
-      id: 'series_cast', label: 'Mini Dizi Cast Görseli', container: getEl('seriesCastDropzone'),
-      scopeContainer: getEl('miniSeriesContainer'), pasteButton: getEl('btnSeriesCastPaste'),
-      priority: 50, enableDragDrop: true, isEmpty: () => !bridge()?.getState().uploadedCastRef,
-      onFile: (file) => uploadCastRefFile(file),
-    });
+  // Seçilen görsel açık kadro kaydına geçer; kayıt "Kaydet" ile yazılır
+  async function kadroGorseliYukle(file) {
+    const kayit = diziMasa.kayit || (diziMasa.kayit = diziKayitFormunuOku());
+    try {
+      const { yol, url } = await gorselYukle(file, 'ref');
+      Object.assign(kayit, { ref_image: yol, ref_url: url, kirli: true });
+      if (diziMasa.kayit === kayit) diziKayitGorseliniYaz();
+      diziEkraniYaz();
+    } catch (e) {
+      gorselHatasi(e);
+    }
   }
 
   window.vtSeriesRefs = { syncRefsUI };
 
   document.addEventListener('DOMContentLoaded', () => {
-    getEl('seriesMetaEngine')?.addEventListener('change', syncRefsUI);
-    for (let i = 0; i < REF_SLOTS; i++) wireRefSlot(i);
-    wireCastRef();
-    syncRefsUI();
+    yuvalariKur();
+    yuklemeAlaniBagla(diziEl('seriesCastDropzone'), diziEl('seriesCastUploadInput'), kadroGorseliYukle);
+    if (window.vtImageClipboard) {
+      window.vtImageClipboard.registerZone({
+        id: 'series_cast', label: 'Referans görseli', container: diziEl('seriesCastDropzone'),
+        scopeContainer: diziEl('miniSeriesContainer'), pasteButton: diziEl('btnSeriesCastPaste'),
+        priority: 50, isEmpty: () => !(diziMasa.kayit && diziMasa.kayit.ref_image), onFile: kadroGorseliYukle,
+      });
+    }
   });
 })();

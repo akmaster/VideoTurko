@@ -1,139 +1,110 @@
-/* VideoTurko Studio — Bildirimler ve kayan uyarılar
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* ==========================================================================
-   Header HUD Notifications & Floating Toasts
-   ========================================================================== */
-.btn-hud-notif {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  transition: background 0.15s ease, transform 0.1s ease;
-}
-.btn-hud-notif:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.btn-hud-notif:active {
-  transform: scale(0.96);
-}
+/* VideoTurko Studio: bildirim, üst uyarı şeridi, yan çekmece, Ayarlar menüsü, kopyalanan komut */
 
-.toast-container {
+/* ---- Bildirim (vtBildir): sağ altta, en yeni en altta ---- */
+.bildirimler {
   position: fixed;
-  top: 68px;
-  right: 24px;
-  z-index: 99999;
+  right: var(--a-4);
+  bottom: var(--a-4);
+  z-index: var(--z-bildirim);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 380px;
+  gap: var(--a-2);
+  width: min(380px, calc(100vw - 32px));
   pointer-events: none;
 }
 
-.toast-item {
-  pointer-events: auto;
+.bildirim {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  background: rgba(18, 20, 29, 0.96);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 12px 16px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  animation: toastSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-  position: relative;
-  overflow: hidden;
+  gap: 10px;
+  padding: 10px 6px 10px 14px;
+  border-radius: var(--kose-buyuk);
+  background: var(--kat);
+  box-shadow: var(--golge-kat);
+  pointer-events: auto;
+  animation: bildirim-gel var(--sure) var(--egri);
 }
 
-.toast-item::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--brand-primary);
+@keyframes bildirim-gel {
+  from { opacity: 0; translate: 0 8px; }
 }
 
-.toast-item.toast-success::before {
-  background: #10b981;
+.bildirim > .lamba {
+  margin-top: 6px;
 }
 
-.toast-item.toast-warn::before {
-  background: #f59e0b;
-}
-
-.toast-item.toast-error::before {
-  background: #ef4444;
-}
-
-.toast-item.toast-info::before {
-  background: #10b981;
-}
-
-.toast-icon {
-  font-size: 20px;
-  line-height: 1;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.toast-content {
+.bildirim-metin {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.toast-title {
-  font-size: 13px;
+.bildirim-metin strong {
+  display: block;
   font-weight: 600;
-  color: var(--text-main);
-  margin-bottom: 2px;
-  line-height: 1.3;
 }
 
-.toast-body {
-  font-size: 12px;
-  color: var(--text-dim);
-  line-height: 1.4;
-  word-break: break-word;
+.bildirim > .dugme {
+  margin-block: -4px;
 }
 
-.toast-close {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 14px;
-  padding: 2px 4px;
-  margin-top: -2px;
-  margin-right: -4px;
-  border-radius: 4px;
-  transition: color 0.15s ease;
+/* ---- Üst uyarı şeridi: sunucuya ulaşılamıyor, motor eksik ---- */
+.ust-serit {
+  max-width: none;
+  padding: 6px var(--a-4);
+  background: var(--dikkat);
+  color: var(--dikkat-yazi);
+  font: 500 var(--y-13);
 }
 
-.toast-close:hover {
-  color: var(--text-main);
+/* ---- Yan çekmece: kuyruk ---- */
+.cekmece {
+  position: fixed;
+  inset: calc(var(--ust-yukseklik) + 1px) 0 0 auto;
+  z-index: var(--z-cekmece);
+  display: flex;
+  flex-direction: column;
+  width: min(380px, 100vw);
+  background: var(--panel);
+  box-shadow: var(--golge-kat);
 }
 
-.toast-item.toast-fade-out {
-  opacity: 0;
-  transform: translateY(-8px) scale(0.96);
+.cekmece .satir + .satir {
+  border-top: 1px solid var(--cizgi);
 }
 
-@keyframes toastSlideIn {
-  from {
-    opacity: 0;
-    transform: translateX(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.kuyruk-satiri {
+  min-height: 52px;
+  padding-right: var(--a-2);
 }
 
+/* ---- Ayarlar menüsü ---- */
+.menu-ayarlar {
+  width: 320px;
+}
+
+.menu-kunye {
+  grid-template-columns: max-content minmax(0, 1fr);
+  padding: 6px 10px 8px;
+}
+
+.menu-kunye .ilerleme {
+  margin-top: 5px;
+}
+
+/* ---- Kopyalanan komut ---- */
+.komut {
+  display: flex;
+  align-items: center;
+  gap: var(--a-2);
+  margin-top: var(--a-2);
+}
+
+.komut code {
+  flex: 1;
+  min-width: 0;
+  padding: 5px var(--a-2);
+  border-radius: 2px;
+  background: var(--oluk);
+  overflow-wrap: anywhere;
+}

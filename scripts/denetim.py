@@ -82,7 +82,7 @@ NUL_ISTISNA = {
 }
 NUL_BELGE = ('docs/YAMALAR.md', re.compile(r'raw NUL byte'))
 
-IKILI_UZANTI = frozenset(('.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.zip', '.gz', '.7z', '.xz', '.bin', '.gguf', '.safetensors',
+IKILI_UZANTI = frozenset(('.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.woff2', '.zip', '.gz', '.7z', '.xz', '.bin', '.gguf', '.safetensors',
                           '.mp4', '.avi', '.mkv', '.webm', '.wav', '.mp3', '.flac', '.ogg', '.pyc', '.pdf', '.dll', '.exe', '.onnx', '.pt', '.pth', '.npy'))
 
 

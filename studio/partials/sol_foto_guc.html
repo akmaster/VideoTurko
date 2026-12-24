@@ -1,0 +1,14 @@
+<!-- Üret: fotoğrafta değişim miktarı. Yalnız başlangıç görseli varken görünür. -->
+<div class="bolum yalniz-foto" id="photoStrengthCard" hidden>
+  <div class="bolum-bas">
+    <label class="bolum-baslik" for="strengthSlider">Değişim miktarı</label>
+    <span class="bolum-deger" id="valStrengthBadge"></span>
+  </div>
+  <input type="range" id="strengthSlider" min="0.25" max="0.95" step="0.05" value="0.60">
+  <div class="bolutlu guc-hazir" id="strengthPills" role="group" aria-label="Hazır değerler">
+    <button type="button" data-val="0.40">Az</button>
+    <button type="button" class="active" data-val="0.60">Orta</button>
+    <button type="button" data-val="0.75">Çok</button>
+  </div>
+  <p class="alan-ipucu" id="strengthHint"></p>
+</div>

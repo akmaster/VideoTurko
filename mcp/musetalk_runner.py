@@ -1,6 +1,8 @@
-"""MuseTalk v1.5 dudak senkronizasyonu (lip-sync) calistiricisi (VideoTurko MCP icin)."""
+"""MuseTalk v1.5 dudak senkronizasyonu (lip-sync) calistiricisi. VideoTurko MCP araclari ve Studio sunucusu
+(studio/series_voice_job.py) ayni dosyayi kullanir; yalniz standart kutuphane."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -50,7 +52,10 @@ CAPABILITIES = {
     "batch_limit": 20,
 }
 
+STUDIO_HOLD = "studio_isi.json"      # runs/lipsync altinda; Studio bolum seslendirirken durur
+
 _lock = threading.Lock()
+_meta_lock = threading.Lock()        # meta.json "oku, degistir, yaz": iptal ile isin bitisi ayni ana denk gelebilir
 _active = {"task_id": None, "proc": None}
 
 
@@ -72,8 +77,11 @@ def _pid_alive(pid: int | None) -> bool:
     if not pid or pid <= 0:
         return False
     if IS_WIN:
-        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, creationflags=CF)
-        return str(pid) in (r.stdout or "")
+        # Cikti konsolun kod sayfasindadir; Turkce Windows'un "gorev yok" satiri cozulemeyip hata vermesin. Numara sonradan
+        # baska bir programa gecmis olabilir: burada sorulan surecler hep Python'dur.
+        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", creationflags=CF)
+        return "python" in (r.stdout or "").lower()
     try:
         os.kill(pid, 0)
         return True
@@ -82,20 +90,82 @@ def _pid_alive(pid: int | None) -> bool:
 
 
 def _write_json(path: Path, data: dict):
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    # Gecici ad her yazimda baskadir: isi iptal eden ile bittigini yazan is parcacigi ayni anda yazabilir.
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        for attempt in range(5):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:  # Windows: dosyayi o anda baska bir is parcacigi okuyor
+                if attempt == 4:
+                    raise
+                time.sleep(0.1)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _read_json(path: Path) -> dict | None:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
+    for attempt in range(6):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except PermissionError:  # Windows: dosya tam o anda degistiriliyor; "yok" degildir
+            time.sleep(0.05 * (attempt + 1))
+        except Exception:
+            return None
+    return None
 
 
 def _rel(root: Path, p: Path) -> str:
     return p.resolve().relative_to(root.resolve()).as_posix()
+
+
+def _cli_path(p: Path, cwd: Path) -> str:
+    """MuseTalk yollari tirnaksiz kabuk komutuna yazar, OpenCV de Windows'ta ASCII disi yolu acamaz. Bosluk ya da
+    Turkce harf iceren yol, calisma klasorune gore yazilir; digerleri oldugu gibi kalir."""
+    if not re.search(r"[^A-Za-z0-9_.:/\\-]", str(p)):
+        return str(p)
+    try:
+        goreli = os.path.relpath(p, cwd)
+    except ValueError:  # baska surucu
+        return str(p)
+    return goreli
+
+
+def running_task(root: Path) -> str:
+    """Bu makinede, baska bir surecte baslatilmis olsa da su an calisan MuseTalk isi; yoksa bos."""
+    results_root = _dirs(root)[3]
+    if not results_root.is_dir():
+        return ""
+    for meta_path in results_root.glob("lip_*/meta.json"):
+        meta = _read_json(meta_path) or {}
+        yeni = time.time() - meta.get("started_ts", 0) < 6 * 3600     # eski kayittaki PID baska bir surece gecmis olabilir
+        if meta.get("state") == "running" and yeni and _pid_alive(meta.get("pid")):
+            return meta_path.parent.name
+    return ""
+
+
+def studio_hold(root: Path, on: bool) -> None:
+    """Studio seslendirme boyunca karti kendine ayirir: konusma uretilirken ya da iki pencere yigini arasinda baska bir
+    surec (MCP) MuseTalk baslatamaz. Ayni surecin baslattigi isleri etkilemez."""
+    path = _dirs(root)[3] / STUDIO_HOLD
+    if on:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _write_json(path, {"pid": os.getpid(), "started_ts": time.time()})
+        return
+    for _ in range(5):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except OSError:  # Windows: dosyayi o anda baska bir surec okuyor
+            time.sleep(0.1)
+
+
+def _held_by_studio(root: Path) -> bool:
+    hold = _read_json(_dirs(root)[3] / STUDIO_HOLD) or {}
+    yeni = time.time() - hold.get("started_ts", 0) < 6 * 3600         # cokmus bir Studio'dan kalan isaret sayilmaz
+    return hold.get("pid") != os.getpid() and yeni and _pid_alive(hold.get("pid"))
 
 
 def _yaml_quote(s: str) -> str:
@@ -171,13 +241,14 @@ def _tail(log_path: Path, n: int = 30) -> list[str]:
 def _finalize(task_dir: Path, proc: subprocess.Popen):
     rc = proc.wait()
     meta_path = task_dir / "meta.json"
-    meta = _read_json(meta_path) or {}
-    if meta.get("state") != "cancelled":
-        has_mp4 = any(task_dir.rglob("*.mp4"))
-        meta["state"] = "done" if (rc == 0 and has_mp4) else "failed"
-    meta["exit_code"] = rc
-    meta["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-    _write_json(meta_path, meta)
+    with _meta_lock:
+        meta = _read_json(meta_path) or {}
+        if meta.get("state") != "cancelled":
+            has_mp4 = any(task_dir.rglob("*.mp4"))
+            meta["state"] = "done" if (rc == 0 and has_mp4) else "failed"
+        meta["exit_code"] = rc
+        meta["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        _write_json(meta_path, meta)
     with _lock:
         if _active["proc"] is proc:
             _active["task_id"] = None
@@ -226,8 +297,10 @@ def start_task(root: Path, tasks: list[dict], resolve_media_fn, studio_busy_fn, 
     with _lock:
         if _active["task_id"] and _active["proc"] and _active["proc"].poll() is None:
             return {"error": f"aktif MuseTalk isi zaten calisiyor: {_active['task_id']}"}
-        if studio_busy_fn():
+        if studio_busy_fn() or _held_by_studio(root):
             return {"error": "Studio baska bir GPU uretim isi calistiriyor; bitmesini bekleyin"}
+        if other := running_task(root):
+            return {"error": f"aktif MuseTalk isi zaten calisiyor: {other}"}
 
         task_id = f"lip_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
         task_dir = results_root / task_id
@@ -236,8 +309,8 @@ def start_task(root: Path, tasks: list[dict], resolve_media_fn, studio_busy_fn, 
         for idx, t in enumerate(resolved_tasks):
             cfg_lines.extend([
                 f"task_{idx}:",
-                f"  video_path: {_yaml_quote(str(t['video']))}",
-                f"  audio_path: {_yaml_quote(str(t['audio']))}",
+                f"  video_path: {_yaml_quote(_cli_path(t['video'], mt))}",
+                f"  audio_path: {_yaml_quote(_cli_path(t['audio'], mt))}",
                 f"  bbox_shift: {t['bbox_shift']}",
             ])
         cfg_path = task_dir / "config.yaml"
@@ -248,7 +321,7 @@ def start_task(root: Path, tasks: list[dict], resolve_media_fn, studio_busy_fn, 
         cmd = [
             str(py), "-m", "scripts.inference",
             "--inference_config", str(cfg_path),
-            "--result_dir", str(task_dir),
+            "--result_dir", _cli_path(task_dir, mt),
             "--unet_model_path", str(unet_path),
             "--unet_config", str(unet_cfg),
             "--version", version,
@@ -270,7 +343,7 @@ def start_task(root: Path, tasks: list[dict], resolve_media_fn, studio_busy_fn, 
             cmd.append("--use_saved_coord")
 
         log_path = task_dir / "log.txt"
-        env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8:replace"}
+        env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8:replace", "PYTHONUNBUFFERED": "1"}
         lf = open(log_path, "wb")
         proc = subprocess.Popen(cmd, cwd=str(mt), stdin=subprocess.DEVNULL, stdout=lf, stderr=lf,
                                 creationflags=CF, env=env)
@@ -312,14 +385,18 @@ def get_task_status(root: Path, task_id: str = "", base_url_fn=None) -> dict:
     if not task_id:
         return {"error": "hic MuseTalk isi bulunamadi"}
     task_dir = results_root / task_id
-    meta = _read_json(task_dir / "meta.json")
+    meta_path = task_dir / "meta.json"
+    meta = _read_json(meta_path)
     if not meta:
         return {"error": f"MuseTalk isi bulunamadi: {task_id}"}
 
     if meta.get("state") == "running" and not _pid_alive(meta.get("pid")):
-        has_mp4 = any(task_dir.rglob("*.mp4"))
-        meta["state"] = "done" if has_mp4 else "failed"
-        _write_json(task_dir / "meta.json", meta)
+        with _meta_lock:
+            meta = _read_json(meta_path) or meta
+            if meta.get("state") == "running":
+                has_mp4 = any(task_dir.rglob("*.mp4"))
+                meta["state"] = "done" if has_mp4 else "failed"
+                _write_json(meta_path, meta)
 
     base_url = base_url_fn() if base_url_fn else None
     outputs = _discover_outputs(task_dir, root, base_url)
@@ -358,9 +435,11 @@ def cancel_task(root: Path, task_id: str = "") -> dict:
             proc.terminate()
     elif pid and _pid_alive(pid) and IS_WIN:
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=CF)
-    meta["state"] = "cancelled"
-    meta["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-    _write_json(task_dir / "meta.json", meta)
+    with _meta_lock:
+        meta = _read_json(task_dir / "meta.json") or meta
+        meta["state"] = "cancelled"
+        meta["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        _write_json(task_dir / "meta.json", meta)
     with _lock:
         if _active["task_id"] == tid:
             _active["task_id"] = None

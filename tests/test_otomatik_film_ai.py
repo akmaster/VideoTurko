@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -253,9 +254,12 @@ PROMPT: One continuous shot with no cuts, steps onto wooden boat deck; creaking 
         html = kaynak.index_html()  # partials/ açılmış birleşik sayfa
         app_js = kaynak.app_js()  # js/NN_*.js parçaları + app.js, sayfa sırasıyla
 
-        self.assertIn("style.css?v=20261220_0330", html)
-        self.assertIn("app.js?v=20261220_0330", html)
-        self.assertEqual(app_js.count("Sabit Karakter / Ortam Notu"), 1)
+        # Damga her arayüz değişikliğinde yükselir (birden çok kişi yazar): sabit değer değil, yeni tasarımdan eski olmaması aranır
+        for dosya, en_eski in (("style.css", "20261223_0000"), ("app.js", "20261220_0330"), ("js/23_oto_film.js", "20261223_0000")):
+            damga = re.search(re.escape(dosya) + r'\?v=(\d{8}_\d{4})"', html)
+            self.assertIsNotNone(damga, f"{dosya}: sürüm damgası yok")
+            self.assertGreaterEqual(damga.group(1), en_eski, dosya)
+        self.assertEqual(html.count("Bütün sahneler için not"), 1)
 
         with urllib.request.urlopen(f"{self.base_url}/favicon.ico", timeout=5) as fav:
             self.assertEqual(fav.status, 200)
@@ -266,8 +270,10 @@ PROMPT: One continuous shot with no cuts, steps onto wooden boat deck; creaking 
             "autoFilmCharacterNote",
             "btnAutoFilmAiWriter",
             "btnAutoFilmBatchEnhance",
-            "btnApprovalAiEnhance",
-            "btnApprovalAiEnhanceText",
+            "filmSahneIstem",
+            "btnFilmIstemCevir",
+            "btnApproveScene",
+            "btnRetryScene",
             "autoFilmAiWriterModal",
             "aiFilmVariantGrid",
             "aiFilmStoryInput",
@@ -353,13 +359,16 @@ function makeElement(id = '', tag = 'div', attrs = {}) {
       }
     },
     dataset: { ...attrs.dataset },
-    style: {},
+    style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } },
     children: [],
     parentNode: null,
     _closestMap: {},
     appendChild(child) { this.children.push(child); child.parentNode = this; return child; },
     removeChild(child) { this.children = this.children.filter(x => x !== child); return child; },
     insertAdjacentHTML() {},
+    insertAdjacentElement(yer, oge) { return oge; },
+    remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+    contains(oge) { return oge === this || this.children.some(c => c.contains(oge)); },
     addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
     removeEventListener(type, fn) { if (listeners[type]) listeners[type] = listeners[type].filter(x => x !== fn); },
     dispatchEvent(evt) {
@@ -404,7 +413,9 @@ function makeElement(id = '', tag = 'div', attrs = {}) {
     },
     getBoundingClientRect() { return { top: 0, left: 0, width: 100, height: 30 }; },
     setAttribute(k, v) { attrs[k] = v; },
-    getAttribute(k) { return attrs[k] ?? null; }
+    getAttribute(k) { return attrs[k] ?? null; },
+    removeAttribute(k) { delete attrs[k]; },
+    toggleAttribute(k, f) { if (f === undefined ? k in attrs : !f) delete attrs[k]; else attrs[k] = ''; }
   };
   node.classList = createClassList(node);
   return node;
@@ -442,7 +453,7 @@ while ((m = idRegex.exec(html)) !== null) {
     if (eid === 'aiFilmConnectionMode') el.value = 'zincir';
     if (eid === 'aiFilmVisualStyle') el.value = 'auto';
     if (eid === 'chkAiFilmIncludeAudio') el.checked = true;
-    if (eid === 'aiModalSourceInput') el._closestMap['.form-group'] = sourceFormGroup;
+    if (eid === 'aiModalSourceInput') el._closestMap['.alan'] = sourceFormGroup;
     elements.set(eid, el);
   }
 }
@@ -489,6 +500,8 @@ const sandbox = {
     removeItem: (k) => store.delete(k)
   },
   window: null,
+  addEventListener() {},
+  removeEventListener() {},
   document,
   navigator: { clipboard: { writeText: async () => {} } },
   EventSource: function () { return { addEventListener() {}, close() {} }; },
@@ -499,25 +512,36 @@ const sandbox = {
     if (url.includes('/api/prompt/status')) {
       return { ok: true, json: async () => ({ ready: true, variants: { censored: { ready: true }, uncensored: { ready: true } }, llama_cli: true }) };
     }
-    if (url === '/api/film/status') {
+    if (url === '/api/film/status' || url.startsWith('/api/film/status?film_id=')) {
       return {
         ok: true,
         json: async () => ({
           success: true,
           is_active: true,
-          film: { film_id: 'film_active_test', durum: 'onay_bekliyor', asama: 'sahne_1_onay_bekliyor', aktif_sahne: 1, toplam_sahne: 1, bekleyen_sahne: 1 }
+          film: {
+            film_id: 'film_active_test', durum: 'onay_bekliyor', asama: 'sahne_1_onay_bekliyor', aktif_sahne: 1, toplam_sahne: 2, bekleyen_sahne: 1,
+            sahneler: [
+              { sahne: 1, ad: 'Kapi', baglanti: 'metin', kare: 192, sure_sn: 8, tohum: 42, durum: 'onay_bekliyor', cekim_sayisi: 1, etkin_cekim: 1, kapi: 'GECTI', preview_url: '', thumb_url: '' },
+              { sahne: 2, ad: 'Oda', baglanti: 'zincir', kare: 192, sure_sn: 8, tohum: 42, durum: 'sirada', cekim_sayisi: 0, etkin_cekim: null, kapi: '', preview_url: '', thumb_url: '' }
+            ]
+          }
         })
       };
     }
-    if (url.startsWith('/api/film/status?film_id=')) {
+    if (url.startsWith('/api/film/takes?film_id=')) {
       return {
         ok: true,
         json: async () => ({
-          success: true,
-          is_active: true,
-          film: { film_id: 'film_active_test', durum: 'onay_bekliyor', asama: 'sahne_1_onay_bekliyor', aktif_sahne: 1, toplam_sahne: 1, bekleyen_sahne: 1 }
+          success: true, film_id: 'film_active_test', baslik: 'Suren film', ayarlar: { genislik: 640, yukseklik: 384, fps: 24, onayli_mod: true }, surumler: [],
+          sahneler: [
+            { sahne: 1, ad: 'Kapi', istem: 'Kapi acilir', kare: 192, baglanti: 'metin', tohum: 42, ilk_kare: '', bagli_sahneler: [], cekimler: [{ no: 1, etkin: true, tohum: 42, istem: 'Kapi acilir', kapi: 'GECTI', video_url: '', preview_url: '', preview_mp4_url: '/media/runs/x/preview.mp4', thumb_url: '' }] },
+            { sahne: 2, ad: 'Oda', istem: 'Oda bostur', kare: 192, baglanti: 'zincir', tohum: 42, ilk_kare: '', bagli_sahneler: [], cekimler: [] }
+          ]
         })
       };
+    }
+    if (url === '/api/film/action') {
+      return { ok: true, json: async () => ({ success: true, film_id: 'film_active_test', message: '' }) };
     }
     if (url.includes('/api/prompt/enhance')) {
       return { ok: true, json: async () => ({ success: true, enhanced_prompt: 'ENHANCED_EN: ' + (body.prompt || ''), duration: 1.0 }) };
@@ -536,6 +560,7 @@ const sandbox = {
         })
       };
     }
+    if (url.startsWith('/api/speed')) return { ok: false, status: 404, json: async () => ({ error: 'yok' }) };
     return { ok: true, json: async () => ({}) };
   }
 };
@@ -546,47 +571,64 @@ for (const f of APP_FILES) vm.runInContext(fs.readFileSync(f, 'utf8'), sandbox, 
 docListeners['DOMContentLoaded'].forEach(fn => fn());
 
 (async () => {
-  await new Promise(r => setTimeout(r, 30));
+  const masa = (kod) => vm.runInContext(kod, sandbox);
+  const bekle = (ms) => new Promise(r => setTimeout(r, ms));
+  await bekle(60);
 
+  // Sayfa açılınca süren film masaya gelir; onay bekleyen sahnenin istemi çevrilip sahne yeniden çekilir
+  assert.strictEqual(document.getElementById('autoFilmTitle').value, 'Suren film');
+  assert.strictEqual(document.getElementById('btnApproveScene').hidden, false);
+  document.getElementById('btnFilmIstemCevir').click();
+  assert.strictEqual(sourceFormGroup.style.display || '', '');
+  assert.strictEqual(document.getElementById('aiModalSourceInput').value, 'Kapi acilir');
+  document.getElementById('btnConfirmAiEnhance').click();
+  await bekle(40);
+  assert.strictEqual(document.getElementById('filmSahneIstem').value, 'ENHANCED_EN: Kapi acilir');
+  document.getElementById('btnRetryScene').click();
+  await bekle(20);
+  const karar = fetchCalls.find(c => c.url === '/api/film/action');
+  assert.strictEqual(karar.body.action, 'retry');
+  assert.strictEqual(karar.body.prompt, 'ENHANCED_EN: Kapi acilir');
+  assert(Number.isInteger(karar.body.seed) && karar.body.seed !== 42, 'yeni tohum gitmedi');
+
+  // Senaryoyu yaz: sahneler masaya gelir, süren film etkilenmez
   const writerModal = document.getElementById('autoFilmAiWriterModal');
   document.getElementById('btnAutoFilmAiWriter').click();
   assert.strictEqual(writerModal.style.display, 'flex');
   aiFilmPills[1].click();
   document.getElementById('aiFilmStoryInput').value = 'Yagmurlu sokakta dedektif kosuyor.';
   document.getElementById('btnConfirmAutoFilmAiWriter').click();
-  await new Promise(r => setTimeout(r, 40));
-
+  await bekle(40);
+  assert.strictEqual(fetchCalls.find(c => c.url === '/api/film/generate_script').body.model_variant, 'uncensored');
   assert.strictEqual(document.getElementById('autoFilmTitle').value, 'Test Film');
   assert.strictEqual(document.getElementById('autoFilmCharacterNote').value, 'Detective Kerem in trench coat');
-  const scenesList = document.getElementById('autoFilmScenesList');
-  const sceneAiBtns = scenesList.querySelectorAll('.btn-tool-scene-ai');
-  assert.strictEqual(sceneAiBtns.length, 2);
+  assert.strictEqual(masa('state.autoFilmScenes.length'), 2);
+  assert.strictEqual(masa('filmMasa.id'), null);
 
-  sceneAiBtns[1].click();
+  // Tek sahnenin istemi: zincir sahnesi önceki sahnenin son karesinden başlar
+  masa('filmSahneSec(1)');
+  document.getElementById('btnFilmIstemCevir').click();
   assert.strictEqual(aiFrameRefPills[1].classList.contains('active'), true);
   document.getElementById('aiModalSourceInput').value = 'Dedektif arka sokaga sapar';
   document.getElementById('btnConfirmAiEnhance').click();
-  await new Promise(r => setTimeout(r, 40));
+  await bekle(40);
+  assert.strictEqual(document.getElementById('filmSahneIstem').value, 'ENHANCED_EN: Dedektif arka sokaga sapar');
 
+  // Bütün sahneler
   document.getElementById('btnAutoFilmBatchEnhance').click();
   assert.strictEqual(sourceFormGroup.style.display, 'none');
   document.getElementById('btnConfirmAiEnhance').click();
-  await new Promise(r => setTimeout(r, 50));
-
-  document.getElementById('approvalPromptInput').value = 'Kamerayi biraz daha yaklastir';
-  document.getElementById('btnApprovalAiEnhance').click();
-  assert.strictEqual(sourceFormGroup.style.display, '');
-  document.getElementById('btnConfirmAiEnhance').click();
-  await new Promise(r => setTimeout(r, 40));
-  assert.strictEqual(document.getElementById('approvalPromptInput').value, 'ENHANCED_EN: Kamerayi biraz daha yaklastir');
+  await bekle(50);
 
   const enh = fetchCalls.filter(c => c.url === '/api/prompt/enhance');
   assert.strictEqual(enh.length, 4);
-  assert.strictEqual(enh[0].body.frame_ref, 'init_only');
-  assert.strictEqual(enh[1].body.frame_ref, 'none');
-  assert.strictEqual(enh[2].body.frame_ref, 'init_only');
+  assert.strictEqual(enh[0].body.frame_ref, 'none');
+  assert.strictEqual(enh[1].body.frame_ref, 'init_only');
+  assert.strictEqual(enh[1].body.character_context, 'Detective Kerem in trench coat');
+  assert.strictEqual(enh[2].body.frame_ref, 'none');
+  assert.strictEqual(enh[3].body.frame_ref, 'init_only');
   assert.strictEqual(debugErrors.length, 0, 'Unexpected console.debug error: ' + debugErrors.join('; '));
-  assert(fetchCalls.some(c => c.url === '/api/film/status?film_id=film_active_test'), 'startFilmPolling did not trigger polling');
+  assert(fetchCalls.some(c => c.url === '/api/film/status?film_id=film_active_test'), 'süren filmin durumu sorulmadı');
 })().catch(e => {
   console.error(e);
   process.exit(1);

@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import studio.series_manager as sm
 
@@ -287,6 +288,26 @@ EP 3 | Büyük Hesaplaşma | Fırtınalı gecede fener kulesinin tepesinde kaça
         sm.delete_episode(self.series_root, sid, 2)
         with self.assertRaises(ValueError):
             sm.delete_episode(self.series_root, sid, 1)
+
+    def test_07_series_is_not_missing_while_it_is_being_saved(self):
+        """Windows'ta görülen hata: kayıt sürerken gelen okuma reddediliyor, dizi "bulunamadı" sayılıyordu."""
+        sid = sm.create_series(self.series_root, title="Gece")["series_id"]
+        asil = Path.read_text
+
+        def oku_yarisi(islev):
+            kalan = [2]
+
+            def oku(yol, *a, **k):
+                if kalan[0]:
+                    kalan[0] -= 1
+                    raise PermissionError(13, "Permission denied")
+                return asil(yol, *a, **k)
+
+            with mock.patch.object(Path, "read_text", oku):
+                return islev()
+
+        self.assertEqual(oku_yarisi(lambda: sm.get_series(self.series_root, sid))["title"], "Gece")
+        self.assertEqual([d["title"] for d in oku_yarisi(lambda: sm.list_series(self.series_root))], ["Gece"])
 
 
 if __name__ == "__main__":

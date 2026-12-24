@@ -8,6 +8,7 @@
 # Durdurma: <VT_ROOT>/DUR dosyasi olusturun; betik sd-cli'yi kapatir ve DURDU yazar.
 # Ortam: VT_ROOT, VT_ENGINE_BIN, VT_MODEL_DIR, VT_PYTHON, VT_GPU_CC / VT_GPU_VRAM (okumayi ezer, test icin), VT_MAX_KARE, VT_MAX_INIT_KARE, VT_MAX_JETON,
 #   deneysel (varsayilan KAPALI, UYARI basar): VT_ATTN_BUDGET (0..1, varsayilan 0.05), VT_CHUNK_MB (1..4096, varsayilan 64),
+#   VT_HIZ_AYARI (yalniz olcum kosulari icin gecici aday, bicimi scripts/hiz_ayari.py) runs/hiz_ayari.json'un yerine gecer; ikisi de yoksa komut degismez.
 #   VT_MARGIN_MB (1..4096, varsayilan 1; YALNIZ Linux uret.sh, YALNIZ iki asamali kosuda 1. asamanin SD_VRAM_MARGIN_MB payi; uret.ps1'de karsiligi yok; 0 yazmayin) [kullanici bildirdi, PR #31].
 set -euo pipefail
 
@@ -169,6 +170,18 @@ if [[ -n "$vt_marj" ]]; then
 fi
 [[ -z "$VT_AKTIF" ]] || echo "UYARI: [VT-W-DENEYSEL] deneysel VT_* aktif ($VT_AKTIF ); cikti kalite kurallari disina cikabilir, kalite kapisi bunu yakalamaz: olcum/paylasim icin kullanmayin"
 
+# --- olculmus hiz ayari (uret.ps1 ile ayni kural): kalite ayari degildir; kart, surucu ve motor ayniysa uygulanir. Elle verilen VT_ATTN_BUDGET onceliklidir.
+HIZ_TE="cpu"; HIZ_IS="4"; HIZ_GERI=0; ATTN_TABAN="$ATTN"
+if [[ -n "${VT_HIZ_AYARI:-}" || -f "$ROOT/runs/hiz_ayari.json" ]]; then
+  hiz_motor="$(sed -n 's/.*"motor"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_.-]*\)".*/\1/p' "$ROOT/engine/secili_motor.json" 2>/dev/null | head -n1 || true)"
+  hiz_cikti="$("$PY" -I "$SCRIPT_DIR/hiz_ayari.py" --kok "$ROOT" --motor-klasoru "$ENGINE_BIN" --motor-adi "$hiz_motor" 2>/dev/null)" || hiz_cikti="bilgi: hiz ayari yok sayildi: python calismadi ($PY); varsayilan ayarla uretiliyor"
+  [[ -z "$hiz_cikti" ]] || echo "${hiz_cikti%%$'\n'*}"
+  if [[ "$hiz_cikti" =~ $'\n'(cpu|gpu)\ ([0-9]+)\ ([0-9.]+)\ ([01])$ ]]; then
+    HIZ_TE="${BASH_REMATCH[1]}"; HIZ_IS="${BASH_REMATCH[2]}"; HIZ_GERI="${BASH_REMATCH[4]}"
+    [[ -n "$vt_attn" ]] || ATTN="${BASH_REMATCH[3]}"
+  fi
+fi
+
 # --- iki asama karari (uret.ps1 ile ayni): jeton > 7680, ya da 8 GB alti kartta --end-img
 IKI_ASAMA=0
 if [[ "$TEK_ASAMA" -eq 0 ]] && [[ "$JETON" -gt 7680 || ( -n "$END_IMG" && "$END_KISIT" -eq 1 ) ]]; then IKI_ASAMA=1; fi
@@ -193,16 +206,19 @@ TE="$MODEL_DIR/qwen3vl_32b_minimax_h3-Q4_K_M.gguf"
 VAE="$MODEL_DIR/minimax_h3_sol_vae_fp16.safetensors"
 AVAE="$MODEL_DIR/minimax_h3_audio_vae_fp32.safetensors"
 
-# ortak sd-cli argumanlari: uret.ps1 Ortak-Arg ile ayni sira ve deger
-ARGS=(-M vid_gen --diffusion-model "$DIT" --llm "$TE" --vae "$VAE" --audio-vae "$AVAE"
-  --prompt-file "$ISTEM" -W "$W" -H "$H" --video-frames "$KARE" --fps 24
-  --steps 6 --sampling-method euler --sigmas hyperflow-h3-flash-6 --cfg-scale 1.0
-  --rng cpu --seed "$SEED" -t 4 --flash-attn "off,diffusion=on"
-  --model-args "minimax_h3_attn_chunk_budget=$ATTN"
-  --offload-to-cpu --mmap --backend "te=cpu")
-[[ -z "$INIT_IMG" ]] || ARGS+=(--init-img "$INIT_IMG")
-[[ -z "$END_IMG" ]] || ARGS+=(--end-img "$END_IMG")
-ARGS+=(--log-level debug -o "$OUT_AVI")
+args_kur() {   # ortak sd-cli argumanlari: uret.ps1 Ortak-Arg ile ayni sira ve deger
+  ARGS=(-M vid_gen --diffusion-model "$DIT" --llm "$TE" --vae "$VAE" --audio-vae "$AVAE"
+    --prompt-file "$ISTEM" -W "$W" -H "$H" --video-frames "$KARE" --fps 24
+    --steps 6 --sampling-method euler --sigmas hyperflow-h3-flash-6 --cfg-scale 1.0
+    --rng cpu --seed "$SEED" -t "$HIZ_IS" --flash-attn "off,diffusion=on"
+    --model-args "minimax_h3_attn_chunk_budget=$ATTN"
+    --offload-to-cpu --mmap)
+  [[ "$HIZ_TE" == "gpu" ]] || ARGS+=(--backend "te=cpu")   # yazilmazsa metin kodlayici kartta kosar; agirliklari yine RAM'de durur
+  [[ -z "$INIT_IMG" ]] || ARGS+=(--init-img "$INIT_IMG")
+  [[ -z "$END_IMG" ]] || ARGS+=(--end-img "$END_IMG")
+  ARGS+=(--log-level debug -o "$OUT_AVI")
+}
+args_kur
 
 # ortam: dogrulanmis tarif (uret.ps1 ile ayni degerler; SD_VRAM_MARGIN_MB olculmus 1 (1. asama) ve 256 (2. asama), kart buyuklugune gore OYNATILMAZ;
 # tek bilincli ayar: VT_MARGIN_MB yalniz 1. asama, yalniz Linux, yukarida dogrulanir)
@@ -281,6 +297,17 @@ vram_ipucu() {   # yalniz hata YORUMLAMA, kesin degil
 log_temiz() {   # karolu VAE geri-dususu ya da bellek hatasi => gecersiz (uret.ps1 Log-Temiz ile ayni desen)
   ! grep -Eqi 'temporal tiling|retrying with|ALLOC_FAILED|cannot make enough memory' "$1"
 }
+hiz_sigmadi() {   # hiz_sigmadi <log> <cikis kodu>: motor kart belleginin yetmedigini soyledi mi? (uret.ps1 Hiz-Sigmadi ile ayni)
+  [[ "$HIZ_GERI" -eq 1 && -f "$1" ]] || return 1
+  log_temiz "$1" || return 0
+  [[ "$2" -ne 0 ]] || return 1
+  grep -Eqi 'failed during weight preparation|out of memory|cudaMalloc failed|graph allocation failed|failed to allocate CUDA|failed to reserve memory|vae decode compute failed|need [0-9.]+ ?MB.{0,60}budget' "$1"
+}
+hiz_geri_don() {   # ayni is bir kez varsayilan ayarla; ilk denemenin gunlugu sd_asama1_hiz.log olarak kalir
+  echo "uyari: hiz ayariyla bellek yetmedi, varsayilan ayarla yeniden deneniyor"
+  mv -f "$LOG1" "$RUN_DIR/sd_asama1_hiz.log"; rm -f "$OUT_AVI" "$LATENT"
+  HIZ_TE="cpu"; HIZ_IS="4"; HIZ_GERI=0; ATTN="$ATTN_TABAN"; args_kur
+}
 asama_kos() {   # asama_kos <etiket> <log> VAR=deger ...  -> sd-cli cikis kodunu dondurur; DUR ve sure tavani izlenir
   local etiket="$1" log="$2"; shift 2
   env "$@" "$SD_CLI" "${ARGS[@]}" > "$log" 2>&1 &
@@ -308,6 +335,8 @@ echo "uret: $KARE kare, ${W}x${H}, $([[ "$IKI_ASAMA" -eq 1 ]] && echo 2 || echo 
 if [[ "$IKI_ASAMA" -eq 1 ]]; then
   echo "== Asama 1: DiT (latent uretimi)"
   k1=0; asama_kos _a1 "$LOG1" "${ENV1[@]}" || k1=$?
+  # 1. asamanin attigi VAE'nin karoya dusmesi normaldir; yalniz latent cikmadiysa geri donulur
+  if [[ ! -s "$LATENT" ]] && hiz_sigmadi "$LOG1" "$k1"; then hiz_geri_don; k1=0; asama_kos _a1 "$LOG1" "${ENV1[@]}" || k1=$?; fi
   if [[ ! -f "$LATENT" ]] || [[ "$(wc -c < "$LATENT")" -lt 1048576 ]]; then
     tail -n 25 "$LOG1" >&2 || true; vram_ipucu
     hata VT-E-LATENT "asama 1 latent yazmadi (cikis $k1); $LOG1 dosyasina bakin"
@@ -320,6 +349,7 @@ if [[ "$IKI_ASAMA" -eq 1 ]]; then
 else
   echo "== Tek asama: DiT + VAE"
   k1=0; asama_kos _a1 "$LOG1" "${ENV1[@]}" || k1=$?
+  if hiz_sigmadi "$LOG1" "$k1"; then hiz_geri_don; k1=0; asama_kos _a1 "$LOG1" "${ENV1[@]}" || k1=$?; fi
   [[ "$k1" -eq 0 ]] || echo "UYARI: sd-cli cikis kodu '$k1' (tek basina basari olcutu degil; avi + kare sayisi + log denetlenir)"
   SON_LOG="$LOG1"
 fi

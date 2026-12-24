@@ -1,0 +1,40 @@
+/* VideoTurko Studio: Film alanı, dar ekran */
+
+@media (max-width: 900px) {
+  /* Kaydırılan sayfada iki sabit ayak üst üste binmesin: yalnız sahnelerinki sabit kalır */
+  .film-sag > .bolme-ayak {
+    position: static;
+  }
+
+  /* Yalnız bilgi yazan ayak listenin üstünde durmaz */
+  .film-sol > .film-ayak:not(:has(> .dugme-tam:not([hidden]))) {
+    position: static;
+  }
+
+  .film-bos {
+    max-width: none;
+    margin: 0;
+  }
+
+  .film-ozet-bas {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .film-ozet-sayilar {
+    grid-column: 1 / -1;
+  }
+
+  .film-orta > .goruntu-eylem {
+    flex-wrap: wrap;
+  }
+
+  .film-film-eylem {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .film-pencere .alan-yan {
+    grid-template-columns: 1fr;
+  }
+}

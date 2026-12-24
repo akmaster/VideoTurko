@@ -1,51 +1,22 @@
+  <!-- Boş dizi ekle (series_auto.js) -->
   <div class="modal-overlay" id="seriesNewModal" style="display: none;">
     <div class="modal-content modal-content-sm">
       <div class="modal-header">
-        <h3>📺 Yeni Mini Dizi Başlat</h3>
-        <button type="button" class="btn-modal-close" id="btnCloseSeriesNewModal">✕</button>
+        <h2>Boş dizi ekle</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnCloseSeriesNewModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" for="newSeriesTitleInput">Dizi Adı:</label>
-          <input type="text" id="newSeriesTitleInput" class="studio-input" placeholder="Örn: Sisli Liman Dosyası">
+      <div class="modal-body dizi-pencere">
+        <div class="alan"><label class="alan-etiket" for="newSeriesTitleInput">Dizinin adı</label><input type="text" class="girdi" id="newSeriesTitleInput" maxlength="120" placeholder="Sisli Liman" autocomplete="off"></div>
+        <div class="alan"><label class="alan-etiket" for="newSeriesLoglineInput">Dizinin konusu</label><textarea class="girdi" id="newSeriesLoglineInput" rows="3" maxlength="6000"></textarea></div>
+        <div class="alan-yan">
+          <div class="alan"><label class="alan-etiket" for="newSeriesStyleSelect">Görsel stil</label><select class="secim" id="newSeriesStyleSelect" data-dizi-secenek="stil" data-ilk="cinema_35mm"></select></div>
+          <div class="alan"><label class="alan-etiket" for="newSeriesAspectSelect">Biçim</label><select class="secim" id="newSeriesAspectSelect" data-dizi-secenek="bicim" data-ilk="landscape"></select></div>
         </div>
-        <div class="form-group">
-          <label class="form-label" for="newSeriesLoglineInput">Genel Evren / Hikâye Özeti:</label>
-          <textarea id="newSeriesLoglineInput" class="studio-textarea" rows="3" placeholder="Karakterler, mekân ve ana gizem..."></textarea>
-        </div>
-        <div class="series-meta-grid">
-          <div class="series-field">
-            <label for="newSeriesStyleSelect">Görsel Stil</label>
-            <select id="newSeriesStyleSelect" class="studio-select">
-              <option value="cinema_35mm">35mm Sinema</option>
-              <option value="zero_fx">Sıfır Efekt</option>
-              <option value="cyberpunk">Siberpunk</option>
-              <option value="animation_3d">3D Animasyon</option>
-              <option value="documentary">Belgesel</option>
-            </select>
-          </div>
-          <div class="series-field">
-            <label for="newSeriesAspectSelect">Format</label>
-            <select id="newSeriesAspectSelect" class="studio-select">
-              <option value="landscape">Yatay 640×384</option>
-              <option value="portrait">Dikey 384×640</option>
-            </select>
-          </div>
-          <div class="series-field">
-            <label for="newSeriesEngineSelect">Storyboard Motoru</label>
-            <select id="newSeriesEngineSelect" class="studio-select">
-              <option value="z_image_turbo" selected>Z-Image-Turbo (Q8_0)</option>
-              <option value="qwen_edit">Qwen-Image-Edit 2509 (Referanslı)</option>
-              <option value="qwen_edit_2511">Qwen-Image-Edit 2511 (Referanslı • Güçlü Yüz Koruma)</option>
-              <option value="realvis_xl">RealVisXL V5.0 (SDXL • Ultra Gerçekçi)</option>
-              <option value="minimax_h3">VideoTurko / MiniMax H3 (56 Kare → Orta Kare)</option>
-            </select>
-          </div>
-        </div>
+        <div class="alan"><label class="alan-etiket" for="newSeriesEngineSelect">Görsel modeli</label><select class="secim" id="newSeriesEngineSelect" data-dizi-secenek="gorsel" data-ilk="z_image_turbo"></select></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-tool" id="btnCancelSeriesNewModal">İptal</button>
-        <button type="button" class="btn-primary-generate" id="btnConfirmSeriesCreate">✨ Diziyi Oluştur</button>
+        <button type="button" class="dugme" id="btnCancelSeriesNewModal">Vazgeç</button>
+        <button type="button" class="dugme dugme-acik" id="btnConfirmSeriesCreate">Diziyi ekle</button>
       </div>
     </div>
   </div>

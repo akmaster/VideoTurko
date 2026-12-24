@@ -59,7 +59,7 @@ Antigravity arayüzünde **... > MCP Servers** üzerinden sunucuyu yenileyip akt
 | `VT_MCP_INIT_DIR` | boş (açık kip) | `upload_image` / `upload_audio` için izinli klasörler; `girdi` önerilir |
 | `VT_MCP_ALLOW_INIT` | `1` | `0` = dosya yüklemeyi kapat |
 
-## Araçlar (66)
+## Araçlar (69)
 
 | Grup | Araçlar |
 |---|---|
@@ -70,7 +70,7 @@ Antigravity arayüzünde **... > MCP Servers** üzerinden sunucuyu yenileyip akt
 | Son işlem | `stitch_clips`, `enhance_video`, `fps_boost`, `edit_video`, `add_audio`, `audio_status`, `postprocess_status` |
 | Dudak senk (MuseTalk v1.5) | `lipsync_models_status`, `lipsync_generate`, `lipsync_batch`, `lipsync_job_status`, `lipsync_cancel`, `lipsync_list` |
 | Yapay zekâ | `prompt_status`, `enhance_prompt`, `generate_film_script` |
-| Film | `film_start`, `film_status`, `film_list`, `film_action`, `film_cancel` |
+| Film | `film_start`, `film_status`, `film_list`, `film_action`, `film_cancel`, `film_takes` (saklanan çekimler), `film_retake` (biten filmde tek sahneyi yeniden çekme), `film_take_select` |
 | Kütüphane | `characters_list/save/delete`, `presets_list/save/delete` |
 | Mini dizi | `series_list`, `series_get`, `series_create`, `series_blueprint`, `series_update`, `series_delete`, `series_cast_save`, `series_cast_delete`, `series_translate`, `series_episode_script`, `series_episode_storyboard`, `series_episode_render`, `series_episode_delete` |
 

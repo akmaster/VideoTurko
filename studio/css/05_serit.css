@@ -1,0 +1,440 @@
+/* VideoTurko Studio: film şeridi, sahne listesi, çekim listesi, görsel ızgarası
+   Şeridi vtSerit() kurar (js/00_serit.js). Klibin genişliği süresiyle orantılıdır. */
+
+/* ---- Film şeridi ---- */
+.serit {
+  flex: none;
+  overflow-x: auto;
+  border-top: 1px solid var(--dikis);
+  background: var(--zemin);
+}
+
+.serit-ic {
+  position: relative;
+  width: max(100%, var(--en-az, 0px));
+  padding: 0 var(--a-4) var(--a-3);
+}
+
+.serit-cetvel {
+  position: relative;
+  height: 32px;
+}
+
+/* Cetvelin sapı klip kenarıyla aynı hizada durur: sap 12 px geniştir */
+.serit-cetvel > .oynatici-iz {
+  position: absolute;
+  inset: 0 -6px;
+  width: calc(100% + 12px);
+  margin: 0;
+}
+
+/* İzlenecek film yokken (çekim sürerken) çentikler kalır, sap görünmez */
+.serit .oynatici-iz:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.serit .oynatici-iz:disabled::-webkit-slider-thumb {
+  visibility: hidden;
+}
+
+.serit .oynatici-iz:disabled::-moz-range-thumb {
+  visibility: hidden;
+}
+
+.serit-sn {
+  position: absolute;
+  top: 3px;
+  left: var(--yer);
+  padding-left: 5px;
+  color: var(--yazi-3);
+  font: var(--y-12);
+  font-stretch: var(--dar);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.serit-klipler {
+  display: flex;
+}
+
+.klip-yer {
+  position: relative;
+  flex: var(--sn, 1) 1 0;
+  min-width: 0;
+  container: klip / inline-size;
+}
+
+.klip-yer + .klip-yer {
+  padding-left: 2px;
+}
+
+.klip {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 84px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--tus-basili);
+  color: var(--yazi-2);
+  font: var(--y-12);
+  text-align: left;
+}
+
+.klip-gorsel {
+  display: block;
+  height: 58px;
+  background: var(--girdi) 0 0 / auto 100% repeat-x;
+}
+
+.klip-ad {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px 0 3px;
+  white-space: nowrap;
+}
+
+.klip-ad > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dar klipte önce süre, sonra ad gizlenir; plaka hep kalır */
+@container klip (max-width: 96px) {
+  .klip-ad > .sayi { display: none; }
+}
+
+@container klip (max-width: 68px) {
+  .klip-ad > span:nth-child(2) { display: none; }
+}
+
+.klip-ad > .sayi {
+  margin-left: auto;
+  color: var(--yazi-3);
+}
+
+.klip:hover {
+  background: var(--tus);
+  color: var(--yazi);
+}
+
+.klip[aria-current="true"] {
+  background: var(--secili);
+  color: var(--yazi);
+}
+
+.klip[aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px var(--yazi);
+}
+
+.klip[aria-current="true"] .klip-ad > .sayi {
+  color: var(--yazi-2);
+}
+
+.klip:focus-visible {
+  outline-offset: 1px;
+}
+
+.klip > .ilerleme {
+  position: absolute;
+  inset: 54px 0 auto;
+}
+
+/* Geçiş simgesi iki klibin birleştiği yerde durur */
+.klip-gecis {
+  position: absolute;
+  top: 18px;
+  left: -10px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--cevre);
+  color: var(--yazi);
+}
+
+.serit-imlec {
+  position: absolute;
+  top: 28px;
+  bottom: var(--a-3);
+  left: calc(var(--a-4) + (100% - 2 * var(--a-4)) * var(--oran, 0) - 1px);
+  z-index: 2;
+  width: 2px;
+  background: var(--kayit);
+  pointer-events: none;
+}
+
+/* ---- Sahne listesi: plakalar alt alta, geçiş simgesi iki sahnenin arasında ---- */
+.sahneler {
+  display: block;
+}
+
+.sahne {
+  position: relative;
+}
+
+.sahne > .satir {
+  min-height: 64px;
+  padding: 10px var(--a-3) 10px var(--a-4);
+}
+
+/* Ayraç plakaların sağından başlar: soldaki sütunda yalnız plaka ve geçiş simgesi dizilir */
+.sahne + .sahne > .satir::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 58px;
+  height: 1px;
+  background: var(--cizgi);
+}
+
+.sahne-gecis {
+  position: absolute;
+  top: -10px;
+  left: var(--a-4);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 20px;
+  color: var(--yazi-2);
+}
+
+.sahne .satir-gorsel,
+.cekim .satir-gorsel {
+  width: 72px;
+  height: 43px;
+}
+
+.sahne-ekle {
+  padding-left: 23px;
+  color: var(--yazi-2);
+}
+
+.sahne-ekle > .ikon {
+  margin-right: 7px;
+}
+
+.sahne-ekle:hover {
+  color: var(--yazi);
+}
+
+/* Henüz çekilmemiş sahnenin yeri */
+.satir-gorsel:is(span) {
+  display: grid;
+  place-items: center;
+  color: var(--yazi-3);
+  font: var(--y-12);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Çekimler: satıra basınca izlenir ve işlemleri açılır ---- */
+.cekimler {
+  margin: 0 calc(-1 * var(--a-4));
+}
+
+.cekim > .satir {
+  min-height: 59px;
+  padding-block: var(--a-2);
+}
+
+.cekim .satir-ad {
+  display: flex;
+  align-items: center;
+  gap: var(--a-2);
+}
+
+.cekim .satir-ad small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--yazi-2);
+  font: var(--y-12);
+}
+
+.cekim:has(> .satir[aria-current="true"]) {
+  background: var(--secili);
+}
+
+.cekim > .satir[aria-current="true"] {
+  background: transparent;
+}
+
+.cekim-islem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--a-1);
+  padding: 0 var(--a-3) var(--a-2) var(--a-4);
+}
+
+.cekim-islem .dugme:not(.dugme-acik) {
+  background: transparent;
+}
+
+.cekim-islem .dugme:not(.dugme-acik):hover {
+  background: var(--tus-ustu);
+}
+
+/* ---- Kapsam: kısa radyo listesi, altında seçilenin açıklaması ---- */
+.secenekler {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.secenekler + .alan-ipucu {
+  min-height: 32px;
+  margin-top: 6px;
+}
+
+.secenekler ~ .dugme-ana {
+  margin-top: var(--a-3);
+}
+
+/* Kısa ekranda yer istem kutusuna kalır; açıklama seçeneğin ipucundadır (title) */
+@media (max-height: 800px) {
+  .secenekler + .alan-ipucu {
+    display: none;
+  }
+}
+
+/* ---- Görüntünün üstündeki satır: ne izleniyor ---- */
+.goruntu-bas {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--a-3);
+  min-height: 48px;
+  padding: 0 var(--a-3) 0 var(--a-4);
+  border-bottom: 1px solid var(--dikis);
+  color: var(--yazi-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.goruntu-bas > .bolutlu {
+  flex: none;
+}
+
+.goruntu-bas > .bolutlu > button {
+  min-width: 72px;
+  padding: 0 14px;
+}
+
+/* ---- Seçili sahne bölmesi: sekmeler, plaka ve ad, karar ayağı ---- */
+.sekme-bas {
+  align-items: stretch;
+  padding-block: 0;
+}
+
+.sekme-bas > .sekmeler {
+  border: 0;
+}
+
+.sekme-bas .sekme {
+  min-height: 47px;
+}
+
+.sahne-bas {
+  display: flex;
+  align-items: center;
+  gap: var(--a-2);
+  padding: var(--a-3) var(--a-2) var(--a-3) var(--a-4);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.sahne-bas > .girdi-baslik {
+  margin-left: 0;
+}
+
+.sahne-bas ~ .uyari {
+  margin: var(--a-3) var(--a-4) 0;
+}
+
+.karar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--a-2);
+}
+
+/* Şeritli oynatıcı: zaman cetveli şeridin üstündedir, çubukta yeri boş kalır */
+.oynatici-seritli .oynatici-iz {
+  visibility: hidden;
+}
+
+/* ---- Görsel ızgarası: galeri ve montaj havuzu. Kutu yok; görsel ve altında iki satır. ---- */
+.izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--oge-en, 208px), 1fr));
+  gap: var(--a-5) var(--a-3);
+}
+
+.izgara-oge {
+  position: relative;
+  min-width: 0;
+}
+
+.izgara-gorsel {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 640 / 384;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--cevre);
+}
+
+.izgara-gorsel > :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.izgara-gorsel > .plaka {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
+.izgara-gorsel > .izgara-sure {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--oluk);
+  color: var(--yazi);
+  font: 500 var(--y-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.izgara-sec {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+}
+
+.izgara-oge > .satir-ad {
+  margin-top: 7px;
+}
+
+.izgara-oge:hover .izgara-gorsel {
+  box-shadow: 0 0 0 1px var(--cizgi-canli);
+}
+
+.izgara-oge:is([aria-current="true"], .secili) .izgara-gorsel,
+.izgara-oge:has(.izgara-sec:checked) .izgara-gorsel {
+  box-shadow: 0 0 0 2px var(--yazi);
+}

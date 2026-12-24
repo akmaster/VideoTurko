@@ -1,105 +1,235 @@
-// VideoTurko Studio — İyileştir modalı (kalite + FPS)
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 24c. İyileştir penceresi: netlik ve boyut, akıcılık, önce ve sonra karşılaştırması
+// Kaynak, süren iş ve sonucun yeri 24_medya_islem.js, karşılaştırma çizgisi 24_once_sonra.js dosyasındadır.
 
-  // --- 4. Enhance Video Modal System ---
-  const ENHANCE_PRESETS = {
-    cinema: {
-      scale: '1080p', fps: 60, miMode: 'rife', crf: 17,
-      aiUpscale: true, cas: true, sharpen: false, denoise: false,
-      deband: true, deshake: false, color: true, grain: true, audioNorm: true
-    },
-    social: {
-      scale: '1080p', fps: 60, miMode: 'framerate', crf: 17,
-      aiUpscale: false, cas: true, sharpen: false, denoise: false,
-      deband: false, deshake: false, color: true, grain: false, audioNorm: true
-    },
-    restore: {
-      scale: '1080p', fps: 24, miMode: 'mci', crf: 15,
-      aiUpscale: true, cas: true, sharpen: false, denoise: true,
-      deband: true, deshake: true, color: false, grain: false, audioNorm: false
-    },
-    archive4k: {
-      scale: '4k', fps: 60, miMode: 'rife', crf: 15,
-      aiUpscale: true, cas: true, sharpen: false, denoise: false,
-      deband: true, deshake: false, color: false, grain: false, audioNorm: true
-    }
+  // Kutular: listede olan açılır, olmayan kapanır
+  const IYILESTIR_PAKETLERI = {
+    sinema: { olcek: '1080p', fps: '60', yontem: 'rife', crf: '17', acik: ['AiUpscale', 'Cas', 'Deband', 'Color', 'Grain', 'AudioNorm'] },
+    sosyal: { olcek: '1080p', fps: '60', yontem: 'framerate', crf: '17', acik: ['Cas', 'Color', 'AudioNorm'] },
+    bulanik: { olcek: '1080p', fps: '0', yontem: 'mci', crf: '15', acik: ['AiUpscale', 'Cas', 'Denoise', 'Deband', 'Deshake'] },
+    dortk: { olcek: '4k', fps: '60', yontem: 'rife', crf: '15', acik: ['AiUpscale', 'Cas', 'Deband', 'AudioNorm'] },
   };
 
-  function applyEnhancePreset(presetKey) {
-    const p = ENHANCE_PRESETS[presetKey];
-    if (!p) return;
-    state.selectedEnhanceScale = p.scale;
-    state.selectedEnhanceFps = p.fps;
-    state.selectedEnhanceMiMode = p.miMode;
-    state.selectedEnhanceCrf = p.crf;
+  const IYILESTIR_KUTULARI = {
+    AiUpscale: 'chkEnhanceAiUpscale', Cas: 'chkEnhanceCas', Sharpen: 'chkSharpen', Denoise: 'chkEnhanceDenoise', Deband: 'chkEnhanceDeband',
+    Deshake: 'chkEnhanceDeshake', Color: 'chkEnhanceColor', Grain: 'chkEnhanceGrain', AudioNorm: 'chkEnhanceAudioNorm',
+  };
 
-    document.querySelectorAll('#enhancePresetGrid .btn-enhance-preset').forEach(b => {
-      b.classList.toggle('active', b.dataset.enhancePreset === presetKey);
-    });
-    document.querySelectorAll('#enhanceModal .btn-enhance-pill[data-scale]').forEach(b => {
-      b.classList.toggle('active', b.dataset.scale === p.scale);
-    });
-    document.querySelectorAll('#enhanceModal .btn-fps-pill').forEach(b => {
-      b.classList.toggle('active', parseInt(b.dataset.fps, 10) === p.fps);
-    });
-    document.querySelectorAll('#enhanceModal .btn-mimode-pill').forEach(b => {
-      b.classList.toggle('active', (b.dataset.mimode || 'mci') === p.miMode);
-    });
-    document.querySelectorAll('#enhanceModal .btn-crf-pill').forEach(b => {
-      b.classList.toggle('active', parseInt(b.dataset.crf, 10) === p.crf);
-    });
+  const ARA_KARE_NOTU = {
+    rife: 'Üretim sürerken çalışmaz.',
+    mci: 'Üretim sürerken de çalışır, birkaç dakika alır.',
+    framerate: 'Saniyeler sürer, işlemciyi az yorar.',
+    blend: 'Hızlı harekette iz bırakabilir.',
+  };
 
-    const setChk = (id, val) => {
-      const box = document.getElementById(id);
-      if (box) box.checked = Boolean(val);
-    };
-    setChk('chkEnhanceAiUpscale', p.aiUpscale);
-    setChk('chkEnhanceCas', p.cas);
-    setChk('chkSharpen', p.sharpen);
-    setChk('chkEnhanceDenoise', p.denoise);
-    setChk('chkEnhanceDeband', p.deband);
-    setChk('chkEnhanceDeshake', p.deshake);
-    setChk('chkEnhanceColor', p.color);
-    setChk('chkEnhanceGrain', p.grain);
-    setChk('chkEnhanceAudioNorm', p.audioNorm);
+  const iyilestir = { kaynak: null, sonuc: null, akici: false, istek: null, hata: '', karsilastir: null };
+
+  const iyilestirDugumu = (id) => document.getElementById(id);
+  const iyilestirKutusu = (ad) => iyilestirDugumu(IYILESTIR_KUTULARI[ad]);
+  const iyilestirSecili = (ad) => (iyilestirDugumu('enhanceForm').querySelector(`input[name="${ad}"]:checked`) || {}).value;
+
+  function iyilestirSec(ad, deger) {
+    const g = iyilestirDugumu('enhanceForm').querySelector(`input[name="${ad}"][value="${deger}"]`);
+    if (g) g.checked = true;
   }
 
-  function initEnhanceModal() {
-    let enhanceTarget = { path: null, targetPlayer: 'main' };
+  function iyilestirPaketi(ad) {
+    const p = IYILESTIR_PAKETLERI[ad];
+    if (!p) return;
+    ['olcek', 'fps', 'crf'].forEach(k => iyilestirSec(k, p[k]));
+    iyilestirDugumu('enhanceYontem').value = p.yontem;
+    Object.keys(IYILESTIR_KUTULARI).forEach(k => { iyilestirKutusu(k).checked = p.acik.includes(k); });
+    iyilestirYaz();
+  }
 
-    // One modal, two sections: quality (/api/enhance_video) and FPS only (/api/fps_boost)
-    const setEnhanceSection = (section) => {
-      const isFps = section === 'fps';
-      if (el.enhancePaneQuality) el.enhancePaneQuality.style.display = isFps ? 'none' : '';
-      if (el.enhancePaneFps) el.enhancePaneFps.style.display = isFps ? '' : 'none';
-      if (el.btnRunEnhance) el.btnRunEnhance.style.display = isFps ? 'none' : '';
-      if (el.btnExecuteFpsBoost) el.btnExecuteFpsBoost.style.display = isFps ? '' : 'none';
-      [[el.enhanceTabQuality, !isFps], [el.enhanceTabFps, isFps]].forEach(([tab, on]) => {
-        if (!tab) return;
-        tab.classList.toggle('active', on);
-        if (typeof tab.setAttribute === 'function') tab.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
+  // Ayarlar elle değişince de hangi pakete denk geldiği görünür
+  function iyilestirEslesenPaket() {
+    const acik = Object.keys(IYILESTIR_KUTULARI).filter(k => iyilestirKutusu(k).checked);
+    return Object.keys(IYILESTIR_PAKETLERI).find((ad) => {
+      const p = IYILESTIR_PAKETLERI[ad];
+      return ['olcek', 'fps', 'crf'].every(k => iyilestirSecili(k) === p[k])
+        && (p.fps === '0' || iyilestirDugumu('enhanceYontem').value === p.yontem)
+        && acik.length === p.acik.length && acik.every(k => p.acik.includes(k));
+    });
+  }
+
+  // Sunucu uzun kenarı 1280, 1920 ya da 3840 yapar, ötekini çift sayıya yuvarlar
+  function iyilestirOlcusu() {
+    const v = iyilestirDugumu(iyilestir.sonuc ? 'enhanceOnce' : 'enhancePreview');
+    const [w, h] = [v.videoWidth, v.videoHeight];
+    const uzun = { '720p': 1280, '1080p': 1920, '4k': 3840 }[iyilestirSecili('olcek')];
+    if (!w) return '';
+    if (!uzun) return `${w}x${h}`;
+    const cift = (x) => Math.round(x / 2) * 2;
+    return w > h ? `${uzun}x${cift((h * uzun) / w)}` : `${cift((w * uzun) / h)}x${uzun}`;
+  }
+
+  // =========================================================================
+  // EKRAN
+  // =========================================================================
+  function iyilestirYaz() {
+    if (!iyilestir.kaynak || el.enhanceModal.style.display === 'none') return;
+    const { akici, sonuc } = iyilestir;
+    [['enhanceTabQuality', 'enhancePaneQuality', !akici], ['enhanceTabFps', 'enhancePaneFps', akici]].forEach(([sekme, bolum, on]) => {
+      iyilestirDugumu(sekme).setAttribute('aria-selected', String(on));
+      iyilestirDugumu(sekme).tabIndex = on ? 0 : -1;
+      iyilestirDugumu(bolum).hidden = !on;
+    });
+
+    const paket = iyilestirEslesenPaket();
+    iyilestirDugumu('enhancePresetGrid').querySelectorAll('[data-paket]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.paket === paket));
+      b.classList.toggle('secili', b.dataset.paket === paket);
+    });
+    iyilestirDugumu('enhanceOlcu').textContent = iyilestirOlcusu();
+    iyilestirDugumu('enhanceYontemAlani').hidden = iyilestirSecili('fps') === '0';
+    iyilestirDugumu('enhanceYontemNot').textContent = ARA_KARE_NOTU[iyilestirDugumu('enhanceYontem').value];
+    // Sunucu ikisini birden uygulamaz: Netleştir öne geçer
+    iyilestirKutusu('Sharpen').disabled = iyilestirKutusu('Cas').checked;
+    const acik = Object.keys(IYILESTIR_KUTULARI).filter(k => iyilestirKutusu(k).checked && !iyilestirKutusu(k).disabled).length;
+    iyilestirDugumu('enhanceDuzeltmeOzet').textContent = acik ? `${acik} açık` : 'Kapalı';
+
+    const is = medyaIsi;
+    el.btnRunEnhance.textContent = akici ? 'Akıcılaştır' : 'İyileştir';
+    el.btnRunEnhance.disabled = !!is;
+    iyilestirDugumu('btnCancelEnhanceModal').textContent = is || sonuc ? 'Kapat' : 'Vazgeç';
+    iyilestirDugumu('enhanceIlerleme').hidden = !is;
+    if (is) iyilestirDugumu('enhanceIlerleme').firstElementChild.style.setProperty('--dolu', `${is.yuzde}%`);
+    iyilestirDugumu('enhanceNot').textContent = is ? `${medyaIlerlemeMetni()}. Pencereyi kapatabilirsiniz, iş sürer.`
+      : (sonuc ? `${sonuc.akici ? 'Akıcılaştırılmış' : 'İyileştirilmiş'} video hazır. Aslı duruyor.` : 'Sonuç ayrı bir video olarak kaydedilir.');
+    const indir = iyilestirDugumu('btnEnhanceIndir');
+    indir.hidden = !sonuc || !!is;
+    if (sonuc) { indir.href = sonuc.veri.url; indir.download = uretimDosyaAdi({ ad: iyilestir.kaynak.ad }, sonuc.ek, 'mp4'); }
+    const hata = iyilestirDugumu('enhanceHata');
+    hata.hidden = !iyilestir.hata;
+    hata.innerHTML = iyilestir.hata ? `${ikon('uyari')}<div>${iyilestir.hata}</div>` : '';
+  }
+
+  function iyilestirBolumu(akici, odak) {
+    iyilestir.akici = akici;
+    iyilestir.hata = '';
+    iyilestirYaz();
+    if (odak) iyilestirDugumu(akici ? 'enhanceTabFps' : 'enhanceTabQuality').focus();
+  }
+
+  // =========================================================================
+  // AÇ, KAPAT
+  // =========================================================================
+  // istek: akıcılaştırmada sunucuya giden kimlik (iş, film ya da dosya yolu)
+  function iyilestirAc(yol, hedef, { akici = false, istek = null } = {}) {
+    if (!yol) { vtBildir('Önce bir video açın.', 'bilgi'); return; }
+    iyilestirSonucuBirak();
+    Object.assign(iyilestir, { kaynak: medyaKaynagi(yol, hedef), sonuc: null, akici, istek, hata: '' });
+    iyilestirDugumu('enhanceAd').textContent = iyilestir.kaynak.ad;
+    iyilestir.karsilastir.kapat();
+    el.enhanceModal.style.display = 'flex';
+    medyaOnizle(iyilestirDugumu('enhancePreview'), iyilestir.kaynak, iyilestirDugumu('enhanceHazirlik'));
+    iyilestirYaz();
+  }
+
+  // Sonuç, pencere kapanınca kaynağın açık olduğu yere geçer: iki yerde birden ses çıkmaz
+  function iyilestirSonucuBirak() {
+    const { kaynak, sonuc } = iyilestir;
+    if (kaynak && sonuc) medyaSonucuVer(kaynak, sonuc.veri, { ek: sonuc.ek });
+    iyilestir.sonuc = null;
+  }
+
+  function iyilestirKapat() {
+    if (!iyilestir.kaynak) { el.enhanceModal.style.display = 'none'; return; }
+    iyilestirSonucuBirak();
+    iyilestir.kaynak = null;
+    iyilestir.karsilastir.kapat();
+    medyaBirak(iyilestirDugumu('enhancePreview'));
+    el.enhanceModal.style.display = 'none';
+  }
+
+  // =========================================================================
+  // BAŞLAT
+  // =========================================================================
+  function iyilestirAdimi() {
+    const { kaynak, akici, istek } = iyilestir;
+    if (akici) {
+      return {
+        rota: '/api/fps_boost',
+        evreler: ['Ara kareler ekleniyor'],
+        istek: () => ({ target_fps: Number(iyilestirSecili('akiciFps')), mode: iyilestirSecili('fpsAlgo'), ...(istek || { video_path: kaynak.yol }) }),
+      };
+    }
+    const acik = (ad) => iyilestirKutusu(ad).checked;
+    const govde = {
+      video_path: kaynak.yol,
+      scale_mode: iyilestirSecili('olcek'),
+      target_fps: Number(iyilestirSecili('fps')),
+      mi_mode: iyilestirDugumu('enhanceYontem').value,
+      crf: Number(iyilestirSecili('crf')),
+      ai_upscale: acik('AiUpscale'),
+      cas_sharpen: acik('Cas'),
+      sharpen: acik('Sharpen'),
+      denoise: acik('Denoise'),
+      deband: acik('Deband'),
+      deshake: acik('Deshake'),
+      color_grade: acik('Color'),
+      film_grain: acik('Grain'),
+      normalize_audio: acik('AudioNorm'),
     };
-    if (el.enhanceTabQuality) el.enhanceTabQuality.addEventListener('click', () => setEnhanceSection('quality'));
-    if (el.enhanceTabFps) el.enhanceTabFps.addEventListener('click', () => setEnhanceSection('fps'));
+    // Büyütme ayrı geçiştir; ardından başka iş yoksa sunucu ikinci geçişi hiç yapmaz
+    const ikinci = govde.target_fps > 0 || ['Cas', 'Sharpen', 'Denoise', 'Deband', 'Deshake', 'Color', 'Grain', 'AudioNorm'].some(acik);
+    const son = govde.target_fps > 0 ? 'Ara kareler ekleniyor' : (govde.scale_mode === 'none' || govde.ai_upscale ? 'Düzeltmeler uygulanıyor' : 'Büyütülüyor');
+    return { rota: '/api/enhance_video', evreler: govde.ai_upscale ? ['Ayrıntı çiziliyor', ...(ikinci ? [son] : [])] : [son], istek: () => govde };
+  }
 
-    // srcPath: explicit video path (stitched film / media editor), targetPlayer: 'main' | 'stitched'
-    // section: 'quality' | 'fps'. boostSourceSet: the caller already chose the FPS source.
-    window.vtOpenEnhanceForSource = (srcPath, targetPlayer = 'main', section = 'quality', boostSourceSet = false) => {
-      enhanceTarget = { path: srcPath || null, targetPlayer };
-      if (!boostSourceSet) {
-        if (targetPlayer === 'stitched') {
-          currentBoostSource = srcPath ? { type: 'path', id: null, path: srcPath, targetPlayer: 'stitched' } : (getStitchedBoostSource() || currentBoostSource);
-        } else if (srcPath) {
-          currentBoostSource = { type: 'path', id: null, path: srcPath, targetPlayer: 'main' };
-        } else {
-          currentBoostSource = getMainBoostSource() || currentBoostSource;
-        }
+  async function iyilestirBaslat() {
+    if (medyaIsi || !iyilestir.kaynak) return;
+    const { kaynak, akici } = iyilestir;
+    const adim = iyilestirAdimi();
+    const fps = Number(iyilestirSecili(akici ? 'akiciFps' : 'fps')) || (kaynak.run && kaynak.run.fps) || 24;
+    const ek = akici ? `${fps} fps` : 'iyileştirilmiş';
+    iyilestir.hata = '';
+    try {
+      const veri = await medyaIsYurut({
+        ad: akici ? 'Video akıcılaştırılıyor' : 'Video iyileştiriliyor',
+        gunluk: akici ? 'Akıcılaştırma' : 'İyileştirme',
+        alan: kaynak.alan,
+      }, [adim]);
+      veri.fps = fps;
+      if (iyilestir.kaynak !== kaynak) {
+        medyaSonucuVer(kaynak, veri, { ek });
+        medyaHaberVer(`${akici ? 'Akıcılaştırılmış' : 'İyileştirilmiş'} video hazır`, kaynak);
+        return;
       }
-      if (el.enhanceStatusArea) el.enhanceStatusArea.style.display = 'none';
-      if (el.fpsBoostProgress) el.fpsBoostProgress.style.display = 'none';
-      setEnhanceSection(section);
-      if (el.enhanceModal) el.enhanceModal.style.display = 'flex';
+      iyilestir.sonuc = { veri, ek, akici };
+      iyilestir.karsilastir.ac(veri.url, fps);
+      if (document.hidden) sendDesktopNotification(`${akici ? 'Akıcılaştırılmış' : 'İyileştirilmiş'} video hazır`, 'Aslı duruyor.', 'success');
+      iyilestirYaz();
+    } catch (hata) {
+      const baslik = akici ? 'Akıcılaştırma yapılamadı.' : 'Video iyileştirilemedi.';
+      if (iyilestir.kaynak === kaynak) {
+        iyilestir.hata = `<strong>${baslik}</strong> ${vtKacis(medyaHataMetni(hata))}`;
+        iyilestirYaz();
+      } else vtBildir(medyaHataMetni(hata), 'dikkat', { baslik });
+    }
+  }
+
+  // =========================================================================
+  // KURULUM
+  // =========================================================================
+  function initEnhanceModal() {
+    const form = iyilestirDugumu('enhanceForm');
+    if (!el.enhanceModal || !form || !form.toggleAttribute) return;      // birim testlerin eksik sayfasında kurulmaz
+    const video = iyilestirDugumu('enhancePreview');
+    vtOynatici(video, iyilestirDugumu('enhanceCubuk'));
+    iyilestir.karsilastir = onceSonraKur(iyilestirDugumu('enhanceKarsilastir'), video, iyilestirDugumu('enhanceOnce'));
+    [video, iyilestirDugumu('enhanceOnce')].forEach(v => v.addEventListener('loadedmetadata', iyilestirYaz));
+    video.addEventListener('error', () => {
+      if (video.getAttribute('src')) medyaHazirlik(iyilestirDugumu('enhanceHazirlik'), 'Video açılamadı. Dosya bozuk ya da silinmiş olabilir.');
+    });
+    medyaPencereleri.push(iyilestirYaz);
+
+    // boostSourceSet: akıcılaştırma kaynağını 16_fps_artir.js seçti (iş ya da dosya)
+    window.vtOpenEnhanceForSource = (yol, hedef = 'main', bolum = 'quality', boostSourceSet = false) => {
+      const k = boostSourceSet ? currentBoostSource : (hedef === 'main' && !yol ? getMainBoostSource() : (hedef === 'stitched' ? getStitchedBoostSource() : null));
+      const istek = !k ? null : (k.type === 'job' && k.id ? { job_id: k.id } : { video_path: k.path });
+      const birlesik = hedef === 'stitched' ? medyaBirlesikVideo() : medyaAnaVideo();
+      iyilestirAc(yol || (hedef === 'galeri' ? '' : birlesik) || (k && k.path), hedef, { akici: bolum === 'fps', istek });
     };
     window.vtSyncEditedMainVideo = (url, outputPath) => {
       state.lastLoadedMp4Url = url;
@@ -107,206 +237,24 @@
       state.lastLoadedJobId = null;
     };
 
-    document.querySelectorAll('#enhancePresetGrid .btn-enhance-preset').forEach(btn => {
-      btn.addEventListener('click', () => {
-        applyEnhancePreset(btn.dataset.enhancePreset);
+    iyilestirDugumu('enhancePresetGrid').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-paket]');
+      if (b) iyilestirPaketi(b.dataset.paket);
+    });
+    form.addEventListener('change', iyilestirYaz);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    [['enhanceTabQuality', false], ['enhanceTabFps', true]].forEach(([id, akici]) => {
+      iyilestirDugumu(id).addEventListener('click', () => iyilestirBolumu(akici));
+      iyilestirDugumu(id).addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        iyilestirBolumu(e.key === 'End' || (e.key !== 'Home' && !akici), true);
       });
     });
-
-    // Clear active preset highlight when user manually customizes any option
-    const clearPresetActive = () => {
-      document.querySelectorAll('#enhancePresetGrid .btn-enhance-preset').forEach(b => b.classList.remove('active'));
-    };
-    document.querySelectorAll('#enhanceModal .btn-enhance-pill, #enhanceModal .enhance-check input').forEach(ctrl => {
-      ctrl.addEventListener('click', clearPresetActive);
-    });
-    if (el.btnOpenEnhanceModal) {
-      el.btnOpenEnhanceModal.addEventListener('click', () => {
-        window.vtOpenEnhanceForSource(null, 'main', 'quality');
-      });
-    }
-    if (el.enhanceModal) {
-      el.enhanceModal.addEventListener('click', (e) => {
-        if (e.target === el.enhanceModal) el.enhanceModal.style.display = 'none';
-      });
-    }
-
-    if (el.btnCloseEnhanceModal) {
-      el.btnCloseEnhanceModal.addEventListener('click', () => {
-        el.enhanceModal.style.display = 'none';
-      });
-    }
-
-    if (el.btnCancelEnhanceModal) {
-      el.btnCancelEnhanceModal.addEventListener('click', () => {
-        el.enhanceModal.style.display = 'none';
-      });
-    }
-
-    document.querySelectorAll('#enhanceModal .btn-enhance-pill[data-scale]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#enhanceModal .btn-enhance-pill[data-scale]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.selectedEnhanceScale = btn.dataset.scale;
-      });
-    });
-
-    document.querySelectorAll('#enhanceModal .btn-fps-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#enhanceModal .btn-fps-pill').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.selectedEnhanceFps = parseInt(btn.dataset.fps, 10);
-      });
-    });
-
-    document.querySelectorAll('#enhanceModal .btn-mimode-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#enhanceModal .btn-mimode-pill').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.selectedEnhanceMiMode = btn.dataset.mimode || 'mci';
-      });
-    });
-
-    document.querySelectorAll('#enhanceModal .btn-crf-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#enhanceModal .btn-crf-pill').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.selectedEnhanceCrf = parseInt(btn.dataset.crf, 10) || 17;
-      });
-    });
-
-    if (el.btnRunEnhance) {
-      el.btnRunEnhance.addEventListener('click', async () => {
-        const videoSrc = el.activeVideoPlayer.getAttribute('src') || el.activeVideoPlayer.src;
-        const videoPath = enhanceTarget.path || state.lastLoadedMp4Url || (state.lastLoadedVideoPath && !state.lastLoadedVideoPath.endsWith('.avi') ? state.lastLoadedVideoPath : null) || (videoSrc && videoSrc.includes('.mp4') ? videoSrc : null) || state.lastLoadedVideoPath || videoSrc;
-        if (!videoPath) {
-          alert('Lütfen önce yükseltmek istediğiniz videoyu oynatıcıda açın.');
-          return;
-        }
-
-        const stepEls = [
-          document.getElementById('enhStep1'),
-          document.getElementById('enhStep2'),
-          document.getElementById('enhStep3'),
-          document.getElementById('enhStep4')
-        ];
-
-        const setStepState = (stepIdx, status) => {
-          stepEls.forEach((elStep, idx) => {
-            if (!elStep) return;
-            const icon = elStep.querySelector('.enh-step-icon');
-            if (idx < stepIdx) {
-              elStep.className = 'enhance-step-item done';
-              if (icon) icon.textContent = '✅';
-            } else if (idx === stepIdx) {
-              elStep.className = `enhance-step-item ${status === 'done' ? 'done' : 'active'}`;
-              if (icon) icon.textContent = status === 'done' ? '✅' : '🔄';
-            } else {
-              elStep.className = 'enhance-step-item';
-              if (icon) icon.textContent = '⏳';
-            }
-          });
-        };
-
-        el.btnRunEnhance.disabled = true;
-        if (el.enhanceStatusArea) el.enhanceStatusArea.style.display = 'flex';
-        if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = '2%';
-        if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = '2%';
-        if (el.enhanceStatusText) el.enhanceStatusText.textContent = `FFmpeg başlatılıyor (${state.selectedEnhanceScale.toUpperCase()} / ${state.selectedEnhanceFps} FPS)...`;
-        setStepState(0, 'active');
-
-        appendLog(`[Kalite Yükseltme] Başlatıldı: ${state.selectedEnhanceScale} | ${state.selectedEnhanceFps} FPS | Netleştirme: ${el.chkSharpen?.checked}`);
-
-        try {
-          const payload = {
-            video_path: videoPath,
-            scale_mode: state.selectedEnhanceScale,
-            target_fps: state.selectedEnhanceFps,
-            sharpen: el.chkSharpen ? el.chkSharpen.checked : false,
-            mi_mode: state.selectedEnhanceMiMode || 'mci',
-            denoise: el.chkEnhanceDenoise ? el.chkEnhanceDenoise.checked : false,
-            color_grade: el.chkEnhanceColor ? el.chkEnhanceColor.checked : false,
-            normalize_audio: el.chkEnhanceAudioNorm ? el.chkEnhanceAudioNorm.checked : false,
-            crf: state.selectedEnhanceCrf || 17,
-            ai_upscale: Boolean(document.getElementById('chkEnhanceAiUpscale')?.checked),
-            cas_sharpen: document.getElementById('chkEnhanceCas') ? document.getElementById('chkEnhanceCas').checked : true,
-            deband: Boolean(document.getElementById('chkEnhanceDeband')?.checked),
-            deshake: Boolean(document.getElementById('chkEnhanceDeshake')?.checked),
-            film_grain: Boolean(document.getElementById('chkEnhanceGrain')?.checked),
-            async: true
-          };
-          const res = await fetch('/api/enhance_video', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const initData = await res.json();
-          if (!res.ok || !initData.success) {
-            throw new Error(initData.error || 'Yükseltme başarısız');
-          }
-
-          const data = initData.async && initData.task_id
-            ? await pollPostprocessTask(initData.task_id, {
-                logPrefix: 'Kalite Yükseltme',
-                onProgress: (st) => {
-                  const roundedPct = Math.max(2, Math.round(st.percent || 0));
-                  if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = `${roundedPct}%`;
-                  if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = `${roundedPct}%`;
-                  if (el.enhElapsedTime) {
-                    el.enhElapsedTime.textContent = `⏱️ Geçen: ${formatEtaSeconds(st.elapsed_sec)} • Kalan: ${formatEtaSeconds(st.eta_sec)}`;
-                  }
-                  if (el.enhanceStatusText) {
-                    el.enhanceStatusText.textContent = `Kare: ${st.frame || 0}/${st.total_frames || '?'} • Hız: ${st.fps || 0} fps (${st.speed || '-'})`;
-                  }
-                  if (roundedPct < 25) setStepState(0, 'active');
-                  else if (roundedPct < 55) setStepState(1, 'active');
-                  else if (roundedPct < 80) setStepState(2, 'active');
-                  else setStepState(3, 'active');
-                }
-              })
-            : initData;
-
-          setStepState(3, 'done');
-          if (el.enhanceProgressBar) el.enhanceProgressBar.style.width = '100%';
-          if (el.enhancePercentBadge) el.enhancePercentBadge.textContent = '100%';
-          if (el.enhanceStatusText) el.enhanceStatusText.textContent = `🎉 Tamamlandı! Video ${data.scale_mode.toUpperCase()} (${data.fps} FPS) olarak hazır.`;
-
-          appendLog(`[Yükseltme Başarılı] Video ${data.scale_mode.toUpperCase()} ve ${data.fps} FPS akıcılığa yükseltildi (${Math.round(data.file_size_bytes / 1024)} KB).`, 'success');
-
-          setTimeout(() => {
-            if (el.enhanceModal) el.enhanceModal.style.display = 'none';
-            if (enhanceTarget.targetPlayer === 'stitched' && el.stitchedVideoPlayer) {
-              el.stitchedVideoPlayer.src = data.url;
-              el.stitchedVideoPlayer.dataset.videoPath = data.output_path || data.url;
-              el.stitchedVideoPlayer.load();
-              el.stitchedVideoPlayer.play().catch(() => {});
-              if (el.downloadStitchedBtn) {
-                el.downloadStitchedBtn.href = data.url;
-                el.downloadStitchedBtn.download = data.filename || 'enhanced.mp4';
-              }
-            } else {
-              if (el.activeVideoPlayer) {
-                el.activeVideoPlayer.src = data.url;
-                el.activeVideoPlayer.load();
-                el.activeVideoPlayer.play().catch(() => {});
-              }
-              if (el.downloadMp4Btn) {
-                el.downloadMp4Btn.href = data.url;
-                el.downloadMp4Btn.style.display = 'inline-flex';
-              }
-              state.lastLoadedMp4Url = data.url;
-              state.lastLoadedVideoPath = data.output_path;
-              state.lastLoadedJobId = null;
-            }
-            fetchRuns();
-          }, 800);
-        } catch (err) {
-          appendLog(`[Hata] Kalite yükseltme başarısız: ${err.message}`, 'error');
-          alert(`Kalite yükseltme hatası: ${err.message}`);
-        } finally {
-          el.btnRunEnhance.disabled = false;
-        }
-      });
-    }
+    el.btnRunEnhance.addEventListener('click', iyilestirBaslat);
+    [el.btnCloseEnhanceModal, el.btnCancelEnhanceModal].forEach(b => b && b.addEventListener('click', iyilestirKapat));
+    el.enhanceModal.addEventListener('pointerdown', (e) => { if (e.target === el.enhanceModal) iyilestirKapat(); });
+    if (el.btnOpenEnhanceModal) el.btnOpenEnhanceModal.addEventListener('click', () => window.vtOpenEnhanceForSource(null, 'main', 'quality'));
+    const film = iyilestirDugumu('btnEnhanceStitched');
+    if (film) film.addEventListener('click', () => window.vtOpenEnhanceForSource(medyaBirlesikVideo(), 'stitched'));
   }
-

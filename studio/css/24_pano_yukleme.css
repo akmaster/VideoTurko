@@ -1,84 +1,26 @@
-/* VideoTurko Studio — Pano (Ctrl+V) ve sürükle-bırak yükleme alanları
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* Standart Ctrl+V / Pano & Sürükle-Bırak Yükleme Alanları */
-.vt-paste-zone {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-}
+/* VideoTurko Studio: panodan yapıştırma (clipboard_upload.js)
+   .vt-paste-zone sınıfını registerZone ekler; Üret, film, mini dizi ve karakter penceresi kullanır. */
 
 .vt-paste-zone:focus-visible {
-  outline: 2px solid var(--accent-cyan);
-  outline-offset: 2px;
-  border-color: var(--accent-cyan);
+  outline: 2px solid var(--odak);
+  outline-offset: 1px;
 }
 
+/* Görsel eklendi: bir an beyaz çerçeve */
 .vt-paste-flash {
-  animation: vtPasteFlash 0.7s ease-out;
+  animation: yapistirildi 600ms var(--egri);
 }
 
-@keyframes vtPasteFlash {
-  0% {
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.85), inset 0 0 18px rgba(16, 185, 129, 0.28);
-    border-color: #34d399;
-  }
-  100% {
-    box-shadow: none;
-  }
+@keyframes yapistirildi {
+  from { box-shadow: 0 0 0 2px var(--odak); }
 }
 
-.btn-paste-mini {
-  margin-top: 2px;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.38);
-  color: #6ee7b7;
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-
-.btn-paste-mini:hover {
-  background: rgba(16, 185, 129, 0.24);
-  border-color: #34d399;
-  color: #fff;
-}
-
-.btn-paste-clipboard {
-  background: rgba(16, 185, 129, 0.1);
-  border-color: rgba(16, 185, 129, 0.38);
-  color: #6ee7b7;
-}
-
-.btn-paste-clipboard:hover {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: #34d399;
-  color: #fff;
-}
-
+/* Seçilen yüzün küçük görüntüsü */
 .upload-mini-thumb {
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 2px;
+  background: var(--cevre);
   object-fit: cover;
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  background: #090a0f;
-  flex-shrink: 0;
 }
-
-.char-face-uploader.vt-paste-zone,
-.series-cast-form-btns.vt-paste-zone {
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed rgba(148, 163, 184, 0.28);
-  background: rgba(9, 10, 15, 0.45);
-}
-
-.char-face-uploader.vt-paste-zone:hover,
-.char-face-uploader.vt-paste-zone.dragover,
-.series-cast-form-btns.vt-paste-zone:hover,
-.series-cast-form-btns.vt-paste-zone.dragover {
-  border-color: var(--accent-cyan);
-  background: rgba(16, 185, 129, 0.08);
-}
-

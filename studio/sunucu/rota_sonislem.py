@@ -7,12 +7,24 @@ binds it at import time, so patches such as mock.patch.object(srv, "JOBS_DIR") r
 
 import json
 from pathlib import Path
-import threading
 import time
 import urllib.parse
 import uuid
 
 srv = None  # bound by studio/server.py at import time
+
+
+def _kopya_adi(kaynak: Path, fps: int) -> Path:
+    """video_60fps.mp4, or video_2_60fps.mp4... when that is taken. The earlier copy can come from another method or an
+    earlier cut of the film, and this attempt can fail halfway: it is never written over. The empty file holds the name."""
+    n = 1
+    while True:
+        yol = kaynak.with_name(f"{kaynak.stem}{f'_{n}' if n > 1 else ''}_{fps}fps.mp4")
+        try:
+            yol.open("xb").close()
+            return yol
+        except FileExistsError:
+            n += 1
 
 
 class PostprocessRoutesMixin:
@@ -39,6 +51,10 @@ class PostprocessRoutesMixin:
         if len(raw_clips) > 50:
             self.send_error_json("En fazla 50 klip birleştirilebilir", 400)
             return
+        gecis = str(body.get("gecis") or "kesme").strip().lower()
+        if gecis not in ("kesme", "erime"):
+            self.send_error_json("Geçiş 'kesme' ya da 'erime' olmalıdır", 400)
+            return
 
         clip_paths = []
         for rc in raw_clips:
@@ -52,7 +68,9 @@ class PostprocessRoutesMixin:
         out_name = f"film_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.mp4"
         out_path = srv.MONTAJ_DIR / out_name
 
-        ok, res_path, err = srv.stitch_video_clips(clip_paths, out_path)
+        rapor = {}
+        ok, res_path, err = srv.stitch_video_clips(
+            clip_paths, out_path, ses_esitle=bool(body.get("ses_esitle", True)), gecis=gecis, rapor=rapor)
         if not ok or not res_path:
             self.send_error_json(err or "Klip montajı başarısız oldu", 500)
             return
@@ -69,7 +87,8 @@ class PostprocessRoutesMixin:
             "url": url,
             "filename": out_name,
             "file_size_bytes": res_path.stat().st_size,
-            "clip_count": len(clip_paths)
+            "clip_count": len(clip_paths),
+            "rapor": rapor,
         })
 
     # -----------------------------------------------------------------------
@@ -104,7 +123,8 @@ class PostprocessRoutesMixin:
         deband = bool(body.get("deband", False))
         deshake = bool(body.get("deshake", False))
         film_grain = bool(body.get("film_grain", False))
-        if (ai_upscale or (target_fps > 0 and target_fps != 24 and mi_mode == "rife")) and (srv._is_gpu_busy_for_llm() or srv._is_gpu_postprocess_busy()):
+        kartta = ai_upscale or (target_fps > 0 and target_fps != 24 and mi_mode == "rife")
+        if kartta and (srv._is_gpu_busy_for_llm() or srv._is_gpu_postprocess_busy()):
             self.send_error_json("GPU meşgul: Başka bir video üretimi veya AI büyütme/RIFE işlemi devam ediyor.", 409)
             return
         try:
@@ -167,7 +187,7 @@ class PostprocessRoutesMixin:
                 srv._postprocess_tasks[task_id] = {
                     "task_id": task_id,
                     "status": "running",
-                    "uses_gpu": bool(ai_upscale or (target_fps > 0 and target_fps != 24 and mi_mode == "rife")),
+                    "uses_gpu": kartta,
                     "percent": 0,
                     "frame": 0,
                     "total_frames": 0,
@@ -223,27 +243,28 @@ class PostprocessRoutesMixin:
                             t["error"] = err or "Kalite yükseltme başarısız oldu"
                             t["message"] = t["error"]
 
-            threading.Thread(target=_worker_enh, daemon=True).start()
+            srv.surec.sonislem_baslat(task_id, _worker_enh)
             self.send_json({"success": True, "async": True, "task_id": task_id})
             return
 
-        ok, res_path, err = srv.enhance_video(
-            cand,
-            out_path,
-            scale_mode=scale_mode,
-            target_fps=target_fps,
-            sharpen=sharpen,
-            mi_mode=mi_mode,
-            denoise=denoise,
-            color_grade=color_grade,
-            normalize_audio=normalize_audio,
-            crf=crf,
-            ai_upscale=ai_upscale,
-            cas_sharpen=cas_sharpen,
-            deband=deband,
-            deshake=deshake,
-            film_grain=film_grain,
-        )
+        with srv.surec.sonislem_kartta(kartta):
+            ok, res_path, err = srv.enhance_video(
+                cand,
+                out_path,
+                scale_mode=scale_mode,
+                target_fps=target_fps,
+                sharpen=sharpen,
+                mi_mode=mi_mode,
+                denoise=denoise,
+                color_grade=color_grade,
+                normalize_audio=normalize_audio,
+                crf=crf,
+                ai_upscale=ai_upscale,
+                cas_sharpen=cas_sharpen,
+                deband=deband,
+                deshake=deshake,
+                film_grain=film_grain,
+            )
         if not ok or not res_path:
             self.send_error_json(err or "Kalite yükseltme başarısız oldu", 500)
             return
@@ -276,8 +297,6 @@ class PostprocessRoutesMixin:
             return
 
         input_video = None
-        output_video = None
-        rel_url = None
 
         if job_id:
             job_dir = srv.JOBS_DIR / job_id
@@ -293,8 +312,6 @@ class PostprocessRoutesMixin:
             else:
                 self.send_error_json(f"Göreve ait video dosyası bulunamadı: {job_id}", 404)
                 return
-            output_video = job_dir / f"video_{target_fps}fps.mp4"
-            rel_url = f"/media/runs/studio_jobs/{job_id}/video_{target_fps}fps.mp4"
         elif film_id:
             film_dir = srv.FILM_JOBS_DIR / film_id
             if not srv.is_safe_subpath(film_dir, [srv.FILM_JOBS_DIR]) or not film_dir.is_dir():
@@ -322,12 +339,6 @@ class PostprocessRoutesMixin:
                 self.send_error_json("Film montaj dosyası bulunamadı", 404)
                 return
             input_video = cand_film
-            output_video = cand_film.parent / f"{cand_film.stem}_{target_fps}fps.mp4"
-            try:
-                rel = output_video.relative_to(srv.RUNS_DIR).as_posix()
-                rel_url = f"/media/runs/{rel}"
-            except ValueError:
-                rel_url = f"/media/runs/film_jobs/{film_id}/{output_video.name}"
         elif raw_path:
             cand = srv.resolve_media_path(raw_path, [srv.RUNS_DIR, srv.GIRDI_DIR])
             if not cand or not cand.is_file():
@@ -354,22 +365,42 @@ class PostprocessRoutesMixin:
                         cand = mp4_out
 
             input_video = cand
-            output_video = cand.parent / f"{cand.stem}_{target_fps}fps.mp4"
-            try:
-                rel = output_video.relative_to(srv.RUNS_DIR).as_posix()
-                rel_url = f"/media/runs/{rel}"
-            except ValueError:
-                rel_url = f"/media/enhanced/{output_video.name}"
         else:
             self.send_error_json("job_id, film_id veya video_path parametrelerinden biri zorunludur", 400)
             return
 
+        try:
+            output_video = _kopya_adi(input_video, target_fps)
+        except OSError as e:
+            self.send_error_json(f"Akıcı kopya yazılamadı: {e}", 500)
+            return
         is_async = bool(body.get("async", False))
+
+        def _akicilastir(**ek):
+            """Runs into the reserved name. An attempt that fails leaves no half file behind."""
+            ok = False
+            try:
+                ok, res_path, err = srv.enhance_video(
+                    input_path=input_video,
+                    output_path=output_video,
+                    scale_mode="none",
+                    target_fps=target_fps,
+                    sharpen=False,
+                    mi_mode=mode,
+                    **ek,
+                )
+                return ok, res_path, err
+            finally:
+                if not ok:
+                    try:
+                        output_video.unlink(missing_ok=True)
+                    except OSError:
+                        pass
 
         def _build_boost_res(res_path: Path) -> dict:
             return {
                 "success": True,
-                "url": rel_url,
+                "url": f"/media/{res_path.relative_to(srv.ROOT).as_posix()}",
                 "output_path": str(res_path.relative_to(srv.ROOT)),
                 "filename": res_path.name,
                 "fps": target_fps,
@@ -408,15 +439,7 @@ class PostprocessRoutesMixin:
                             eta_txt = f"~{info['eta_sec']} sn" if info.get("eta_sec") is not None else "hesaplanıyor..."
                             t["message"] = f"Kare: {info['frame']}/{info['total_frames'] or '?'} • Hız: {info['fps']} fps ({info['speed'] or '-'}) • Kalan: {eta_txt}"
 
-                ok, res_path, err = srv.enhance_video(
-                    input_path=input_video,
-                    output_path=output_video,
-                    scale_mode="none",
-                    target_fps=target_fps,
-                    sharpen=False,
-                    mi_mode=mode,
-                    progress_cb=_cb,
-                )
+                ok, res_path, err = _akicilastir(progress_cb=_cb)
                 with srv._postprocess_lock:
                     t = srv._postprocess_tasks.get(task_id)
                     if t:
@@ -431,18 +454,12 @@ class PostprocessRoutesMixin:
                             t["error"] = err or "FPS akıcılaştırma başarısız oldu"
                             t["message"] = t["error"]
 
-            threading.Thread(target=_worker_boost, daemon=True).start()
+            srv.surec.sonislem_baslat(task_id, _worker_boost)
             self.send_json({"success": True, "async": True, "task_id": task_id})
             return
 
-        ok, res_path, err = srv.enhance_video(
-            input_path=input_video,
-            output_path=output_video,
-            scale_mode="none",
-            target_fps=target_fps,
-            sharpen=False,
-            mi_mode=mode,
-        )
+        with srv.surec.sonislem_kartta(mode == "rife"):
+            ok, res_path, err = _akicilastir()
         if not ok or not res_path:
             self.send_error_json(err or "FPS akıcılaştırma başarısız oldu", 500)
             return

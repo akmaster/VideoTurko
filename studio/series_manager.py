@@ -8,11 +8,13 @@ ve bölümler arası devamlılık aktarımını yönetir.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -20,9 +22,13 @@ from typing import Any
 
 
 try:
-    from studio import series_ai
+    from studio import series_ai, series_cleanup, series_scenes, series_voice
 except ImportError:
     import series_ai
+    import series_cleanup
+    import series_scenes
+    import series_voice
+from sahne_onbellek import json_oku  # scripts/ klasöründen; yolunu series_cleanup ekler
 
 ALLOWED_SERIES_STYLES = series_ai.ALLOWED_SERIES_STYLES
 ALLOWED_MODEL_VARIANTS = {"censored", "uncensored"}
@@ -47,6 +53,18 @@ parse_qwen_episode_script = series_ai.parse_qwen_episode_script
 
 SERIES_ID_RE = re.compile(r"^series_[0-9]{8}_[0-9]{6}_[a-f0-9]{6}$")
 CAST_ID_RE = series_ai.CAST_ID_RE
+
+# series.json her değişiklikte okunup baştan yazılır. Seslendirme işi arka planda yazarken gelen
+# arayüz kaydı (ya da tersi) ötekinin değişikliğini ezmesin diye bütün adımlar bu kilitten geçer.
+_YAZMA_KILIDI = threading.RLock()
+
+
+def _kilitli(islev):
+    @functools.wraps(islev)
+    def sar(*args, **kwargs):
+        with _YAZMA_KILIDI:
+            return islev(*args, **kwargs)
+    return sar
 
 
 def is_safe_subpath(target: Path, allowed_roots: list[Path]) -> bool:
@@ -88,7 +106,14 @@ def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
                 os.fsync(fh.fileno())
             except OSError:
                 pass
-        os.replace(tmp_path, path)
+        for bekle in (0.02, 0.05, 0.1, 0.2, 0.4, None):
+            try:
+                os.replace(tmp_path, path)
+                break
+            except PermissionError:     # Windows: dosyayı o anda başka bir istek ya da virüs tarayıcı okuyor
+                if bekle is None:
+                    raise
+                time.sleep(bekle)
     finally:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
@@ -123,9 +148,7 @@ def _rel_or_abs(path: Path, base_root: Path | None) -> str:
     return str(path).replace("\\", "/")
 
 
-def media_url_from_rel(rel_path: str) -> str:
-    clean = str(rel_path or "").replace("\\", "/").lstrip("/")
-    return f"/media/{clean}" if clean else ""
+media_url_from_rel = series_scenes.medya_adresi
 
 
 def _empty_episode_dict(episode_no: int, prev_ep: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -186,15 +209,10 @@ def create_series(
 
 def get_series(series_root: Path, series_id: str) -> dict[str, Any] | None:
     s_file = _series_file(series_root, series_id)
-    if not s_file or not s_file.is_file():
-        return None
-    try:
-        data = json.loads(s_file.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except Exception:
-        return None
+    return json_oku(s_file) if s_file else None
 
 
+@_kilitli
 def save_series(series_root: Path, data: dict[str, Any]) -> dict[str, Any]:
     series_id = str(data.get("series_id") or "")
     s_file = _series_file(series_root, series_id)
@@ -212,18 +230,13 @@ def list_series(series_root: Path) -> list[dict[str, Any]]:
     for item in sorted(series_root.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
         if not item.is_dir() or not SERIES_ID_RE.match(item.name):
             continue
-        s_file = item / "series.json"
-        if not s_file.is_file():
-            continue
-        try:
-            data = json.loads(s_file.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                out.append(data)
-        except Exception:
-            continue
+        data = json_oku(item / "series.json")
+        if data is not None:
+            out.append(data)
     return out
 
 
+@_kilitli
 def update_series_meta(series_root: Path, series_id: str, updates: dict[str, Any]) -> dict[str, Any]:
     data = get_series(series_root, series_id)
     if not data:
@@ -247,6 +260,7 @@ def update_series_meta(series_root: Path, series_id: str, updates: dict[str, Any
     return save_series(series_root, data)
 
 
+@_kilitli
 def delete_series(series_root: Path, series_id: str) -> bool:
     s_file = _series_file(series_root, series_id)
     if not s_file or not s_file.parent.is_dir():
@@ -255,6 +269,7 @@ def delete_series(series_root: Path, series_id: str) -> bool:
     return True
 
 
+@_kilitli
 def upsert_cast_asset(
     series_root: Path, series_id: str, kind: str, name: str, identity_en: str,
     ref_image: str = "", asset_id: str = "", allowed_roots: list[Path] | None = None,
@@ -278,7 +293,9 @@ def upsert_cast_asset(
         raise ValueError("Geçersiz cast kimliği")
     if not cid:
         prefix = "char" if safe_kind == "character" else ("loc" if safe_kind == "location" else "prop")
-        cid = _slug_id(prefix, clean_name)
+        kadro = data.get("cast") or []
+        ayni = (c.get("id") for c in kadro if c.get("kind") == safe_kind and str(c.get("name")).casefold() == clean_name[:80].casefold())
+        cid = next(ayni, "") or series_scenes.bos_ad(_slug_id(prefix, clean_name), {c.get("id") for c in kadro})
 
     rel_ref = ""
     if ref_image and str(ref_image).strip():
@@ -308,7 +325,7 @@ def upsert_cast_asset(
                 entry["ref_url"] = existing.get("ref_url", "")
             if not entry["description_tr"] and existing.get("description_tr"):
                 entry["description_tr"] = existing["description_tr"]
-            cast[idx] = entry
+            cast[idx] = {**{k: v for k, v in existing.items() if k not in entry}, **entry}   # ses gibi ek alanlar kalır
             break
     else:
         cast.append(entry)
@@ -317,6 +334,7 @@ def upsert_cast_asset(
     return data
 
 
+@_kilitli
 def delete_cast_asset(series_root: Path, series_id: str, asset_id: str) -> dict[str, Any]:
     data = get_series(series_root, series_id)
     if not data:
@@ -325,6 +343,7 @@ def delete_cast_asset(series_root: Path, series_id: str, asset_id: str) -> dict[
     return save_series(series_root, data)
 
 
+@_kilitli
 def ensure_episode(series_root: Path, series_id: str, episode_no: int | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Belirtilen bölümü getirir veya sıradaki yeni bölümü (sınırsız) önceki bölüm hafızasıyla açar."""
     data = get_series(series_root, series_id)
@@ -349,6 +368,7 @@ def ensure_episode(series_root: Path, series_id: str, episode_no: int | None = N
     return data, next(e for e in data["episodes"] if int(e.get("episode_no", 0)) == next_no)
 
 
+@_kilitli
 def delete_episode(series_root: Path, series_id: str, episode_no: int) -> dict[str, Any]:
     """İstenen bölümü siler ve kalan bölümleri 1..N olarak sıralı yeniden numaralar."""
     data = get_series(series_root, series_id)
@@ -413,6 +433,7 @@ def create_series_from_blueprint(
     return data
 
 
+@_kilitli
 def save_episode_draft(
     series_root: Path, series_id: str, episode_no: int, title: str | None = None,
     premise_tr: str | None = None, scenes: list[dict[str, Any]] | None = None,
@@ -426,56 +447,64 @@ def save_episode_draft(
     if continuity_out is not None:
         ep["continuity_out"] = str(continuity_out).strip()[:1200]
     if scenes is not None:
-        normalized = []
-        for idx, sc in enumerate(scenes[:12], start=1):
-            baglanti = str(sc.get("baglanti") or ("metin" if idx == 1 else "kesme")).lower()
-            if baglanti not in ("metin", "zincir", "kesme", "erime"):
-                baglanti = "kesme"
-            hero_img = str(sc.get("hero_image") or "").strip()
-            end_img = str(sc.get("end_image") or "").strip()
-            end_prompt = str(sc.get("end_prompt") or "").strip()[:4000]
-            use_flf = bool(sc.get("use_flf") or end_img or end_prompt)
-            transition_note_tr = str(sc.get("transition_note_tr") or "").strip()[:400]
-            has_hero = bool(hero_img)
-            has_end = bool(end_img)
-            default_frames = 192 if (has_hero or has_end or use_flf or baglanti == "zincir") else 209
-            try:
-                frames = int(sc.get("frames") or default_frames)
-            except (TypeError, ValueError):
-                frames = default_frames
-            if (has_end or use_flf) and frames > 192:
-                frames = 192
-            elif (has_hero or baglanti == "zincir") and frames > 209:
-                frames = 209
-            cam = sc.get("camera_move") if sc.get("camera_move") in ALLOWED_CAMERA_MOVES else "auto"
-            anl = sc.get("anlatim_tr")
-            if isinstance(anl, str):
-                anl = {"ozet": anl, "dilimler": [], "sesler": ""}
-            elif not isinstance(anl, dict):
-                anl = {"ozet": str(sc.get("name") or f"Sahne {idx}"), "dilimler": [], "sesler": ""}
-            normalized.append({
-                "scene_no": idx,
-                "name": str(sc.get("name") or f"Sahne {idx}").strip()[:80],
-                "baglanti": baglanti,
-                "transition_note_tr": transition_note_tr,
-                "frames": frames,
-                "camera_move": cam,
-                "use_flf": use_flf,
-                "cast_ids": [str(c) for c in (sc.get("cast_ids") or []) if str(c).strip()][:8],
-                "hero_prompt": str(sc.get("hero_prompt") or "").strip()[:4000],
-                "hero_image": hero_img,
-                "hero_url": media_url_from_rel(hero_img) if hero_img else "",
-                "end_prompt": end_prompt,
-                "end_image": end_img,
-                "end_url": media_url_from_rel(end_img) if end_img else "",
-                "prompt": str(sc.get("prompt") or "").strip()[:10000],
-                "anlatim_tr": anl,
-            })
-        ep["scenes"] = normalized
+        ep["scenes"] = series_scenes.sahneleri_duzenle(scenes, ep.get("scenes"))
     save_series(series_root, data)
     return data
 
 
+@_kilitli
+def set_cast_voice(series_root: Path, series_id: str, asset_id: str, ses: dict[str, Any] | None, iz: str = "", **alanlar: Any) -> dict[str, Any]:
+    """Karakterin "ses" kaydını yazar. ses None ise ve alan verildiyse var olan kaydın yalnız o alanları değişir;
+    ikisi de yoksa ses kaldırılır. iz (series_voice.ses_izi) verilirse alanlar ancak ses hâlâ o ses ise yazılır."""
+    data = get_series(series_root, series_id)
+    if not data:
+        raise ValueError("Dizi bulunamadı")
+    kayit = next((c for c in data.get("cast", []) if c.get("id") == asset_id), None)
+    if kayit is None:
+        raise ValueError("Karakter bulunamadı")
+    if ses is not None:
+        kayit["ses"] = {**ses, **alanlar}
+    elif alanlar and kayit.get("ses"):
+        if iz and series_voice.ses_izi(kayit["ses"]) != iz:         # ses, ölçüm sürerken değiştirildi
+            return data
+        kayit["ses"].update(alanlar)
+    elif not alanlar:
+        kayit.pop("ses", None)
+    return save_series(series_root, data)
+
+
+@_kilitli
+def set_scene_dialogue(series_root: Path, series_id: str, episode_no: int, scene_no: int,
+                       replikler: list[dict[str, Any]] | None, ayar: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Sahnenin repliklerini ve seslendirme ayarını yazar; None verilen alana dokunulmaz."""
+    data = get_series(series_root, series_id)
+    ep = next((e for e in (data or {}).get("episodes", []) if int(e.get("episode_no", 0)) == int(episode_no)), None)
+    if not ep:
+        raise ValueError("Bölüm bulunamadı")
+    if not 1 <= int(scene_no) <= len(ep.get("scenes") or []):
+        raise ValueError("Geçersiz sahne numarası")
+    sahne = ep["scenes"][int(scene_no) - 1]
+    for alan, deger in (("replikler", replikler), ("seslendirme", ayar)):
+        if deger:
+            sahne[alan] = deger
+        elif deger is not None:
+            sahne.pop(alan, None)
+    return save_series(series_root, data)
+
+
+@_kilitli
+def set_episode_voiced(series_root: Path, series_id: str, film_id: str, rel_video: str) -> dict[str, Any] | None:
+    """Seslendirilmiş filmi bölüm kaydına yazar; asıl film (final_video) yerinde kalır. Bölüm film kimliğiyle
+    bulunur: iş sürerken önceki bir bölüm silinirse numaralar kayar."""
+    data = get_series(series_root, series_id)
+    ep = next((e for e in (data or {}).get("episodes", []) if e.get("film_id") == film_id), None)
+    if not ep:
+        return None
+    ep.update({"voiced_video": rel_video, "voiced_video_url": media_url_from_rel(rel_video), "voiced_film_id": film_id})
+    return save_series(series_root, data)
+
+
+@_kilitli
 def set_scene_storyboard_image(
     series_root: Path,
     series_id: str,
@@ -520,6 +549,7 @@ def trash_series_file(series_root: Path, series_id: str, episode_no: int, file_p
     return f"runs/series/{series_id}/_silinen/{dst.name}"
 
 
+@_kilitli
 def clear_scene_image(
     series_root: Path,
     series_id: str,
@@ -536,11 +566,12 @@ def clear_scene_image(
         raise ValueError("Geçersiz sahne numarası")
     sc = scenes[idx]
     key_img, key_url = ("end_image", "end_url") if target == "end" else ("hero_image", "hero_url")
-    rel = str(sc.get(key_img) or "")
+    rel = str(sc.get(key_img) or "").replace("\\", "/")
     moved = ""
-    if rel:
-        ep_dir = series_root / series_id / f"ep_{int(episode_no)}"
-        moved = trash_series_file(series_root, series_id, episode_no, ep_dir / Path(rel).name)
+    yer = re.search(rf"(?:^|/){re.escape(series_id)}/ep_(\d+)/[^/]+$", rel)       # bölüm silindiyse klasörün numarası bölümünkü değildir
+    if yer and series_scenes.kare_yolu(rel) not in series_scenes.oteki_kareler(data["episodes"], haric=sc):
+        klasor_no = int(yer.group(1))
+        moved = trash_series_file(series_root, series_id, klasor_no, series_root / series_id / f"ep_{klasor_no}" / Path(rel).name)
     sc[key_img] = ""
     sc[key_url] = ""
     if target == "end":
@@ -548,6 +579,7 @@ def clear_scene_image(
     return save_series(series_root, data), moved
 
 
+@_kilitli
 def set_scene_end_image(
     series_root: Path,
     series_id: str,
@@ -569,6 +601,7 @@ def set_scene_end_image(
     return save_series(series_root, data)
 
 
+@_kilitli
 def sync_episode_film_completion(
     series_root: Path,
     series_id: str,
@@ -589,9 +622,8 @@ def sync_episode_film_completion(
     if not is_safe_subpath(durum_file, [film_jobs_dir]) or not durum_file.is_file():
         return data
 
-    try:
-        durum = json.loads(durum_file.read_text(encoding="utf-8"))
-    except Exception:
+    durum = json_oku(durum_file)
+    if durum is None:
         return data
 
     st = durum.get("durum", "")
@@ -606,8 +638,10 @@ def sync_episode_film_completion(
             ep["final_video"] = rel_v
             ep["final_video_url"] = media_url_from_rel(rel_v)
 
-        # Son sahnenin devir karesini bul ve sonraki bölüme hazırla
-        devir_cands = sorted(film_dir.glob("sahne_*/devir_kare_*.png"))
+        # Son sahnenin devir karesini bul ve sonraki bölüme hazırla (sıra sayıyla: ada göre 9, 10'dan sonra gelir)
+        toplam = int(durum.get("toplam_sahne") or 0)
+        nolu = {int(p.parent.name[6:]): p for p in film_dir.glob("sahne_*/devir_kare_*.png") if p.parent.name[6:].isdigit()}
+        devir_cands = [nolu[n] for n in sorted(nolu) if not toplam or n <= toplam]
         if devir_cands:
             last_png = devir_cands[-1]
             if is_safe_subpath(last_png, [film_jobs_dir]) and last_png.is_file():
@@ -622,3 +656,20 @@ def sync_episode_film_completion(
 
     save_series(series_root, data)
     return data
+
+
+def delete_series_with_assets(
+    series_root: Path, series_id: str, film_jobs_dir: Path | None = None
+) -> tuple[bool, int, float]:
+    return series_cleanup.delete_series_with_assets(
+        series_root, series_id, film_jobs_dir,
+        get_series_fn=get_series, series_file_fn=_series_file, is_safe_subpath_fn=is_safe_subpath,
+    )
+
+
+def hard_reset_runs(runs_dir: Path, target_dirs: list[Path], **ek: Any) -> tuple[int, float]:
+    return series_cleanup.hard_reset_runs(runs_dir, target_dirs, is_safe_subpath_fn=is_safe_subpath, **ek)
+
+
+def get_episode_render_progress(film_jobs_dir: Path, ep: dict[str, Any]) -> dict[str, Any] | None:
+    return series_cleanup.get_episode_render_progress(film_jobs_dir, ep, is_safe_subpath_fn=is_safe_subpath)

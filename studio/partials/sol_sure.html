@@ -1,0 +1,25 @@
+<!-- Üret: süre. Sürgünün altındaki cetvelin her çizgisi modelin üretebildiği bir süredir (js/04). -->
+<div class="bolum yalniz-video" id="cardFrameDuration">
+  <div class="bolum-bas">
+    <label class="bolum-baslik" for="frameSlider">Süre</label>
+    <span class="bolum-deger"><strong><span id="valSeconds">8,7</span> sn</strong> (<span id="valFrames">209</span> kare)</span>
+  </div>
+  <div class="sure-cetveli">
+    <input type="range" id="frameSlider" min="0" max="11" step="1" value="9">
+    <div class="sure-basamaklar" id="frameStepsRow" role="group" aria-label="Hazır süreler"></div>
+  </div>
+  <p class="alan-ipucu" id="flfCapWarning" hidden></p>
+</div>
+
+<!-- Fotoğrafta süre yok, yerinde kaç fotoğraf üretileceği durur -->
+<div class="bolum yalniz-foto" id="photoBatchBlock">
+  <div class="ayar">
+    <span class="ayar-ad">Fotoğraf sayısı</span>
+    <div class="bolutlu" id="zImageBatchRow" role="group" aria-label="Fotoğraf sayısı">
+      <button type="button" class="active" data-batch="1">1</button>
+      <button type="button" data-batch="2">2</button>
+      <button type="button" data-batch="3">3</button>
+      <button type="button" data-batch="4">4</button>
+    </div>
+  </div>
+</div>

@@ -16,24 +16,36 @@ from pathlib import Path
 from typing import Callable
 
 CF = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-_NVENC_CACHE: dict[str, bool] = {}
+_NVENC_CACHE: dict[str, tuple[bool, float]] = {}
+_NVENC_YOK_SN = 300.0        # a full card also refuses the encoder, so "no" is asked again after this long
 
 
 def has_nvenc(ffmpeg_bin: str) -> bool:
-    """Checks if ffmpeg supports NVIDIA h264_nvenc hardware encoding (cached)."""
-    if ffmpeg_bin in _NVENC_CACHE:
-        return _NVENC_CACHE[ffmpeg_bin]
-    ok = False
+    """True when h264_nvenc really encodes a frame on this machine (cached).
+
+    "ffmpeg -encoders" lists it on every PC, also without an NVIDIA card or with an old driver; there each
+    video that was saved with it failed.
+    """
+    bilinen = _NVENC_CACHE.get(ffmpeg_bin)
+    if bilinen and (bilinen[0] or time.monotonic() - bilinen[1] < _NVENC_YOK_SN):
+        return bilinen[0]
     try:
-        res = subprocess.run(
-            [ffmpeg_bin, "-hide_banner", "-encoders"],
-            capture_output=True, text=True, timeout=10, creationflags=CF
-        )
-        ok = "h264_nvenc" in (res.stdout or "")
-    except Exception:
+        ok = subprocess.run(
+            [ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=640x384:r=24",
+             "-frames:v", "1", "-c:v", "h264_nvenc", "-preset", "p4", "-cq", "17", "-pix_fmt", "yuv420p", "-f", "null", "-"],
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=20, creationflags=CF,
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
         ok = False
-    _NVENC_CACHE[ffmpeg_bin] = ok
+    _NVENC_CACHE[ffmpeg_bin] = (ok, time.monotonic())
     return ok
+
+
+def _kapat(proc: subprocess.Popen) -> None:
+    """Ends the program when it still runs; left alone it would keep the graphics card and lock the temp folder."""
+    if proc.poll() is None:
+        proc.kill()
+        proc.communicate()
 
 
 def find_rife_paths(root_dir: Path) -> tuple[Path | None, Path | None]:
@@ -79,7 +91,7 @@ def run_realesrgan_gpu(
     t0 = time.time()
     eff_fps = max(1.0, float(src_fps or 24.0))
 
-    with tempfile.TemporaryDirectory(prefix="vt_esr_") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="vt_esr_", ignore_cleanup_errors=True) as tmp_dir:
         tmp_path = Path(tmp_dir)
         in_dir = tmp_path / "in_frames"
         out_dir = tmp_path / "out_frames"
@@ -97,7 +109,7 @@ def run_realesrgan_gpu(
             ffmpeg_bin, "-y", "-i", str(input_path.resolve()),
             "-qscale:v", "2", str((in_dir / "%08d.jpg").resolve()),
         ]
-        res_ext = subprocess.run(ext_cmd, capture_output=True, text=True, timeout=600, creationflags=CF)
+        res_ext = subprocess.run(ext_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, creationflags=CF)
         if res_ext.returncode != 0:
             return False, None, f"Kare ayrıştırma hatası: {(res_ext.stderr or '')[-300:]}"
 
@@ -113,7 +125,7 @@ def run_realesrgan_gpu(
         try:
             pr = subprocess.run(
                 [ffprobe_bin, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width", "-of", "csv=p=0", str(input_path.resolve())],
-                capture_output=True, text=True, timeout=8, creationflags=CF
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=8, creationflags=CF
             )
             if pr.returncode == 0 and pr.stdout.strip().isdigit():
                 src_w = int(pr.stdout.strip())
@@ -178,9 +190,14 @@ def run_realesrgan_gpu(
 
         wt = threading.Thread(target=_watch, daemon=True)
         wt.start()
-        _, e_err = proc.communicate(timeout=3600)
-        stop_watch.set()
-        wt.join(timeout=2)
+        try:
+            _, e_err = proc.communicate(timeout=3600)
+        except subprocess.TimeoutExpired:
+            return False, None, "Real-ESRGAN 60 dakikada bitmedi, durduruldu. Videoyu kısaltıp yeniden deneyin."
+        finally:
+            _kapat(proc)
+            stop_watch.set()
+            wt.join(timeout=2)
 
         if proc.returncode != 0:
             return False, None, f"Real-ESRGAN GPU hatası (kod {proc.returncode}): {(e_err or '')[-300:]}"
@@ -211,7 +228,7 @@ def run_realesrgan_gpu(
             mux_cmd.extend(["-c:a", "aac", "-b:a", "192k"])
         mux_cmd.extend(["-shortest", "-movflags", "+faststart", str(output_path.resolve())])
 
-        res_mux = subprocess.run(mux_cmd, capture_output=True, text=True, timeout=600, creationflags=CF)
+        res_mux = subprocess.run(mux_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, creationflags=CF)
         if res_mux.returncode == 0 and output_path.is_file() and output_path.stat().st_size > 500:
             return True, output_path, None
         return False, None, f"Real-ESRGAN birleştirme hatası: {(res_mux.stderr or '')[-300:]}"
@@ -240,7 +257,7 @@ def run_rife_gpu(
     eff_src_fps = max(1.0, float(src_fps or 24.0))
     eff_target_fps = max(24, int(target_fps or 60))
 
-    with tempfile.TemporaryDirectory(prefix="vt_rife_") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="vt_rife_", ignore_cleanup_errors=True) as tmp_dir:
         tmp_path = Path(tmp_dir)
         in_dir = tmp_path / "in_frames"
         out_dir = tmp_path / "out_frames"
@@ -259,7 +276,7 @@ def run_rife_gpu(
             ffmpeg_bin, "-y", "-i", str(input_path.resolve()),
             "-qscale:v", "2", str((in_dir / "%08d.jpg").resolve()),
         ]
-        res_ext = subprocess.run(ext_cmd, capture_output=True, text=True, timeout=600, creationflags=CF)
+        res_ext = subprocess.run(ext_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, creationflags=CF)
         if res_ext.returncode != 0:
             return False, None, f"Kare ayrıştırma hatası: {(res_ext.stderr or '')[-300:]}"
 
@@ -315,9 +332,14 @@ def run_rife_gpu(
 
         wt = threading.Thread(target=_watch, daemon=True)
         wt.start()
-        _, r_err = proc.communicate(timeout=3600)
-        stop_watch.set()
-        wt.join(timeout=2)
+        try:
+            _, r_err = proc.communicate(timeout=3600)
+        except subprocess.TimeoutExpired:
+            return False, None, "RIFE 60 dakikada bitmedi, durduruldu. Videoyu kısaltıp yeniden deneyin."
+        finally:
+            _kapat(proc)
+            stop_watch.set()
+            wt.join(timeout=2)
 
         if proc.returncode != 0:
             return False, None, f"RIFE GPU hatası (kod {proc.returncode}): {(r_err or '')[-300:]}"
@@ -346,7 +368,7 @@ def run_rife_gpu(
             mux_cmd.extend(["-c:a", "aac", "-b:a", "192k"])
         mux_cmd.extend(["-shortest", "-movflags", "+faststart", str(output_path.resolve())])
 
-        res_mux = subprocess.run(mux_cmd, capture_output=True, text=True, timeout=600, creationflags=CF)
+        res_mux = subprocess.run(mux_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, creationflags=CF)
         if res_mux.returncode == 0 and output_path.is_file() and output_path.stat().st_size > 500:
             if progress_cb:
                 progress_cb({
@@ -527,7 +549,7 @@ def run_parallel_mci(
                     pass
             return idx, False, str(e)
 
-    with tempfile.TemporaryDirectory(prefix="vt_mci_") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="vt_mci_", ignore_cleanup_errors=True) as tmp_dir:
         tmp_path = Path(tmp_dir)
         seg_files = [tmp_path / f"seg_{i:02d}.mp4" for i in range(workers)]
 
@@ -559,7 +581,7 @@ def run_parallel_mci(
             "-movflags", "+faststart",
             str(output_path.resolve()),
         ])
-        res = subprocess.run(mux_cmd, capture_output=True, text=True, timeout=300, creationflags=CF)
+        res = subprocess.run(mux_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, creationflags=CF)
         if res.returncode == 0 and output_path.is_file() and output_path.stat().st_size > 500:
             _emit_progress(force_done=True)
             return True, output_path, None

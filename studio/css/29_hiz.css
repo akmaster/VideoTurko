@@ -1,0 +1,135 @@
+/* VideoTurko Studio: kart hız ayarı penceresi */
+
+.hiz-govde > * + * {
+  margin-top: var(--a-4);
+}
+
+.hiz-durum > * + * {
+  margin-top: var(--a-2);
+}
+
+.hiz-govde p {
+  max-width: none;
+  text-wrap: pretty;
+}
+
+.hiz-karar {
+  font: 600 var(--y-15);
+}
+
+.hiz-karar ~ p {
+  color: var(--yazi-2);
+}
+
+.hiz-durum .ilerleme {
+  margin: var(--a-3) 0;
+}
+
+/* ---- Sonuç tablosu ---- */
+.hiz-tablo {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--y-13);
+  font-variant-numeric: tabular-nums;
+}
+
+.hiz-tablo :is(th, td) {
+  height: 44px;
+  padding: 6px var(--a-4) 6px 0;
+  color: var(--yazi-2);
+  font-weight: 400;
+  text-align: left;
+}
+
+.hiz-tablo :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.hiz-tablo thead th {
+  height: auto;
+  padding-top: 0;
+  font: 500 var(--y-12);
+}
+
+.hiz-tablo tbody :is(th, td) {
+  border-top: 1px solid var(--cizgi-guclu);
+}
+
+.hiz-tablo td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.hiz-tablo td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.hiz-tablo td:last-child > span {
+  display: inline-block;
+  min-width: 48px;
+}
+
+/* Kullanılan ayar */
+.hiz-tablo [aria-current="true"] :is(th, td) {
+  color: var(--yazi);
+  font-weight: 600;
+}
+
+#hizNot {
+  margin-top: var(--a-3);
+}
+
+/* ---- Yan yana karşılaştırma: videonun solu varsayılan, sağı aday ---- */
+.hiz-yanlar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--a-2);
+  color: var(--yazi-2);
+}
+
+.hiz-karsilastirma video {
+  display: block;
+  width: 100%;
+  margin-top: var(--a-2);
+  aspect-ratio: 1284 / 384;
+  background: var(--oluk);
+}
+
+.hiz-karsilastirma [data-is="ses"] {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .hiz-tablo thead {
+    display: none;
+  }
+
+  .hiz-tablo tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--a-4);
+    padding: var(--a-2) 0;
+    border-top: 1px solid var(--cizgi-guclu);
+  }
+
+  .hiz-tablo tbody :is(th, td) {
+    height: auto;
+    padding: 2px 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .hiz-tablo th {
+    flex: 1 0 100%;
+  }
+
+  .hiz-tablo td:last-child {
+    width: auto;
+    margin-left: auto;
+  }
+
+  .hiz-tablo td:empty {
+    display: none;
+  }
+}

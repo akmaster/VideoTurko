@@ -1,0 +1,72 @@
+; Mekân sayfasının tür ağacı ve alanları. Biçim: karakter.txt başındaki açıklama.
+% ortam | İç ya da dış | | İç mekân=interior ; Dış mekân=exterior
+% tur | Tür | ortam=İç mekân | Ev=home ; İş yeri=workplace ; Okul=school ; Hastane=hospital ; Yeme içme=restaurant or cafe ; Ulaşım=vehicle, station or airport interior ; Spor salonu=indoor sports venue ; Eğlence=indoor entertainment venue ; Kamu ve tören=public building, place of worship or event hall ; Bilim ve uzay=laboratory, spaceship or other technical interior ; Tarihî yapı=historical building ; *
+% tur | Tür | ortam=Dış mekân | Şehir=city ; Köy=village ; Doğa=natural landscape ; Kıyı=coast ; Yol=road ; Spor alanı=sports ground ; Eğlence alanı=outdoor entertainment venue ; Yapı alanı=building site, industrial or military site ; Tarihî alan=historical site ; *
+% yer | Yer | tur=Ev | Mutfak=kitchen ; Salon=living room ; Yatak odası=bedroom ; Çocuk odası=child's room ; Banyo=bathroom ; Çatı katı=attic ; Bodrum=basement ; *
+% yer | Yer | tur=İş yeri | Ofis=office ; Toplantı odası=meeting room ; Atölye=workshop ; Fabrika=factory floor ; Dükkân=shop ; Kitapçı=bookshop with full shelves ; Market=grocery store ; Kuaför salonu=hair salon ; Berber=barber shop ; Depo=warehouse ; *
+% yer | Yer | tur=Okul | Sınıf=classroom ; Koridor=school corridor ; Kütüphane=library ; Laboratuvar=laboratory ; Spor salonu=gym hall ; *
+% yer | Yer | tur=Hastane | Hasta odası=patient room ; Koridor=hospital corridor ; Acil servis=emergency room ; Ameliyathane=operating room ; *
+% yer | Yer | tur=Yeme içme | Kahvehane=traditional coffee house ; Kafe=cafe ; Lokanta=restaurant dining room ; Pastane=bakery ; Restoran mutfağı=restaurant kitchen ; *
+% yer | Yer | tur=Ulaşım | Tren vagonu=train carriage ; Otobüs=bus interior ; Araba=car interior ; Gemi kamarası=ship cabin ; İstasyon=station hall ; Havaalanı=airport terminal ; Metro=metro station ; *
+% yer | Yer | tur=Spor salonu | Basketbol salonu=indoor basketball arena ; Yüzme havuzu=indoor swimming pool ; Boks salonu=boxing gym ; Fitness salonu=fitness gym ; Soyunma odası=team locker room ; *
+% yer | Yer | tur=Eğlence | Sinema salonu=cinema hall ; Tiyatro sahnesi=theatre stage ; Konser salonu=concert hall ; Gece kulübü=night club ; Oyun salonu=arcade ; *
+% yer | Yer | tur=Kamu ve tören | Düğün salonu=wedding hall ; Mahkeme salonu=courtroom ; Karakol=police station ; Cami=mosque interior ; Kilise=church interior ; Müze=museum ; Banka=bank ; *
+% yer | Yer | tur=Bilim ve uzay | Uzay gemisi=spaceship interior ; Uzay istasyonu=space station interior ; Kontrol odası=control room ; Sunucu odası=server room ; *
+% yer | Yer | tur=Tarihî yapı | Saray salonu=palace hall ; Kale içi=castle interior ; Cami avlusu=mosque courtyard ; Han=caravanserai ; *
+% yer | Yer | tur=Şehir | Sokak=city street ; Meydan=city square surrounded by buildings ; Pazar yeri=open-air street market with colourful stalls under awnings ; Park=city park ; Çatı=rooftop ; Arka sokak=back alley ; *
+% yer | Yer | tur=Köy | Köy meydanı=village square ; Ev önü=front yard of a village house ; Tarla=field ; Ahır=barn ; Bağ=vineyard ; *
+% yer | Yer | tur=Doğa | Orman=forest ; Dağ=mountain ; Tepe=hill ; Yayla=highland meadow ; Göl kıyısı=lakeside ; Çöl=desert ; Mağara=cave ; Şelale=waterfall ; *
+% yer | Yer | tur=Kıyı | İskele=pier ; Kumsal=sandy beach ; Balıkçı limanı=fishing harbour ; Kayalık=rocky shore ; Deniz feneri=lighthouse ; *
+% yer | Yer | tur=Yol | Köy yolu=country road ; Otoyol=highway ; Köprü=bridge ; Benzinlik=petrol station ; *
+% yer | Yer | tur=Spor alanı | Stadyum=large open-air football stadium ; Stadyum tribünü=large open-air football stadium, seen from the stands ; Olimpik stadyum=huge Olympic stadium with a running track around the pitch ; Futbol sahası=football pitch ; Basketbol sahası=outdoor basketball court ; Tenis kortu=tennis court ; Koşu pisti=running track ; *
+% yer | Yer | tur=Eğlence alanı | Lunapark=amusement park ; Hayvanat bahçesi=zoo ; Su parkı=water park ; Festival alanı=festival ground ; Sirk=circus ; *
+% yer | Yer | tur=Yapı alanı | Şantiye=construction site ; Fabrika bahçesi=factory yard ; Liman=cargo port ; Askerî üs=military base ; *
+% yer | Yer | tur=Tarihî alan | Antik tiyatro=ancient theatre ; Kale=castle ; Harabe=ruins ; *
+
+# kimlik | Kimlik
+ad | Ad | metin | a short name for this place | Osman'ın iskelesi | -
+konum! | Ülke ya da şehir | metin | name of a real country, city or region, only when the note or the kind of place points to one | Rize | in {}
+donem! | Dönem | metin | time period of the place | Günümüz | {} period
+
+# kadraj | Bakış ve kişiler
+kadraj! | Bakış ve kişiler | metin | where the camera stands, what it looks at, who is there and what they do | Tribünden sahaya bakış, sahada futbolcular | {}
+
+# yapi | Yapı
+buyukluk! | Büyüklük | secim | küçücük=tiny space ; küçük=small space ; orta=medium-sized space ; geniş=spacious ; uçsuz bucaksız=vast open space
+tavan | Tavan yüksekliği | secim | alçak=low ceiling ; normal=normal ceiling height ; yüksek=high ceiling ; kubbeli=domed ceiling | | | ortam=İç mekân
+mimari! | Mimari tarz | secim | modern=modern architecture ; sade=minimalist architecture ; köy evi=rustic village architecture ; Osmanlı=Ottoman architecture ; klasik=classical architecture ; endüstriyel=industrial architecture ; derme çatma=makeshift structures ; yok=no buildings
+acikliklar | Kapı ve pencere | metin | doors and windows, or none | Denize bakan iki ahşap pencere | {} | ortam=İç mekân
+
+# yuzey | Yüzeyler
+duvar! | Duvar | metin | wall material and colour, or none | Badanası dökülmüş beyaz duvar | {} | ortam=İç mekân
+zemin! | Zemin | metin | floor or ground material and colour | Islak, eskimiş tahta | {} on the ground
+tavan_yuzey | Tavan | metin | ceiling material and colour | Ahşap kiriş | {} on the ceiling | ortam=İç mekân
+ana_renk! | Ana renk | renk | beyaz=white:#ecebe7 ; bej=beige:#cdb58e ; gri=grey:#8f979c ; siyah=black:#17120f ; kahve=brown:#6a4427 ; kiremit=terracotta:#a5532f ; yeşil=green:#4f7a4a ; mavi=blue:#3f73a8 ; turkuaz=turquoise:#3f9a95 ; sarı=yellow:#dcb63c ; kırmızı=red:#a5282a ; pembe=pink:#d08ba0 | | mainly {} tones
+ikinci_renk | İkinci renk | renk | yok ; beyaz=white:#ecebe7 ; bej=beige:#cdb58e ; gri=grey:#8f979c ; siyah=black:#17120f ; kahve=brown:#6a4427 ; yeşil=green:#4f7a4a ; mavi=blue:#3f73a8 ; sarı=yellow:#dcb63c ; kırmızı=red:#a5282a | | {} accents
+
+# esya | Eşya
+mobilya! | Mobilya | metin | main furniture or built objects | Tahta bank, halat yığınları | {}
+one_cikan! | Öne çıkan nesne | metin | the one object that catches the eye | Kırmızı bir kayık | {} as the focal point
+duzen | Düzen | secim | boş=almost empty ; düzenli=neat and tidy ; yaşanmış=lived-in ; dağınık=cluttered ; terk edilmiş=abandoned
+
+# doga | Doğa ve çevre
+bitki | Bitki örtüsü | metin | plants, or none | Yamaçta çay bahçeleri | {}
+su | Su | secim | yok ; deniz=the sea nearby ; göl=a lake nearby ; dere=a stream nearby ; havuz=a pool ; su birikintisi=puddles
+arazi | Arazi | secim | düz=flat terrain ; eğimli=sloping terrain ; dağlık=mountainous terrain ; kayalık=rocky terrain ; kumluk=sandy terrain | | | ortam=Dış mekân
+uzak | Uzaktaki görüntü | metin | what is visible in the distance or through the window | Sisli yeşil dağlar | {} in the background
+
+# isik | Işık
+isik_kaynagi! | Kaynak | secim | güneş=sunlight ; pencereden gün ışığı=daylight through the windows ; lamba=warm lamp light ; floresan=fluorescent light ; mum=candlelight ; ateş=firelight ; neon=neon light ; ay=moonlight ; sokak lambası=street lamp light
+isik_yonu | Yön | secim | önden=light from the front ; yandan=light from the side ; arkadan=backlight ; yukarıdan=light from above ; dağınık=diffused light
+isik_rengi | Işık rengi | renk | sıcak sarı=warm golden light:#e2a94f ; beyaz=neutral white light:#efeee9 ; soğuk mavi=cool blue light:#7fa3c4 ; turuncu=orange light:#d9772e ; kırmızı=red light:#b8322d ; yeşilimsi=greenish light:#7f9c6e
+parlaklik | Parlaklık | secim | loş=dim ; yumuşak=softly lit ; aydınlık=bright ; çok parlak=very bright ; yüksek karşıtlık=high-contrast light
+
+# zaman | Zaman ve hava
+saat | Saat | secim | şafak=dawn ; sabah=morning ; öğle=midday ; ikindi=late afternoon ; gün batımı=sunset ; gece=night
+mevsim | Mevsim | secim | ilkbahar=spring ; yaz=summer ; sonbahar=autumn ; kış=winter
+hava | Hava | secim | açık=clear weather ; bulutlu=overcast ; sisli=foggy ; yağmurlu=rainy ; karlı=snowing ; fırtınalı=stormy ; rüzgârlı=windy
+
+# atmosfer | Atmosfer ve ses
+ruh! | Ruh hali | secim | huzurlu=peaceful mood ; neşeli=cheerful mood ; hüzünlü=melancholic mood ; gergin=tense mood ; gizemli=mysterious mood ; romantik=romantic mood ; ürkütücü=eerie mood
+kalabalik | Kalabalık | secim | boş=no people ; birkaç kişi=a few people ; kalabalık=crowded with many people
+ortam_sesi | Ortam sesi | metin | ambient sound | Dalga, martı ve motor sesi | ambient sound of {}

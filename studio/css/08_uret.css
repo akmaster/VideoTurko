@@ -1,0 +1,291 @@
+/* VideoTurko Studio: Üret, sol bölme (tür, istem, süre, ses, boyut, gelişmiş, ayak)
+   Kök .uret-ayar[data-tur="video|foto"] (js/14 yazar). Bölümler ortak .bolum'dur; burada yalnız bu bölmeye özgü olan durur. */
+
+/* ---- Video ya da fotoğraf: ilgisiz alan hiç görünmez ---- */
+.uret-ayar:not([data-tur="foto"]) .yalniz-foto,
+.uret-ayar[data-tur="foto"] .yalniz-video {
+  display: none;
+}
+
+/* ---- Yerleşim: uzun ekranda boş kalan yeri istem alır ---- */
+.uret-ayar > .bolme-govde {
+  display: flex;
+  flex-direction: column;
+}
+
+.uret-ayar > .bolme-govde > .bolum {
+  flex: none;
+}
+
+.uret-ayar > .bolme-govde > .uret-istem {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--a-3);
+}
+
+.uret-tur {
+  padding-block: 10px;
+}
+
+.uret-tur > .ayar {
+  margin-top: var(--a-3);
+}
+
+.uret-ayar .katlanir {
+  padding-block: 10px;
+}
+
+.uret-ayar .katlanir[open] {
+  padding-bottom: var(--a-4);
+}
+
+.uret-ayar .alan-ipucu {
+  margin-top: 6px;
+}
+
+/* Zeminsiz düğmenin yazısı bölmenin sağ kenarına hizalı durur */
+.uret-ayar .bolum-bas > .dugme-sessiz:last-child {
+  margin-right: -10px;
+}
+
+.uret-ayar .bolum-bas > .dugme-simge:last-child,
+.uret-ayar .bolum-bas > .arac:last-child {
+  margin-right: -6px;
+}
+
+.istege-bagli {
+  margin-right: auto;
+  color: var(--yazi-3);
+  font: var(--y-12);
+}
+
+/* ---- İstem ---- */
+.istem-alani.girdi {
+  flex: 1 0 auto;
+  min-height: 128px;
+  max-height: max(260px, calc(100dvh - 771px));   /* öteki bölümler ve ayak: 771 px */
+  padding: 10px var(--a-3);
+  font: var(--y-15);
+  field-sizing: content;
+  resize: none;
+}
+
+.istenmeyenler.girdi {
+  min-height: 56px;
+  max-height: 136px;
+  field-sizing: content;
+}
+
+.uret-ayar .foto-ipuclari {
+  margin-top: var(--a-1);
+  padding: 0;
+}
+
+.foto-ipuclari > summary {
+  color: var(--yazi-2);
+  font: var(--y-13);
+}
+
+.foto-ipuclari > ul {
+  padding-left: var(--a-4);
+  list-style: disc;
+}
+
+.foto-ipuclari li + li {
+  margin-top: var(--a-1);
+}
+
+/* ---- Zaman dilimleri: solda zaman, sağda ne olduğu ---- */
+.dilimler {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--a-2) var(--a-3);
+  margin-bottom: var(--a-3);
+}
+
+.dilimler > label {
+  color: var(--yazi-2);
+  font: var(--y-13);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Ayar satırı: ad solda, denetim sağda ---- */
+.ayar {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--a-3);
+  min-height: var(--k);
+}
+
+.ayar + .ayar {
+  margin-top: var(--a-2);
+}
+
+.ayar-ad {
+  color: var(--yazi-2);
+  font: var(--y-13);
+}
+
+.uret-ayar .bolum > .ayar:first-child > .ayar-ad,
+.uret-tur > .ayar > .ayar-ad {
+  color: var(--yazi);
+  font: 600 var(--y-13);
+}
+
+.ayar-ipucu,
+.uret-ayar .ayar-ipucu {
+  margin: 6px 0 0 136px;
+}
+
+.ayarlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--a-3);
+}
+
+.ayarlar > .ayar,
+.ayarlar > .anahtar,
+.ayarlar > .alan {
+  margin-top: 0;
+}
+
+.uret-ayar .anahtar small {
+  max-width: 46ch;
+  text-wrap: pretty;
+}
+
+#photoAdvancedBox,
+.ses-seslendirme {
+  padding-top: var(--a-3);
+  border-top: 1px solid var(--cizgi);
+}
+
+/* ---- Süre: sürgünün altındaki her çizgi üretilebilen bir süredir ----
+   Sürgü başlığı 12 px; sütunların ortası başlığın durduğu yere denk gelir. */
+#cardFrameDuration {
+  padding-bottom: var(--a-3);
+}
+
+.sure-basamaklar {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  width: calc((100% - 12px) * 12 / 11);
+  margin: -3px 0 0 calc(6px - (100% - 12px) / 22);
+}
+
+.sure-basamaklar > button {
+  position: relative;
+  padding: 8px 0 2px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--yazi-3);
+  font: var(--y-12);
+  font-stretch: var(--dar);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.sure-basamaklar > button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  height: 5px;
+  background: var(--cizgi-canli);
+}
+
+.sure-basamaklar > button:hover {
+  color: var(--yazi);
+}
+
+.sure-basamaklar > .active {
+  color: var(--yazi);
+  font-weight: 700;
+}
+
+.sure-basamaklar > .active::before {
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 7px;
+  background: var(--yazi);
+}
+
+.sure-basamaklar > [aria-disabled="true"] {
+  color: var(--yazi-sonuk);
+  cursor: not-allowed;
+}
+
+.sure-basamaklar > [aria-disabled="true"]::before {
+  background: var(--cizgi);
+}
+
+/* ---- Ses ---- */
+#audioFieldsContainer[data-ses="kapali"] > :not(:first-child) {
+  display: none;
+}
+
+.konusma-araclari {
+  margin-left: -10px;
+}
+
+.ses-seslendirme > * + * {
+  margin-top: var(--a-3);
+}
+
+.ses-seslendirme > .ayar + .ayar {
+  margin-top: var(--a-2);
+}
+
+.ses-durumu > .ilerleme {
+  margin-top: var(--a-2);
+}
+
+/* ---- Boyut ---- */
+#cardResolution {
+  padding-block: 10px;
+}
+
+.ozel-boyut > span {
+  align-self: center;
+  color: var(--yazi-3);
+}
+
+/* ---- Ayak ---- */
+.uret-ayar > .bolme-ayak > .uyari {
+  margin-bottom: var(--a-3);
+}
+
+/* Çekim sürerken yapılacak iş sıraya eklemektir: beyaz düğme öne çıkar */
+.eylemler:has(#btnCancel:not(:disabled)) #btnAddToQueue {
+  background: var(--yazi);
+  color: var(--yazi-ters);
+}
+
+#uretTahmin {
+  min-width: 0;
+  color: var(--yazi);
+  font: 500 var(--y-13);
+}
+
+#uretTahmin[title]::after {
+  content: attr(title);
+  display: block;
+  color: var(--yazi-3);
+  font: var(--y-12);
+}
+
+@media (max-width: 900px) {
+  .istem-alani.girdi {
+    max-height: 320px;
+  }
+
+  /* Üstte ve altta sabit duran çubuklar, klavyeyle gelinen denetimi örtmesin */
+  .uret-ayar :is(button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-block: 110px 132px;
+  }
+}

@@ -144,8 +144,6 @@ class TestStudioModulYapisi(unittest.TestCase):
     """Gerçek studio/ klasörü: birleşik sayfa, parça listeleri ve satır bütçeleri (bkz. studio/MODULLER.md)."""
 
     SATIR_SINIRI = 500
-    # Bölünmeden duran tek bir fonksiyon (initAutoFilm). Bu sınır yükseltilmez; dosya büyürse bölünür.
-    ISTISNALAR = {"js/23_oto_film.js": 1514}
 
     def test_real_index_uses_every_partial_exactly_once(self):
         raw = (kaynak.STUDIO_DIR / "index.html").read_bytes()
@@ -180,14 +178,14 @@ class TestStudioModulYapisi(unittest.TestCase):
             self.assertEqual(text.count("{"), text.count("}"), f"{rel} süslü parantezleri dengesiz")
 
     def test_line_budgets(self):
-        """Hiçbir arayüz dosyası 500 satırı aşmaz (ISTISNALAR dışında; sınırlar yükseltilmez)."""
+        """Hiçbir arayüz dosyası 500 satırı aşmaz (sınır yükseltilmez, büyüyen dosya bölünür)."""
         files = [kaynak.STUDIO_DIR / n for n in ("index.html", "app.js", "style.css")]
         for sub, pattern in (("js", "*.js"), ("css", "*.css"), ("partials", "*.html")):
             files += sorted((kaynak.STUDIO_DIR / sub).glob(pattern))
         for path in files:
             rel = path.relative_to(kaynak.STUDIO_DIR).as_posix()
             n = len(path.read_text(encoding="utf-8").splitlines())
-            self.assertLessEqual(n, self.ISTISNALAR.get(rel, self.SATIR_SINIRI), f"studio/{rel}: {n} satır")
+            self.assertLessEqual(n, self.SATIR_SINIRI, f"studio/{rel}: {n} satır")
 
 
 if __name__ == "__main__":

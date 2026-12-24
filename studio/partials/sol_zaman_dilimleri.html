@@ -1,35 +1,22 @@
-      <div class="card card-slices" id="slicesContainer" style="display: none;">
-        <div class="card-header-compact">
-          <span class="section-title">4 zaman dilimi</span>
-          <span class="slice-rule-info">Kesintisiz tek çekim, 4 eşit dilim</span>
-        </div>
-
-        <div class="slices-grid">
-          <div class="slice-box">
-            <div class="slice-badge" id="sliceLabel1">[0 to 2.2 s]</div>
-            <input type="text" id="sliceInput1" class="studio-input" placeholder="1. çeyrek (örn. adam kameraya doğru yürümeye başlar...)">
-          </div>
-          <div class="slice-box">
-            <div class="slice-badge" id="sliceLabel2">[2.2 to 4.4 s]</div>
-            <input type="text" id="sliceInput2" class="studio-input" placeholder="2. çeyrek (örn. orta yakın plana girer, gülümser...)">
-          </div>
-          <div class="slice-box">
-            <div class="slice-badge" id="sliceLabel3">[4.4 to 6.5 s]</div>
-            <input type="text" id="sliceInput3" class="studio-input" placeholder="3. çeyrek (örn. kameraya bakar, repliği söyler...)">
-          </div>
-          <div class="slice-box">
-            <div class="slice-badge" id="sliceLabel4">[6.5 to 8.7 s]</div>
-            <input type="text" id="sliceInput4" class="studio-input" placeholder="4. çeyrek (örn. neşeyle gülerek başını sallar...)">
-          </div>
-        </div>
-
-        <div class="slice-meta-group">
-          <label class="sub-label" for="sliceDesc">Karakter, ortam ve sinematik doku</label>
-          <input type="text" id="sliceDesc" class="studio-input" placeholder="örn. a Turkish man in his 30s wearing casual sweater... photorealistic cinematic style, 35mm grain">
-        </div>
-
-        <button type="button" id="btnApplySlices" class="btn-action-secondary">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          Dilimleri birleştir ve isteme yaz
-        </button>
-      </div>
+<!-- Üret: istemi dört eşit parça hâlinde yazma. İstem araçları menüsünden açılır. -->
+<div class="bolum yalniz-video" id="slicesContainer" hidden>
+  <div class="bolum-bas">
+    <span class="bolum-baslik">Zaman dilimleri</span>
+    <button type="button" id="btnDilimKapat" class="dugme dugme-sessiz dugme-simge dugme-dar" aria-label="Zaman dilimlerini kapat" title="Kapat">
+      <svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg>
+    </button>
+  </div>
+  <div class="dilimler">
+    <label id="sliceLabel1" for="sliceInput1">0-2,2 sn</label>
+    <input type="text" id="sliceInput1" class="girdi" placeholder="Adam kameraya doğru yürür">
+    <label id="sliceLabel2" for="sliceInput2">2,2-4,4 sn</label>
+    <input type="text" id="sliceInput2" class="girdi" placeholder="Yakın plana girer">
+    <label id="sliceLabel3" for="sliceInput3">4,4-6,5 sn</label>
+    <input type="text" id="sliceInput3" class="girdi" placeholder="Kameraya bakar, konuşur">
+    <label id="sliceLabel4" for="sliceInput4">6,5-8,7 sn</label>
+    <input type="text" id="sliceInput4" class="girdi" placeholder="Gülerek başını sallar">
+    <label for="sliceDesc">Karakter ve ortam</label>
+    <input type="text" id="sliceDesc" class="girdi" placeholder="Otuzlarında, lacivert kazaklı bir adam, loş bir oda">
+  </div>
+  <button type="button" id="btnApplySlices" class="dugme dugme-tam">İsteme yaz</button>
+</div>

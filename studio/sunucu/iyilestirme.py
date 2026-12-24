@@ -75,7 +75,7 @@ def enhance_video(
     ai_tmp_ctx = None
     try:
         if ai_upscale:
-            ai_tmp_ctx = tempfile.TemporaryDirectory(prefix="vt_esr_stage_")
+            ai_tmp_ctx = tempfile.TemporaryDirectory(prefix="vt_esr_stage_", ignore_cleanup_errors=True)
             esr_out = Path(ai_tmp_ctx.name) / "esr_upscaled.mp4"
             ok_esr, esr_path, err_esr = postprocess_parallel.run_realesrgan_gpu(
                 root_dir=srv.ROOT,

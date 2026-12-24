@@ -3,453 +3,162 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VideoTurko Studio — 4GB GPU Video Üretim İstasyonu</title>
-  <link rel="stylesheet" href="style.css?v=20261220_0330">
-  <link rel="stylesheet" href="series.css?v=20261220_0315">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#1f1f1f">
+  <title>VideoTurko Studio</title>
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+  <link rel="preload" href="yazi/radio-canada-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="yazi/radio-canada-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=20261224_1315">
+  <link rel="stylesheet" href="series.css?v=20261224_0219">
 </head>
 <body>
-  <!-- Floating Toast Notifications Container -->
-  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+<!-- include partials/ikonlar.html -->
+  <div class="uygulama" id="uygulama">
+    <!-- include partials/ust_cubuk.html -->
 
-  <!-- Header Bar -->
-  <header class="studio-header">
-    <div class="brand">
-      <div class="brand-icon" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polygon points="5 3 19 12 5 21 5 3" fill="currentColor"></polygon>
-        </svg>
-      </div>
-      <div class="brand-text">
-        <h1>VideoTurko <span class="badge-brand">Studio</span></h1>
-        <p class="brand-subtitle">MiniMax H3 • yerel video ve fotoğraf üretimi</p>
-      </div>
-    </div>
+    <main class="calisma-yeri">
 
-    <div class="system-hud">
-      <div class="hud-status" role="group" aria-label="Sistem durumu">
-        <div class="hud-item hud-readout" title="Aktif grafik işlemci ve VRAM kullanımı">
-          <span class="hud-dot dot-emerald" id="gpuStatusDot"></span>
-          <div class="hud-label-val">
-            <span class="hud-label" id="gpuName">GPU yoklanıyor...</span>
-            <span class="hud-val" id="gpuVram">-- / -- MB</span>
+      <!-- Üret: solda çekim ayarları, sağda görüntü -->
+      <section class="calisma calisma-uret active" id="alanUret" data-alan="uret" role="tabpanel" aria-labelledby="sekmeUret">
+        <div class="bolme uret-ayar">
+          <div class="bolme-govde">
+            <!-- include partials/sol_mod.html -->
+            <!-- include partials/sol_istem.html -->
+            <!-- include partials/sol_zaman_dilimleri.html -->
+            <!-- include partials/sol_kitaplik.html -->
+            <!-- include partials/sol_sure.html -->
+            <!-- include partials/sol_kareler.html -->
+            <!-- include partials/sol_foto_guc.html -->
+            <!-- include partials/sol_ses.html -->
+            <!-- include partials/sol_boyut.html -->
+            <!-- include partials/sol_gelismis.html -->
           </div>
-          <div class="mini-bar-bg">
-            <div class="mini-bar-fill" id="vramMiniBar" style="width: 0%;"></div>
-          </div>
+          <!-- include partials/sol_ayak.html -->
         </div>
+        <!-- include partials/sag_canli_izleme.html -->
+      </section>
 
-        <div class="hud-item hud-readout" title="CPU ve sistem RAM yükü">
-          <div class="hud-label-val">
-            <span class="hud-label">CPU / RAM</span>
-            <span class="hud-val" id="headerCpuRam">--% / --%</span>
-          </div>
-        </div>
-
-        <div class="hud-item hud-engine" title="Motor, model ve sunucu bağlantısı">
-          <span class="badge badge-info" id="systemStateBadge">Hazırlanıyor</span>
-          <span class="badge badge-outline" id="serverConnBadge">127.0.0.1</span>
-        </div>
-      </div>
-
-      <div class="hud-actions">
-        <button type="button" id="btnToggleQueueDrawer" class="btn-hud-queue" title="Bekleyen kuyruk görevleri">
-          <span class="hud-label">Kuyruk</span>
-          <span class="badge badge-brand" id="queueCountBadge">0</span>
-        </button>
-        <button type="button" id="btnCleanMemory" class="btn-hud-notif" title="RAM çalışma kümesini ve GPU önbelleğini işletim sistemine iade et">
-          <span class="hud-emoji" aria-hidden="true">🧹</span>
-          <span class="badge badge-subtle" id="cleanMemBadge">RAM Boşalt</span>
-        </button>
-        <button type="button" id="btnToggleNotif" class="btn-hud-notif" title="Bildirim ayarları (masaüstü ve ses)">
-          <span class="hud-emoji" id="notifIcon">🔔</span>
-          <span class="badge badge-success" id="notifBadge">Bildirim Açık</span>
-        </button>
-        <button type="button" id="btnCancelAllJobs" class="btn-hud-cancel-all" title="Çalışan tüm işlemleri (referans görsel, storyboard, video, film, kuyruk) iptal et">
-          <span class="hud-emoji" aria-hidden="true">🛑</span>
-          <span>Tümünü iptal</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Container -->
-  <main class="studio-layout">
-    
-    <!-- LEFT COLUMN: Control Panel -->
-    <section class="control-panel">
-      <div class="panel-header">
-        <h2>Üretim</h2>
-        <div class="rules-summary" id="videoRulesSummary" title="Kalite ayarları sabittir; hız için düşürülmez.">
-          <span class="rule-chip">6 adım</span>
-          <span class="rule-chip">CFG 1.0</span>
-          <span class="rule-chip" id="fpsChip">24 FPS</span>
-          <span class="rule-chip chip-safe">Tiled VAE kapalı</span>
-        </div>
-        <div class="rules-summary" id="photoRulesSummary" style="display: none;" title="Seçili fotoğraf motorunun varsayılan reçetesi"></div>
-      </div>
-
-      <!-- Mode switch -->
-      <div class="card card-mode-switch">
-        <div class="mode-switch-group" role="group" aria-label="Üretim modu">
-          <button type="button" id="btnModeVideo" class="btn-mode-tab active" data-mode="video">
-            <span class="mode-icon" aria-hidden="true">🎬</span>
-            <span class="mode-text">
-              <span class="mode-title">Video</span>
-              <span class="mode-desc" id="modeVideoDesc">209 kare • 8.7 sn</span>
-            </span>
-          </button>
-          <button type="button" id="btnModePhoto" class="btn-mode-tab" data-mode="photo">
-            <span class="mode-icon" aria-hidden="true">📸</span>
-            <span class="mode-text">
-              <span class="mode-title">Fotoğraf</span>
-              <span class="mode-desc" id="modePhotoSubDesc">Z-Image-Turbo</span>
-            </span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Templates & characters (compact) -->
-      <div class="card card-library">
-        <div class="lib-row">
-          <span class="lib-label" title="Kayıtlı istem şablonları. Kaydetmek için: Gelişmiş › Şablon olarak kaydet">Şablonlar</span>
-          <div class="preset-buttons" id="presetButtons"></div>
-        </div>
-        <div class="lib-row">
-          <span class="lib-label" title="Karaktere tıklayınca istem parçası ve yüz referansı bağlanır">Karakterler</span>
-          <div class="character-chips-row" id="characterChipsRow"></div>
-          <button type="button" id="btnOpenNewCharModal" class="btn-icon-tool" title="Yeni sabit karakter ekle" aria-label="Yeni sabit karakter ekle">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Photo engine (photo mode only) -->
-      <div class="card card-zimage-settings" id="cardZImageSettings" style="display: none;">
-        <div class="card-header-compact">
-          <label class="section-title" for="photoEngineSelect">Fotoğraf motoru</label>
-          <span class="badge badge-subtle" id="photoEngineBadge">Z-Image-Turbo Q8_0</span>
-        </div>
-        <select id="photoEngineSelect" class="studio-select">
-          <option value="z_image_turbo" selected>Z-Image-Turbo — hızlı çizim ve tekil I2I (8 adım)</option>
-          <option value="qwen_edit">Qwen-Image-Edit 2509 — çoklu referans, kişi birleştirme (20 adım)</option>
-          <option value="qwen_edit_2511">Qwen-Image-Edit 2511 — daha güçlü yüz/kimlik koruma (20 adım)</option>
-          <option value="realvis_xl">RealVisXL V5.0 (SDXL) — fotogerçekçi (30 adım)</option>
-          <option value="minimax_h3">MiniMax H3 — 56 karelik videodan orta kare (6 adım)</option>
-        </select>
-        <div class="zimage-recipe-note" id="photoRecipeNote">
-          <span>Reçete: 8 adım • CFG 1.0 • Euler + Simple • negatif istem kullanılmaz</span>
-        </div>
-      </div>
-
-      <!-- Prompt -->
-      <!-- include partials/sol_istem.html -->
-
-      <!-- 4 Time Slices Builder (toggled from the prompt toolbar) -->
-      <!-- include partials/sol_zaman_dilimleri.html -->
-
-      <!-- Length (video, 17k+5) -->
-      <div class="card" id="cardFrameDuration">
-        <div class="card-header-compact">
-          <span class="section-title">Süre</span>
-          <span class="frame-live-indicator">
-            <strong id="valFrames">209</strong> kare • <strong id="valSeconds">8.7</strong> sn
-            <span class="badge badge-subtle" id="frameEstDurationBadge" title="Tahmini üretim süresi">~3.0 Dk</span>
-          </span>
-        </div>
-        <div class="frame-slider-container">
-          <input type="range" id="frameSlider" min="0" max="11" step="1" value="9" class="studio-slider" aria-label="Kare sayısı (17k+5)">
-          <div class="frame-steps-row" id="frameStepsRow">
-            <!-- Discrete buttons populated by JS -->
-          </div>
-        </div>
-        <div class="cap-warning" id="flfCapWarning" style="display: none;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-          <span id="flfCapWarningText">İlk/son kare referansı aktifken kare sayısı sınırlandırılır.</span>
-        </div>
-      </div>
-
-      <!-- Start/end frames (video) • reference image(s) (photo) -->
-      <!-- include partials/sol_kareler.html -->
-
-      <!-- I2I strength (photo mode with a reference image, engines that support it) -->
-      <div class="card card-photo-strength" id="photoStrengthCard" style="display: none;">
-        <div class="card-header-compact">
-          <span class="section-title">Dönüşüm gücü</span>
-          <span class="strength-val-badge" id="valStrengthBadge">0.60 • 4/8 adım</span>
-        </div>
-        <p class="card-hint" id="strengthHint">Düşük değer referansı korur, yüksek değer isteme göre daha çok değiştirir. Kıyafet/renk/sahne değişimi için 0.60–0.75 önerilir.</p>
-        <div class="strength-slider-container">
-          <input type="range" id="strengthSlider" min="0.25" max="0.95" step="0.05" value="0.60" class="studio-slider" aria-label="Dönüşüm gücü">
-        </div>
-        <div class="strength-preset-buttons">
-          <button type="button" class="btn-strength-pill" data-val="0.40">
-            <strong>Hafif · 0.40</strong>
-            <small>Yüz ve kompozisyon neredeyse sabit; ışık, ton ve dokular tazelenir.</small>
-          </button>
-          <button type="button" class="btn-strength-pill active" data-val="0.60">
-            <strong>Dengeli · 0.60</strong>
-            <small>Kişi/poz korunur; kıyafet, stil ve detaylar isteme göre değişir.</small>
-          </button>
-          <button type="button" class="btn-strength-pill" data-val="0.75">
-            <strong>Güçlü · 0.75</strong>
-            <small>Ana silüet korunur; kıyafet, ortam ve sahne güçlü biçimde yeniden çizilir.</small>
-          </button>
-        </div>
-      </div>
-
-      <!-- Sound & dubbing hub (video mode, collapsible) -->
-      <!-- include partials/sol_ses.html -->
-
-      <!-- Size & speed profile -->
-      <!-- include partials/sol_boyut.html -->
-
-      <!-- Advanced (collapsed by default, state remembered) -->
-      <!-- include partials/sol_gelismis.html -->
-
-      <!-- Gate readiness warning (exit 6) -->
-      <div class="gate-warning" id="gateWarningBox" role="alert" style="display: none;">
-        <strong>Kalite kapısı çalışamıyor (çıkış 6).</strong>
-        <span id="gateWarningText">Python 3, opencv-python ve numpy gerekli. Video üretimi GPU işinden önce durur.</span>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="action-footer">
-        <button type="button" id="btnGenerate" class="btn-primary-generate">
-          <span class="btn-spinner" id="genSpinner" style="display: none;"></span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="genIcon">
-            <polygon points="5 3 19 12 5 21 5 3" fill="currentColor"></polygon>
-          </svg>
-          <span id="btnGenerateText">Videoyu Üret</span>
-        </button>
-
-        <button type="button" id="btnCancel" class="btn-cancel" disabled title="Devam eden üretimi durdur (DUR)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect></svg>
-          Durdur
-        </button>
-
-        <button type="button" id="btnAddToQueue" class="btn-secondary btn-queue" title="Bu istemi ve ayarları arka plan üretim kuyruğuna ekler">
-          ➕ Kuyruğa ekle
-        </button>
-
-        <button type="button" id="btnDryRun" class="btn-secondary" title="GPU çalıştırmadan komut ve parametre kontrolü yapar (-Kuru)">
-          🧪 Kuru test
-        </button>
-      </div>
-
-    </section>
-
-    <!-- RIGHT COLUMN: Monitor & Gallery Panel -->
-    <section class="monitor-panel">
-      <!-- Tabs Navigation -->
-      <div class="monitor-tabs" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="liveMonitor">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-          Canlı İzleme
-        </button>
-        <button type="button" class="tab-btn" data-tab="runsGallery">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-          Galeri <span class="tab-count" id="runsCountBadge">0</span>
-        </button>
-        <button type="button" class="tab-btn" data-tab="storyboardTimeline">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
-          Kurgu ve Montaj <span class="tab-count" id="storyboardCountBadge">0</span>
-        </button>
-      </div>
-
-      <!-- TAB 1: Live Monitor -->
-      <!-- include partials/sag_canli_izleme.html -->
-
-      <!-- TAB 2: Past Runs Gallery -->
-      <div class="tab-content" id="tabRunsGallery">
-        <div class="gallery-toolbar">
-          <div class="gallery-search">
-            <input type="text" id="gallerySearchInput" class="studio-input" placeholder="İstem veya çalıştırma adına göre filtrele...">
-          </div>
-          <button type="button" class="btn-secondary" id="btnRefreshGallery">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="23 4 23 10 17 10"></polyline>
-              <polyline points="1 20 1 14 7 14"></polyline>
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-            </svg>
-            Yenile
-          </button>
-        </div>
-
-        <div class="runs-grid" id="runsGrid">
-          <!-- Populated by JS -->
-          <div class="runs-loading">Geçmiş üretimler yükleniyor...</div>
-        </div>
-      </div>
-
-      <!-- TAB 3: Storyboard & Concat Timeline -->
-      <div class="tab-content" id="tabStoryboardTimeline">
-
-        <!-- Kurgu & Montaj Alt Mod Seçici -->
-        <div class="montaj-submode-nav">
-          <button type="button" class="btn-submode active" id="btnSubmodeAutoFilm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="5 3 19 12 5 21 5 3"></polygon>
-            </svg>
-            <span>Otomatik film</span>
-          </button>
-          <button type="button" class="btn-submode" id="btnSubmodeManualStitch">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
-              <line x1="7" y1="2" x2="7" y2="22"></line>
-              <line x1="17" y1="2" x2="17" y2="22"></line>
-            </svg>
-            <span>Manuel montaj</span>
-          </button>
-          <button type="button" class="btn-submode" id="btnSubmodeMiniSeries">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect>
-              <polyline points="17 2 12 7 7 2"></polyline>
-            </svg>
-            <span>Mini dizi</span>
-          </button>
-        </div>
-
-        <!-- 1. OTONOM: Otomatik Film Zinciri (Storyboard) Bölümü -->
+      <!-- Öbür alanlar. Düzen partial'dadır: <div class="masa"> kullanan ekranı doldurur, kullanmayan sayfa gibi kayar. -->
+      <section class="calisma calisma-tek" id="alanFilm" data-alan="film" role="tabpanel" aria-labelledby="btnSubmodeAutoFilm">
         <!-- include partials/kurgu_oto_film.html -->
-
-        <!-- 2. MANUEL: Mevcut Galeri Montaj Bölümü -->
-        <!-- include partials/kurgu_manuel.html -->
-
-        <!-- 2b. MİNİ DİZİ STÜDYOSU (Dizi İncili + Cast + Storyboard + Bölüm Yönetimi) -->
+      </section>
+      <section class="calisma calisma-tek" id="alanDizi" data-alan="dizi" role="tabpanel" aria-labelledby="btnSubmodeMiniSeries">
         <!-- include partials/kurgu_mini_dizi.html -->
+      </section>
+      <section class="calisma calisma-tek" id="alanKarakter" data-alan="karakter" role="tabpanel" aria-labelledby="sekmeKarakter">
+        <!-- include partials/karakter.html -->
+      </section>
+      <section class="calisma calisma-tek" id="alanMontaj" data-alan="montaj" role="tabpanel" aria-labelledby="btnSubmodeManualStitch">
+        <!-- include partials/kurgu_manuel.html -->
+      </section>
 
-        <!-- 3. ORTAK: Stitched Film Result Box -->
-        <div class="stitched-result-box" id="stitchedResultBox" style="display: none;">
-          <div class="media-header">
-            <span class="media-title" id="stitchedResultTitle">🎉 Montaj Tamamlandı: Tek Parça Film</span>
-            <div class="media-actions">
-              <a id="downloadStitchedBtn" class="btn-media btn-media-mp4" href="#" download="film.mp4">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="7 10 12 15 17 10"></polyline>
-                  <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-                <span>Filmi İndir (MP4)</span>
-              </a>
-              <button type="button" class="btn-media" id="btnPlayStitchedInMain">Ana Oynatıcıya Al</button>
-              <button type="button" class="btn-media btn-media-enhance" id="btnEnhanceStitched" title="Hazır paketler, AI Net Büyütme, Bulanıklık Giderme ve 60 FPS">✨ Kaliteyi Yükselt (AI)</button>
-              <button type="button" class="btn-media" id="btnOpenStitchedMediaEditor" title="Kesme, 9:16 kırpma, hız ve ses düzenleme">✂️ Kes / Kırp / Ses</button>
-              <button type="button" class="btn-media" id="btnBoostStitchedFps" title="Montaj filmi FFmpeg hareket vektörleriyle akıcı 60 FPS'e yükseltir">🚀 60 FPS Akıcılaştır</button>
-            </div>
-          </div>
-          <div class="video-wrapper">
-            <video id="stitchedVideoPlayer" controls loop playsinline></video>
-          </div>
-        </div>
-      </div>
-
-    </section>
-
-  </main>
-
-  <!-- Floating Queue Drawer -->
-  <div class="queue-drawer" id="queueDrawer" style="display: none;">
-    <div class="drawer-header">
-      <div class="drawer-title-group">
-        <span class="drawer-title">📋 Üretim Kuyruğu</span>
-        <span class="badge badge-brand" id="drawerQueueBadge">0 Görev</span>
-      </div>
-      <div class="drawer-actions">
-        <button type="button" class="btn-tool btn-tool-danger" id="btnClearQueue">Kuyruğu Temizle</button>
-        <button type="button" class="btn-modal-close" id="btnCloseQueueDrawer">✕</button>
-      </div>
-    </div>
-    <div class="drawer-body" id="queueItemsList">
-      <div class="queue-empty-state">Kuyrukta bekleyen görev yok.</div>
-    </div>
+      <section class="calisma calisma-tek" id="tabRunsGallery" data-alan="galeri" role="tabpanel" aria-labelledby="sekmeGaleri">
+        <!-- include partials/galeri.html -->
+      </section>
+    </main>
   </div>
 
-  <!-- Modal: New Character -->
-  <!-- include partials/modal_karakter.html -->
+  <!-- include partials/kuyruk_cekmecesi.html -->
+  <div class="bildirimler" id="toastContainer" aria-live="polite"></div>
 
-  <!-- Modal: Save Custom Preset -->
+  <!-- Pencereler -->
   <!-- include partials/modal_sablon_kaydet.html -->
-
-  <!-- Modal: Image Stitcher / Collage Studio -->
   <!-- include partials/modal_kolaj.html -->
-
-  <!-- Modal: İyileştir (quality enhance + FPS boost in one place) -->
   <!-- include partials/modal_iyilestir.html -->
-
-  <!-- Modal: Qwen 2.5 AI Prompt Mode Selector -->
   <!-- include partials/modal_ai_istem.html -->
-
-  <!-- Lightbox Modal for Pafta Inspection -->
   <!-- include partials/modal_pafta.html -->
-
-  <!-- Modal: Prompt guide (collapsible sections) -->
   <!-- include partials/modal_istem_rehberi.html -->
-
-  <!-- Auto Film Bulk Script Import Modal -->
   <!-- include partials/modal_film_ice_aktar.html -->
-
-  <!-- Auto Film AI Screenplay Writer Modal (Qwen 2.5 7B) -->
   <!-- include partials/modal_film_ai_yazar.html -->
-
-  <!-- Auto Film Second-by-Second Turkish Screenplay Preview Modal -->
   <!-- include partials/modal_senaryo_onizleme.html -->
-
-  <!-- Modal: New Mini Series -->
   <!-- include partials/modal_dizi_yeni.html -->
-
-  <!-- Modal: Auto Showrunner Series Blueprint -->
+  <!-- include partials/modal_dizi_ses.html -->
   <!-- include partials/modal_dizi_oto_kurulum.html -->
-
-  <!-- Modal: Bulk JSON Clip Import -->
   <!-- include partials/modal_dizi_json.html -->
-
-  <!-- Modal: Agent Master Prompt Viewer & Copy -->
   <!-- include partials/modal_dizi_ajan_istemi.html -->
-
-  <!-- Modal: Storyboard Lightbox -->
   <!-- include partials/modal_dizi_lightbox.html -->
-
-  <!-- Modal: Central Media Editor (Trim, Crop, Speed, Reverse, Audio) -->
   <!-- include partials/modal_medya_duzenleyici.html -->
+  <!-- include partials/modal_hiz.html -->
 
-  <script src="clipboard_upload.js?v=20261126_0125"></script>
-  <script src="photo_advanced.js?v=20261220_0300"></script>
-  <script src="js/01_sabitler.js?v=20261220_0330"></script>
-  <script src="js/02_durum.js?v=20261220_0330"></script>
-  <script src="js/03_el.js?v=20261220_0330"></script>
-  <script src="js/04_kare_fps.js?v=20261220_0330"></script>
-  <script src="js/05_istem.js?v=20261220_0330"></script>
-  <script src="js/06_istem_ai.js?v=20261220_0330"></script>
-  <script src="js/07_istem_dagit.js?v=20261220_0330"></script>
-  <script src="js/08_sablonlar.js?v=20261220_0330"></script>
-  <script src="js/09_ilk_son_kare.js?v=20261220_0330"></script>
-  <script src="js/10_ses.js?v=20261220_0330"></script>
-  <script src="js/11_boyut_tohum.js?v=20261220_0330"></script>
-  <script src="js/12_uretim.js?v=20261220_0330"></script>
-  <script src="js/13_uretim_sonuc.js?v=20261220_0330"></script>
-  <script src="js/14_foto_mod.js?v=20261220_0330"></script>
-  <script src="js/15_guc_zincir.js?v=20261220_0330"></script>
-  <script src="js/16_fps_artir.js?v=20261220_0330"></script>
-  <script src="js/17_sekme_galeri.js?v=20261220_0330"></script>
-  <script src="js/18_terminal_durum.js?v=20261220_0330"></script>
-  <script src="js/19_karakter.js?v=20261220_0330"></script>
-  <script src="js/20_bildirim.js?v=20261220_0330"></script>
-  <script src="js/21_kuyruk.js?v=20261220_0330"></script>
-  <script src="js/22_storyboard.js?v=20261220_0330"></script>
-  <script src="js/23_oto_film.js?v=20261220_0330"></script>
-  <script src="js/23_oto_film_devam.js?v=20261220_0530"></script>
-  <script src="js/24_iyilestir.js?v=20261220_0330"></script>
-  <script src="js/25_kolaj.js?v=20261220_0330"></script>
-  <script src="js/26_istem_rehberi.js?v=20261220_0330"></script>
-  <script src="js/27_yerlesim.js?v=20261220_0330"></script>
-  <script src="js/28_kalici_girdiler.js?v=20261220_0330"></script>
-  <script src="app.js?v=20261220_0330"></script>
-  <script src="media_editor.js?v=20261127_2035"></script>
-  <script src="series.js?v=20261220_0315"></script>
-  <script src="series_refs.js?v=20261220_0315"></script>
-  <script src="series_auto.js?v=20261126_0125"></script>
-  <script src="series_scene_tools.js?v=20261219_2355"></script>
-  <script src="series_import.js?v=20261220_0315"></script>
-  <script src="series_agent_prompt.js?v=20261219_1710"></script>
+  <script src="clipboard_upload.js?v=20261224_0158"></script>
+  <script src="photo_advanced.js?v=20261224_0158"></script>
+  <script src="js/00_arayuz.js?v=20261224_0313"></script>
+  <script src="js/00_calisma_alani.js?v=20261224_0414"></script>
+  <script src="js/00_oynatici.js?v=20261224_0158"></script>
+  <script src="js/00_serit.js?v=20261224_0158"></script>
+  <script src="js/01_sabitler.js?v=20261224_0158"></script>
+  <script src="js/02_durum.js?v=20261224_1405"></script>
+  <script src="js/03_el.js?v=20261224_0414"></script>
+  <script src="js/04_kare_fps.js?v=20261224_0158"></script>
+  <script src="js/05_istem.js?v=20261224_0158"></script>
+  <script src="js/06_istem_ai.js?v=20261224_1405"></script>
+  <script src="js/07_istem_dagit.js?v=20261224_0158"></script>
+  <script src="js/08_sablonlar.js?v=20261224_0158"></script>
+  <script src="js/09_ilk_son_kare.js?v=20261224_0158"></script>
+  <script src="js/10_ses.js?v=20261224_0158"></script>
+  <script src="js/11_boyut_tohum.js?v=20261224_0158"></script>
+  <script src="js/12_uretim.js?v=20261224_0158"></script>
+  <script src="js/13_goruntu_alani.js?v=20261224_0158"></script>
+  <script src="js/13_uretim_sonuc.js?v=20261224_0158"></script>
+  <script src="js/14_foto_mod.js?v=20261224_0158"></script>
+  <script src="js/15_guc_zincir.js?v=20261224_0158"></script>
+  <script src="js/16_fps_artir.js?v=20261224_0158"></script>
+  <script src="js/17_galeri_ayrinti.js?v=20261224_0313"></script>
+  <script src="js/17_galeri_veri.js?v=20261224_0158"></script>
+  <script src="js/17_sekme_galeri.js?v=20261224_0227"></script>
+  <script src="js/18_terminal_durum.js?v=20261224_1410"></script>
+  <script src="js/19_karakter.js?v=20261224_0414"></script>
+  <script src="js/20_bildirim.js?v=20261224_0158"></script>
+  <script src="js/21_kuyruk.js?v=20261224_0158"></script>
+  <script src="js/22_montaj_goruntu.js?v=20261224_0313"></script>
+  <script src="js/22_montaj_havuz.js?v=20261224_0158"></script>
+  <script src="js/22_montaj_surukle.js?v=20261224_0158"></script>
+  <script src="js/22_storyboard.js?v=20261224_0158"></script>
+  <script src="js/23_film_akis.js?v=20261224_0158"></script>
+  <script src="js/23_film_ayar.js?v=20261224_0158"></script>
+  <script src="js/23_film_ayristir.js?v=20261224_0158"></script>
+  <script src="js/23_film_cekim.js?v=20261224_0158"></script>
+  <script src="js/23_film_izle.js?v=20261224_0227"></script>
+  <script src="js/23_film_liste.js?v=20261224_0158"></script>
+  <script src="js/23_film_pencere.js?v=20261224_0158"></script>
+  <script src="js/23_film_sahne.js?v=20261224_0158"></script>
+  <script src="js/23_film_taslak.js?v=20261224_0158"></script>
+  <script src="js/23_oto_film.js?v=20261224_0158"></script>
+  <script src="js/23_oto_film_devam.js?v=20261224_0158"></script>
+  <script src="js/23_oto_film_serit.js?v=20261224_0158"></script>
+  <script src="js/24_iyilestir.js?v=20261224_0158"></script>
+  <script src="js/24_medya_islem.js?v=20261224_0158"></script>
+  <script src="js/24_medya_kesit.js?v=20261224_0158"></script>
+  <script src="js/24_once_sonra.js?v=20261224_0158"></script>
+  <script src="js/25_kolaj.js?v=20261224_0158"></script>
+  <script src="js/26_istem_rehberi.js?v=20261224_0158"></script>
+  <script src="js/27_yerlesim.js?v=20261224_0158"></script>
+  <script src="js/28_kalici_girdiler.js?v=20261224_0158"></script>
+  <script src="js/29_hiz_ayari.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_akis.js?v=20261224_0227"></script>
+  <script src="js/30_dizi_bolum.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_durum.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_izle.js?v=20261224_0313"></script>
+  <script src="js/30_dizi_kadro.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_kare.js?v=20261224_0219"></script>
+  <script src="js/30_dizi_liste.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_replik.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_sahne.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_ses.js?v=20261224_0158"></script>
+  <script src="js/30_dizi_ses_karakter.js?v=20261224_0414"></script>
+  <script src="js/31_kutuphane.js?v=20261224_1315"></script>
+  <script src="js/31_kutuphane_alan.js?v=20261224_1315"></script>
+  <script src="js/31_kutuphane_foto.js?v=20261224_1410"></script>
+  <script src="js/31_kutuphane_giyim.js?v=20261224_1315"></script>
+  <script src="js/31_kutuphane_kullan.js?v=20261224_1315"></script>
+  <script src="app.js?v=20261224_0414"></script>
+  <script src="media_editor.js?v=20261224_0158"></script>
+  <script src="series.js?v=20261224_0158"></script>
+  <script src="series_refs.js?v=20261224_0158"></script>
+  <script src="series_auto.js?v=20261224_0158"></script>
+  <script src="series_scene_tools.js?v=20261224_1330"></script>
+  <script src="series_import.js?v=20261224_0158"></script>
+  <script src="series_agent_prompt.js?v=20261224_0158"></script>
 </body>
 </html>

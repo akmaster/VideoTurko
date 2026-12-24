@@ -1,128 +1,115 @@
-// VideoTurko Studio — 6. İstem ve 4 zaman dilimi
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 6. İstem, zaman dilimleri, biçim tamamlama
   // =========================================================================
-  // 6. PROMPT & 4 TIME SLICES BUILDER
+  // 6.1 İSTEM ALANI
   // =========================================================================
   function initPromptEvents() {
     el.promptInput.addEventListener('input', () => {
       updatePromptCounters();
       savePersistedInputs();
     });
-
-    el.btnToggleSlices.addEventListener('click', () => {
-      const isVisible = el.slicesContainer.style.display !== 'none';
-      el.slicesContainer.style.display = isVisible ? 'none' : 'block';
-      if (!isVisible) {
-        updateTimeSliceLabels();
-        el.slicesContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-    });
-
+    el.btnToggleSlices.addEventListener('click', () => dilimleriAc(el.slicesContainer.hidden));
+    const kapat = document.getElementById('btnDilimKapat');
+    if (kapat) kapat.addEventListener('click', () => { dilimleriAc(false); el.promptInput.focus(); });
     el.btnFormatPrompt.addEventListener('click', formatPromptStandard);
-    if (el.btnAiEnhancePrompt) {
-      el.btnAiEnhancePrompt.addEventListener('click', () => openAiPromptModal({ type: 'main' }));
-    }
+    el.btnAiEnhancePrompt.addEventListener('click', () => openAiPromptModal({ type: 'main' }));
     initAiPromptModalListeners();
-    if (el.btnOptimizeAndDistributePrompt) {
-      el.btnOptimizeAndDistributePrompt.addEventListener('click', optimizeAndDistributePrompt);
-    }
-    
+    el.btnOptimizeAndDistributePrompt.addEventListener('click', optimizeAndDistributePrompt);
     el.btnClearPrompt.addEventListener('click', () => {
-      if (confirm('İstemi temizlemek istediğinize emin misiniz?')) {
-        el.promptInput.value = '';
-        updatePromptCounters();
-        savePersistedInputs();
-      }
+      if (el.promptInput.value.trim()) istemiDegistir('', 'İstem temizlendi.');
+      el.promptInput.focus();
     });
-
     el.btnApplySlices.addEventListener('click', composeSlicesIntoPrompt);
+    el.slicesContainer.addEventListener('input', savePersistedInputs);
   }
 
+  // İstemi betikle değiştirir. Yazılmış bir istem kaybolacaksa bildirimde "Geri al" çıkar.
+  function istemiDegistir(yeni, bildirim = '') {
+    const eski = el.promptInput.value;
+    const yaz = (metin) => {
+      el.promptInput.value = metin;
+      updatePromptCounters();
+      savePersistedInputs();
+    };
+    yaz(yeni);
+    if (bildirim && eski.trim() && eski.trim() !== yeni.trim()) {
+      vtBildir(bildirim, 'bilgi', { sure: 8000, eylem: { metin: 'Geri al', calistir: () => yaz(eski) } });
+    }
+  }
+
+  // Alanın altındaki satır: normalde ipucu, istem sınıra yaklaşınca sayaç
   function updatePromptCounters() {
-    const text = el.promptInput.value.trim();
-    const chars = text.length;
-    // Approximated token counter (~4 chars per token for English text)
-    const tokens = chars > 0 ? Math.ceil(chars / 3.8) : 0;
-    
-    el.charCount.textContent = `${chars} karakter`;
-    el.tokenApprox.textContent = `~${tokens} jeton`;
+    if (!el.istemIpucu) return;
+    const boy = el.promptInput.value.length;
+    el.istemIpucu.textContent = boy > ISTEM_SINIRI * 0.9
+      ? `${vtSayi(boy, 0)} / ${vtSayi(ISTEM_SINIRI, 0)} karakter`
+      : 'Model İngilizceyi daha iyi anlar. Türkçe yazıp çevirebilirsiniz.';
+  }
+
+  // =========================================================================
+  // 6.2 ZAMAN DİLİMLERİ
+  // =========================================================================
+  function dilimleriAc(acik) {
+    el.slicesContainer.hidden = !acik;
+    if (el.btnToggleSlices.setAttribute) el.btnToggleSlices.setAttribute('aria-expanded', acik ? 'true' : 'false');
+    if (acik) {
+      updateTimeSliceLabels();
+      el.slicesContainer.scrollIntoView({ block: 'nearest' });
+      el.sliceInput1.focus();
+    }
+  }
+
+  // Dört eşit dilimin sınırları, saniye: ['0', '2.2', '4.4', '6.5', '8.7']
+  function dilimSinirlari(kare = state.frames) {
+    const sn = getFrameDuration(kare);
+    return ['0', ...[1, 2, 3, 4].map(i => (sn * i / 4).toFixed(1))];
   }
 
   function updateTimeSliceLabels() {
-    const totalSec = getFrameDuration(state.frames);
-    const t1 = (totalSec / 4).toFixed(1);
-    const t2 = (totalSec * 2 / 4).toFixed(1);
-    const t3 = (totalSec * 3 / 4).toFixed(1);
-    const t4 = totalSec.toFixed(1);
-
-    el.sliceLabel1.textContent = `[0 to ${t1} s]`;
-    el.sliceLabel2.textContent = `[${t1} to ${t2} s]`;
-    el.sliceLabel3.textContent = `[${t2} to ${t3} s]`;
-    el.sliceLabel4.textContent = `[${t3} to ${t4} s]`;
+    const s = dilimSinirlari();
+    [el.sliceLabel1, el.sliceLabel2, el.sliceLabel3, el.sliceLabel4].forEach((etiket, i) => {
+      if (etiket) etiket.textContent = `${vtSayi(s[i])}-${vtSayi(s[i + 1])} sn`;
+    });
   }
 
+  // Modelin beklediği kalıp: [0 to 2.2 s] ... ; sonra karakter, ortam ve ses katmanları
   function composeSlicesIntoPrompt() {
-    const s1 = el.sliceInput1.value.trim() || 'subject begins initial movement smoothly facing forward';
-    const s2 = el.sliceInput2.value.trim() || 'subject advances closer in steady pace with growing expression';
-    const s3 = el.sliceInput3.value.trim() || 'subject reaches front foreground engaging directly with the camera';
-    const s4 = el.sliceInput4.value.trim() || 'subject holds final confident posture with subtle natural motions';
-    const desc = el.sliceDesc.value.trim() || 'a character in cozy ambient lighting; photorealistic cinematic style, 35mm grain, realistic physics';
-
-    const l1 = el.sliceLabel1.textContent;
-    const l2 = el.sliceLabel2.textContent;
-    const l3 = el.sliceLabel3.textContent;
-    const l4 = el.sliceLabel4.textContent;
-
-    let composed = `One continuous shot with no cuts, no edits and no transitions, static camera at eye level: ${l1} ${s1}. ${l2} ${s2}. ${l3} ${s3}. ${l4} ${s4}. ${desc};`;
-
-    if (state.audioEnabled) {
-      const voice = el.audioVoice.value.trim();
-      const action = el.audioAction.value.trim();
-      const ambience = el.audioAmbience.value.trim() || 'quiet cozy room tone';
-
-      let audioParts = [];
-      if (voice) audioParts.push(`foreground ${voice}`);
-      if (action) audioParts.push(`mid ${action}`);
-      audioParts.push(`background ${ambience}`);
-
-      composed += ` audio: ${audioParts.join(', ')}; no music`;
-    } else {
-      composed += ` audio: no speech, no music`;
-    }
-
-    el.promptInput.value = composed;
-    updatePromptCounters();
-    savePersistedInputs();
-    appendLog(`[İstem] 4 zaman dilimi birleştirilerek istem alanına yazıldı (${state.frames} kare).`);
+    const s = dilimSinirlari();
+    const bos = [
+      'subject begins initial movement smoothly facing forward',
+      'subject advances closer in steady pace with growing expression',
+      'subject reaches front foreground engaging directly with the camera',
+      'subject holds final confident posture with subtle natural motions',
+    ];
+    const dilimler = [el.sliceInput1, el.sliceInput2, el.sliceInput3, el.sliceInput4]
+      .map((girdi, i) => `[${s[i]} to ${s[i + 1]} s] ${girdi.value.trim() || bos[i]}.`).join(' ');
+    const ortam = el.sliceDesc.value.trim() || 'a character in cozy ambient lighting; photorealistic cinematic style, 35mm grain, realistic physics';
+    const kalip = `One continuous shot with no cuts, no edits and no transitions, static camera at eye level: ${dilimler} ${ortam};`;
+    istemiDegistir(`${kalip} ${sesKatmani()}`, 'Dilimler isteme yazıldı.');
   }
 
+  // =========================================================================
+  // 6.3 BİÇİMİ TAMAMLA
+  // =========================================================================
   function formatPromptStandard() {
-    let p = el.promptInput.value.trim();
-    if (!p) return;
-
-    // Check mandatory continuous shot prefix
-    const prefix = 'One continuous shot with no cuts, no edits and no transitions, static camera at eye level:';
+    const eski = el.promptInput.value.trim();
+    if (!eski) {
+      vtAlanHatasi(el.promptInput, 'İstem boş. Çekilecek görüntüyü yazın.');
+      return;
+    }
+    let p = eski;
     if (!p.toLowerCase().includes('one continuous shot')) {
-      p = `${prefix} ${p}`;
+      p = `One continuous shot with no cuts, no edits and no transitions, static camera at eye level: ${p}`;
     }
-
-    // Ensure audio section exists
     if (!p.toLowerCase().includes('audio:')) {
-      if (state.audioEnabled) {
-        p += `; audio: foreground clear voice, mid subtle footsteps, background quiet room tone; no music`;
-      } else {
-        p += `; audio: no speech, no music`;
-      }
+      p += state.audioEnabled
+        ? '; audio: foreground clear voice, mid subtle footsteps, background quiet room tone; no music'
+        : '; audio: no speech, no music';
     }
-
-    // Ensure no music suffix
-    if (!p.toLowerCase().includes('no music')) {
-      p += `; no music`;
+    if (!p.toLowerCase().includes('no music')) p += '; no music';
+    p = p.replace(/\s+/g, ' ');
+    if (p === eski) {
+      vtBildir('İstemde eksik kalıp yok.', 'bilgi');
+      return;
     }
-
-    el.promptInput.value = p.replace(/\s+/g, ' ');
-    updatePromptCounters();
-    savePersistedInputs();
-    appendLog(`[Format] İstem VideoTurko standartlarına hizalandı.`);
+    istemiDegistir(p, 'Eksik kalıplar isteme eklendi.');
   }
-

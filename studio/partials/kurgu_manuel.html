@@ -1,78 +1,107 @@
-        <div class="manual-stitch-container" id="manualStitchContainer" style="display: none;">
-          <div class="storyboard-header">
-            <div class="sb-title-group">
-              <h3>🎬 Manuel Film Kurgu & Montaj</h3>
-              <p class="sb-desc">Videoları arayın, çoklu seçip tek tıkla zaman çizelgesine ekleyin, sürükleyip sıralayın ve birleştirin.</p>
-            </div>
-            <div class="sb-actions">
-              <span class="sb-counter" id="sbTotalDuration">0 Klip • 0.0 sn</span>
-              <button type="button" class="btn-tool" id="btnReverseStoryboard" title="Zaman çizelgesindeki kliplerin sırasını ters çevir" disabled>⇄ Ters Çevir</button>
-              <button type="button" class="btn-tool btn-tool-danger" id="btnClearStoryboard">Tümünü Temizle</button>
-              <button type="button" class="btn-primary-generate" id="btnStitchFilm" disabled>
-                <span class="btn-spinner" id="stitchSpinner" style="display: none;"></span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                </svg>
-                <span>Tek Parça Film Yap</span>
-              </button>
-            </div>
-          </div>
+<div id="manualStitchContainer" style="display: none;">
+  <div class="masa montaj-masa" id="montajMasa">
+    <section class="bolme montaj-havuz" aria-labelledby="montajHavuzBaslik">
+      <div class="bolme-bas">
+        <h2 id="montajHavuzBaslik">Videolar <span class="sayac" id="sbPickerCountLabel"></span></h2>
+        <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnSelectAllVisiblePicker">Görünenleri seç</button>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" id="btnRefreshPicker" aria-label="Yenile" title="Yenile">
+          <svg class="ikon" aria-hidden="true"><use href="#ik-yenile"></use></svg>
+        </button>
+      </div>
+      <div class="montaj-suz">
+        <input type="search" id="sbPickerSearch" class="girdi" placeholder="Ad ya da istemde ara" aria-label="Videolarda ara">
+        <select id="sbPickerFilter" class="secim" aria-label="Hangi videolar">
+          <option value="all">Hepsi</option>
+          <option value="pass">Denetimden geçenler</option>
+          <option value="in_timeline">Şeritte olanlar</option>
+        </select>
+        <select id="sbPickerSort" class="secim" aria-label="Sıralama">
+          <option value="newest">En yeni</option>
+          <option value="oldest">En eski</option>
+          <option value="longest">En uzun</option>
+        </select>
+      </div>
+      <div class="bolme-govde montaj-havuz-govde" id="montajHavuzGovde">
+        <ul class="izgara" id="sbPickerGrid"><li class="bos"><p>Videolar okunuyor</p></li></ul>
+      </div>
+      <div class="bolme-ayak montaj-secim" id="montajSecim" hidden>
+        <button type="button" class="dugme dugme-sessiz" id="btnClearPickerSelection">Seçimi kaldır</button>
+        <button type="button" class="dugme" id="btnAddSelectedToSb"><span>Seçilenleri ekle (<span id="sbSelectedCount">0</span>)</span></button>
+      </div>
+    </section>
 
-          <!-- Storyboard Timeline Sequence -->
-          <div class="storyboard-timeline-track" id="storyboardTrack">
-            <div class="sb-empty-state" id="sbEmptyState">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
-                <line x1="7" y1="2" x2="7" y2="22"></line>
-                <line x1="17" y1="2" x2="17" y2="22"></line>
-              </svg>
-              <p>Zaman çizelgesine henüz klip eklenmedi.</p>
-              <small>Aşağıdaki galeriden videoları tek tıkla <strong>+ Ekle</strong> ile ekleyin veya birden fazla seçip topluca aktarın.</small>
-            </div>
-          </div>
+    <section class="bolme bolme-koyu montaj-sag" id="montajSag" data-kip="serit" aria-label="Görüntü">
+      <div class="goruntu-bas">
+        <div class="bolutlu" id="montajKip" role="group" aria-label="İzlenen" hidden>
+          <button type="button" class="active" data-kip="serit">Şerit</button>
+          <button type="button" data-kip="film">Film</button>
+        </div>
+        <p class="montaj-izlenen" id="montajIzlenen"></p>
+        <button type="button" class="dugme dugme-dar" id="btnMontajKaynakEkle" hidden>
+          <svg class="ikon" aria-hidden="true"><use href="#ik-ekle"></use></svg>Şeride ekle
+        </button>
+      </div>
+      <div class="goruntu montaj-goruntu" id="montajGoruntu" data-durum="bos">
+        <div class="goruntu-sahne" data-tam-ekran>
+          <div class="kadraj-yer"><div class="kadraj"><p class="kadraj-not">Bir video seçin, burada izleyin.</p></div></div>
+          <div class="goruntu-medya"><div>
+            <video id="montajVideo" data-oynatici="montajCubuk" playsinline preload="metadata"></video>
+          </div></div>
+          <p class="galeri-hazirlik" id="montajHazirlik" role="status" hidden></p>
+        </div>
+        <div class="oynatici" id="montajCubuk"></div>
+      </div>
+      <div class="goruntu montaj-film" role="group" aria-labelledby="stitchedResultTitle">
+        <div class="goruntu-sahne" data-tam-ekran>
+          <video id="stitchedVideoPlayer" data-oynatici="stitchedCubuk" controls loop playsinline></video>
+        </div>
+        <div class="oynatici" id="stitchedCubuk"></div>
+        <div class="goruntu-eylem">
+          <h3 id="stitchedResultTitle">Film hazır</h3>
+          <button type="button" class="dugme dugme-dar" id="btnEnhanceStitched" title="Netlik, çözünürlük ve gürültü temizliği">İyileştir</button>
+          <button type="button" class="dugme dugme-dar" id="btnBoostStitchedFps" title="Ara kare ekler, hareket daha akıcı görünür">Akıcılaştır</button>
+          <button type="button" class="dugme dugme-dar" id="btnOpenStitchedMediaEditor" title="Kesme, kırpma, hız ve ses">Düzenle</button>
+          <button type="button" class="dugme dugme-dar" id="btnPlayStitchedInMain" title="Filmi Üret alanındaki görüntüde açar">Üret alanında aç</button>
+          <a id="downloadStitchedBtn" class="dugme dugme-dar" href="#" download="film.mp4">
+            <svg class="ikon" aria-hidden="true"><use href="#ik-indir"></use></svg>
+            <span>İndir</span>
+          </a>
+        </div>
+      </div>
+    </section>
 
-          <!-- Available Clips Picker Grid -->
-          <div class="sb-picker-section">
-            <div class="sb-picker-head">
-              <div class="sb-picker-title-row">
-                <h4 class="section-subtitle u-mb-0">🎞️ Video Seçici Havuzu</h4>
-                <span class="sb-picker-count" id="sbPickerCountLabel">0 Video</span>
-              </div>
-              <div class="sb-picker-toolbar">
-                <div class="sb-picker-search-wrap">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                  </svg>
-                  <input type="text" id="sbPickerSearch" class="studio-input sb-picker-search" placeholder="İstem veya klip adıyla ara...">
-                </div>
-                <select id="sbPickerFilter" class="studio-select sb-picker-select" aria-label="Durum Filtresi">
-                  <option value="all">Tüm Videolar</option>
-                  <option value="pass">Sadece KAPI GECTI</option>
-                  <option value="in_timeline">Kurguda Olanlar</option>
-                </select>
-                <select id="sbPickerSort" class="studio-select sb-picker-select" aria-label="Sıralama">
-                  <option value="newest">En Yeni</option>
-                  <option value="oldest">En Eski</option>
-                  <option value="longest">En Uzun Süre</option>
-                </select>
-                <button type="button" class="btn-tool" id="btnRefreshPicker" title="Video listesini yenile">↻ Yenile</button>
-              </div>
-            </div>
-
-            <div class="sb-batch-bar" id="sbBatchBar">
-              <div class="sb-batch-left">
-                <button type="button" class="btn-tool" id="btnSelectAllVisiblePicker">☑ Görünenleri Seç</button>
-                <button type="button" class="btn-tool" id="btnClearPickerSelection" style="display:none;">Seçimi Bırak</button>
-                <span class="sb-batch-hint" id="sbBatchHint">Toplu eklemek için kartlara veya kutucuklara tıklayın</span>
-              </div>
-              <button type="button" class="btn-tool sb-batch-add-btn" id="btnAddSelectedToSb" disabled>
-                ➕ Seçilenleri Kurguya Ekle (<span id="sbSelectedCount">0</span>)
-              </button>
-            </div>
-
-            <div class="sb-picker-grid" id="sbPickerGrid">
-              <!-- Populated by JS -->
-            </div>
+    <section class="bolme montaj-alt" id="montajAlt" aria-label="Şerit">
+      <div class="arac montaj-cubuk">
+        <strong id="sbTotalDuration"></strong>
+        <div class="arac" id="montajKlipIslem" role="group" aria-label="Seçili klip">
+          <button type="button" class="dugme dugme-dar" data-klip="one" title="Shift ve sol ok">Öne al</button>
+          <button type="button" class="dugme dugme-dar" data-klip="geri" title="Shift ve sağ ok">Geriye al</button>
+          <button type="button" class="dugme dugme-dar" data-klip="cogalt">Çoğalt</button>
+          <button type="button" class="dugme dugme-dar" data-klip="cikar" title="Delete">Şeritten çıkar</button>
+        </div>
+        <span class="arac-bosluk"></span>
+        <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnReverseStoryboard">Sırayı ters çevir</button>
+        <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnClearStoryboard">Şeridi temizle</button>
+      </div>
+      <p class="montaj-bos" id="montajBos">Şerit boş. Videolardan ekleyin ya da sürükleyip buraya bırakın.</p>
+      <div class="serit" id="storyboardTrack" aria-label="Film şeridi" hidden></div>
+      <div class="montaj-ayak">
+        <div class="montaj-ayar">
+          <span class="alan-etiket" id="montajGecisEtiket">Geçiş</span>
+          <div class="bolutlu" id="montajGecis" role="group" aria-labelledby="montajGecisEtiket">
+            <button type="button" class="active" data-gecis="kesme"><svg class="ikon" aria-hidden="true"><use href="#ik-gecis-kesme"></use></svg>Kesme</button>
+            <button type="button" data-gecis="erime"><svg class="ikon" aria-hidden="true"><use href="#ik-gecis-erime"></use></svg>Erime</button>
           </div>
         </div>
+        <label class="kutu" title="Sahneler arasındaki ses farkını azaltır; sessiz sahneler yapay olarak yükseltilmez.">
+          <input type="checkbox" id="montajSes" checked>
+          <span>Ses düzeyini eşitle</span>
+        </label>
+        <p class="montaj-not" id="montajNot" role="status"></p>
+        <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnMontajRapor" popovertarget="montajRapor" hidden>Ses ayrıntısı</button>
+        <button type="button" class="dugme dugme-acik dugme-buyuk" id="btnStitchFilm">Filmi birleştir</button>
+      </div>
+      <div class="menu montaj-rapor" id="montajRapor" popover></div>
+    </section>
+  </div>
+</div>

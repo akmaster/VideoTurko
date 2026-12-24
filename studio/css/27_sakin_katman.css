@@ -1,201 +1,61 @@
-/* VideoTurko Studio — Sakin görünüm katmanı (2026-12-20)
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* =====================================================================
-   Calm layer (2026-12-20): one accent colour (green), neutral secondary
-   controls and one quiet status group in the header. Later rules win.
-===================================================================== */
+/* VideoTurko Studio: odak, az hareket ve yüksek karşıtlık katmanı */
 
-/* ---- Header: one status group + quiet text actions ---- */
-.studio-header { background: var(--bg-primary); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.brand-icon { width: 30px; height: 30px; }
-.badge-brand { background: transparent; border-color: var(--border-strong); color: var(--text-muted); }
-.system-hud { gap: 10px; }
-.hud-status {
-  display: flex;
-  align-items: stretch;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  overflow: hidden;
+.satir:focus-visible,
+.menu-oge:focus-visible,
+.gezinme-dugme:focus-visible,
+.modal-body:focus-visible,
+.gunluk-govde:focus-visible,
+.gunluk > summary:focus-visible {
+  outline-offset: -2px;
 }
-.hud-status .hud-item { border: none; border-radius: 0; background: transparent; padding: 5px 12px; min-height: 36px; }
-.hud-status .hud-item + .hud-item { border-left: 1px solid var(--border-subtle); }
-.hud-status .hud-dot { width: 7px; height: 7px; box-shadow: none; }
-.studio-header .hud-label { font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-dim); }
-.studio-header .hud-val { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.studio-header .mini-bar-bg { width: 40px; height: 4px; }
-.hud-engine { gap: 8px; }
-.studio-header .hud-engine .badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-main);
-}
-#systemStateBadge::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
-#systemStateBadge.badge-success::before { background: var(--accent-emerald); }
-#systemStateBadge.badge-info::before { background: var(--accent-amber); }
-.studio-header #serverConnBadge { color: var(--text-muted); font-size: 11px; font-weight: 400; }
-.studio-header #serverConnBadge::before { content: "·"; color: var(--text-dim); }
-.studio-header #serverConnBadge[data-state="waiting"] { color: var(--accent-amber); }
 
-.hud-actions { display: flex; align-items: center; gap: 2px; padding: 0; border: none; background: transparent; }
-.hud-actions > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transform: none;
+:is(.dugme-ana, .dugme-acik, .dugme-karar):focus-visible {
+  outline-offset: 2px;
 }
-.hud-actions > button:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--border-subtle); color: var(--text-main); }
-.hud-actions .hud-emoji { display: none; }
-.hud-actions .hud-label { font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: inherit; }
-.hud-actions .badge { padding: 0; background: transparent; border: none; border-radius: 0; font-family: inherit; font-size: 12px; font-weight: 500; color: inherit; }
-.hud-actions #queueCountBadge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  justify-content: center;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-main);
-  font-size: 11px;
+
+video:focus-visible {
+  outline-offset: -2px;
 }
-.hud-actions #cleanMemBadge.badge-warning { color: var(--accent-amber); }
-.hud-actions #notifBadge.badge-outline { color: var(--text-dim); }
-.hud-actions .btn-hud-cancel-all { margin-left: 4px; border-color: var(--border-subtle); color: var(--text-muted); }
-.hud-actions .btn-hud-cancel-all:hover:not(:disabled) { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
-.hud-actions .btn-hud-cancel-all:disabled { opacity: 0.5; }
 
-/* ---- One accent: secondary controls are neutral ---- */
-.btn-queue { background: rgba(255, 255, 255, 0.05); border-color: var(--border-subtle); color: var(--text-muted); }
-.btn-queue:hover, .btn-secondary:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--border-strong); color: var(--text-main); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 
-.btn-player-action,
-.btn-player-action.btn-chain,
-.btn-player-action.btn-snapshot,
-.btn-player-action.btn-boost-fps,
-.btn-player-action.btn-lock-seed,
-.btn-player-action.btn-photo-start,
-.btn-player-action.btn-photo-end {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-main);
-  font-weight: 500;
-  box-shadow: none;
+  .doner {                     /* dönmez; yarım halka yerine tam halka */
+    border-right-color: currentColor;
+    opacity: 0.6;
+  }
 }
-.btn-player-action:hover,
-.btn-player-action.btn-chain:hover,
-.btn-player-action.btn-snapshot:hover,
-.btn-player-action.btn-boost-fps:hover,
-.btn-player-action.btn-lock-seed:hover,
-.btn-player-action.btn-photo-start:hover,
-.btn-player-action.btn-photo-end:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--border-strong);
-  color: var(--text-main);
-  box-shadow: none;
-  transform: none;
+
+/* Windows yüksek karşıtlık: zemin rengiyle söylenen durum çizgiyle de söylensin */
+@media (forced-colors: active) {
+  .plaka,
+  .lamba,
+  .dugme,
+  .dugme-ana,
+  .bekleme-kare,
+  .menu,
+  .bildirim,
+  .pencere,
+  .modal-content {
+    border: 1px solid CanvasText;
+  }
+
+  .satir:is([aria-selected="true"], [aria-current="true"], .secili),
+  .satir:is([aria-selected="true"], [aria-current="true"], .secili) .satir-bilgi,
+  .bolutlu > .active,
+  .gezinme-dugme[aria-selected="true"],
+  .bekleme-kare::before,
+  .ust-ilerleme > span,
+  .ilerleme > span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
-.btn-media-convert, .btn-media-enhance, .btn-media-avi, .btn-boost-fps {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--border-subtle);
-  color: var(--text-muted);
-}
-.btn-media-convert:hover, .btn-media-enhance:hover, .btn-media-avi:hover, .btn-boost-fps:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: var(--border-strong);
-  color: var(--text-main);
-  box-shadow: none;
-}
-.btn-media-mp4:hover { box-shadow: none; }
-
-/* ---- Typography: sans everywhere except logs and numbers ---- */
-.badge, .badge-outline { font-family: inherit; }
-.hud-sub-bar-label { font-family: inherit; }
-
-/* ---- Right column: the player uses the full width when it is alone ---- */
-.media-container { display: flex; flex-wrap: wrap; gap: 16px; }
-.media-container > * { flex: 1 1 420px; min-width: 0; }
-.media-player-box, .pafta-box, .photo-showcase-box { backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
-.btn-paste-mini, .btn-paste-clipboard { background: rgba(255, 255, 255, 0.05); border-color: var(--border-subtle); color: var(--text-muted); }
-.btn-paste-mini:hover, .btn-paste-clipboard:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-strong); color: var(--text-main); }
-
-/* ---- Utilities that replace static inline style="" attributes ---- */
-.u-flex { display: flex; }
-.u-wrap { flex-wrap: wrap; }
-.u-col { flex-direction: column; }
-.u-flex-1 { flex: 1; }
-.u-flex-2 { flex: 2; }
-.u-items-center { align-items: center; }
-.u-justify-center { justify-content: center; }
-.u-justify-between { justify-content: space-between; }
-.u-justify-end { justify-content: flex-end; }
-.u-gap-6 { gap: 6px; }
-.u-gap-8 { gap: 8px; }
-.u-gap-10 { gap: 10px; }
-.u-gap-14 { gap: 14px; }
-.u-m-0 { margin: 0; }
-.u-mt-0 { margin-top: 0; }
-.u-mt-2 { margin-top: 2px; }
-.u-mt-8 { margin-top: 8px; }
-.u-mt-10 { margin-top: 10px; }
-.u-mt-12 { margin-top: 12px; }
-.u-mt-14 { margin-top: 14px; }
-.u-mb-0 { margin-bottom: 0; }
-.u-mb-6 { margin-bottom: 6px; }
-.u-mb-8 { margin-bottom: 8px; }
-.u-mb-12 { margin-bottom: 12px; }
-.u-p-16 { padding: 16px; }
-.u-fs-11 { font-size: 11px; }
-.u-fs-12 { font-size: 12px; }
-.u-fs-13 { font-size: 13px; }
-.u-fs-16 { font-size: 16px; }
-.u-fs-18 { font-size: 18px; }
-.u-fs-20 { font-size: 20px; }
-.u-lh-145 { line-height: 1.45; }
-.u-muted { color: var(--text-muted); }
-.u-dim { opacity: 0.8; }
-.u-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.u-resize-y { resize: vertical; }
-.u-pointer { cursor: pointer; }
-.u-maxw-760 { max-width: 760px; }
-.u-text-left { text-align: left; }
-/* former inline styles of elements with an id */
-#btnToggleFilmLogs { padding: 3px 10px; font-size: 11px; }
-#seriesEmptyHint { margin-top:0.75rem; }
-#seriesWorkspaceBody { flex-direction:column; gap:0.9rem; margin-top:0.85rem; }
-#seriesCastRefStatus { font-size:0.75rem; color:#94a3b8; }
-#seriesScenesBoard { margin-top:0.85rem; }
-#seriesEpisodeVideoBox { margin-top:0.9rem; }
-#seriesQwenRefsBox { margin-top:0.75rem; }
-#presetPromptPreview { opacity: 0.8; font-size: 12px; }
-#autoFilmImportTextarea { font-family: monospace; font-size: 11px; line-height: 1.45; resize: vertical; }
-#btnConfirmAutoFilmImport { padding: 8px 16px; }
-#seriesJsonImportMode { max-width:240px; }
-#seriesJsonPreview { text-align:left; font-size:0.8rem; padding:0.65rem 0.85rem; }
-#seriesAgentPromptText { font-family:Consolas, monospace; font-size:0.78rem; line-height:1.45; }
-#mediaEditorPreview { max-height:240px; border-radius:10px; background:#05070c; }
-#meAudioUploadRow { align-items:center; gap:10px; }
-#meAudioFileInput { flex:1; }
-#meAiAudioPanel { flex-direction:column; gap:10px; padding:12px; border-radius:10px; background:rgba(16,185,129,0.05); border:1px solid rgba(16,185,129,0.2); }
-#seriesAgentPromptModal .modal-body { flex-direction: column; align-items: stretch; gap: 10px; }
-#seriesAgentPromptText { width: 100%; }
-
-/* ---- Labels in sans; numbers keep tabular figures ---- */
-.dual-bar-tag, .film-live-step-info, .slice-badge, .terminal-title, .approval-meta-info { font-family: inherit; }
-.dual-bar-pct, .dual-bar-eta, .dual-bar-speed, .film-tele-pill, .pct-num, .res-val, .gm-val { font-variant-numeric: tabular-nums; }

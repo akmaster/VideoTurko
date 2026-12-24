@@ -27,6 +27,8 @@
 # Deneysel / teshis anahtarlari (varsayilan KAPALI; ayarlanmazsa varsayilan davranis degismez; bkz. docs\RTX5060_SM120_DERLEME.md):
 #   VT_ATTN_BUDGET (0..1, varsayilan 0.05), VT_IKI_ASAMA=1 (iki asamayi zorlar), VT_NO_FA=1 (--flash-attn off),
 #   VT_MAX_VRAM (--max-vram, GB, sayi > 0), VT_CHUNK_MB (QKV/MLP chunk MB, 1..4096, varsayilan 64).
+# Olculmus hiz ayari: runs\hiz_ayari.json (scripts\hiz_olc.py olcer, kullanici uygular; kart, surucu ya da motor degisince kendiliginden devre disi). Dosya yoksa komut degismez.
+#   VT_HIZ_AYARI: yalniz olcum kosulari icin gecici aday (bicimi scripts\kart.ps1 Hiz-Ayari-Bul); verilirse dosya okunmaz.
 #   Gecersiz deger yok sayilir (UYARI). Ayarliysa UYARI yazilir ve runs\olaylar.txt'ye kaydedilir: bu cikti kalite kurallari
 #   (AGENTS.md Hard rules) disina cikabilir ve kalite kapisi bunu yakalamaz; olcum ya da paylasim icin kullanmayin.
 #   Model/nicemleme degistiren anahtar (alternatif DiT, --tensor-type-rules) bilerek YOK.
@@ -193,6 +195,11 @@ if ($VtAktif.Count -gt 0) {
     if (-not $Kuru) { try { New-Item -ItemType Directory -Force (Join-Path $Root 'runs') | Out-Null; Add-Content -LiteralPath (Join-Path $Root 'runs\olaylar.txt') -Value ((Get-Date -Format 'HH:mm:ss') + ' | ' + $VtMesaj) -Encoding ASCII } catch { } }
 }
 if (-not $env:VT_ATTN_BUDGET) { $ekB = Kart-Ek-Model-Arg $SinifU 'minimax_h3_attn_chunk_budget'; if ($ekB) { $VtAttn = $ekB } }   # tablodan olculmus ek ayar (bellek butcesi; kalite ayari degil)
+# Olculmus hiz ayari: kalite ayari degildir (metin kodlayicinin yeri, islemci is parcacigi, dikkat butcesi). Elle verilen VT_ATTN_BUDGET onceliklidir.
+$HizTe = 'cpu'; $HizIs = '4'; $VtAttnTaban = $VtAttn
+$Hiz = Hiz-Ayari-Bul $Root $Motor $(if ($Secili) { [string]$Secili.motor } else { '' }) $MotorStock
+if ($Hiz.satir) { Write-Output $Hiz.satir }
+if ($Hiz.ayar) { $HizTe = $Hiz.ayar.te; $HizIs = $Hiz.ayar.is; if (-not $env:VT_ATTN_BUDGET) { $VtAttn = $Hiz.ayar.butce } }
 if ($MotorStock) { Write-Output ("bilgi: stable-diffusion.cpp stock motoru ({0}); kart sinifi {1} (durum: {2}); motor klasoru {3}. Tek surec (iki asamali repo yamalari yok); kalite ayarlari ayni, kalite kapisi calisir. Bakimcilar bu kart sinifinda uret.ps1 yolunu olcmedi: docs/KART_PROFILLERI.md." -f $Secili.motor, $(if ($SinifU) { $SinifU.id } else { '?' }), (Kart-Durum $SinifU ''), $Motor) }
 $sd = Join-Path $Motor 'sd-cli.exe'
 $DiT = Join-Path $ModelDir 'minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf'
@@ -222,9 +229,10 @@ function Ortak-Arg([string]$Out) {
     $a = @('-M', 'vid_gen', '--diffusion-model', $DiT, '--llm', $TE, '--vae', $VAE, '--audio-vae', $AVAE,
         '--prompt-file', $Istem, '-W', "$W", '-H', "$H", '--video-frames', "$Kare", '--fps', "$Fps",
         '--steps', '6', '--sampling-method', 'euler', '--sigmas', 'hyperflow-h3-flash-6', '--cfg-scale', '1.0',
-        '--rng', 'cpu', '--seed', "$Seed", '-t', '4', '--flash-attn', $faVal,   # varsayilan: eski --diffusion-fa ile ayni ayar
+        '--rng', 'cpu', '--seed', "$Seed", '-t', $HizIs, '--flash-attn', $faVal,   # varsayilan: eski --diffusion-fa ile ayni ayar
         '--model-args', "minimax_h3_attn_chunk_budget=$VtAttn",
-        '--offload-to-cpu', '--mmap', '--backend', 'te=cpu')
+        '--offload-to-cpu', '--mmap')
+    if ($HizTe -ne 'gpu') { $a += @('--backend', 'te=cpu') }   # yazilmazsa metin kodlayici kartta kosar; agirliklari yine RAM'de durur, parca parca yuklenir
     if ($VtMaxVram) { $a += @('--max-vram', $VtMaxVram) }
     if ($InitImg) { $a += @('--init-img', $InitImg) }
     if ($EndImg) { $a += @('--end-img', $EndImg) }
@@ -353,6 +361,17 @@ function Log-Temiz([string]$Etiket) {
     return $true
 }
 
+function Hiz-Sigmadi($Kod) {
+    # Motor bu kosuda kart belleginin yetmedigini soyledi mi? (Karolu VAE'ye dusmek de bellek yetmedigi icindir.) Baska hatada, durdurmada $false.
+    if (-not (Log-Temiz '_a1')) { return $true }
+    if ($Kod -eq 0 -and (Test-Path -LiteralPath $Cikti)) { return $false }
+    foreach ($n in @("ham_out_${Ad}_a1.txt", "ham_err_${Ad}_a1.txt")) {
+        $p = Join-Path $Dizin $n
+        if ((Test-Path -LiteralPath $p) -and (Select-String -LiteralPath $p -Pattern 'failed during weight preparation|out of memory|cudaMalloc failed|graph allocation failed|failed to allocate CUDA|failed to reserve memory|vae decode compute failed|need [0-9.]+ ?MB.{0,60}budget' -Quiet)) { return $true }
+    }
+    return $false
+}
+
 function Avi-KareSayisi([string]$Yol) {
     # AVI ana baslik (avih) dwTotalFrames, dosya ofseti 48. Okunamazsa -1. [tasarim, gercek kosuda gorulecek]
     try {
@@ -418,6 +437,14 @@ try {
         if ($k2 -ne 0) { Write-Output "UYARI: asama 2 cikis kodu '$k2' (tek basina basari olcutu degil; avi + kare sayisi + log denetlenir)" }
         if (-not (Log-Temiz '_a2')) { throw "[VT-E-TILING] asama 2 logunda karolu VAE geri-dususu ya da bellek hatasi (karolu VAE calismamis olabilir; bellek hatasiysa [VT-E-VRAM] satirina bakin): cikti GECERSIZ" }
     } else {
+        if ($Hiz.geri -and (Hiz-Sigmadi $k1)) {
+            # Ayni is bir kez varsayilan ayarla: olcumden uzun ya da buyuk is, ya da karti o sirada kullanan baska program. Ilk denemenin gunlugu ham_*_hiz.txt olarak kalir.
+            Write-Output 'uyari: hiz ayariyla bellek yetmedi, varsayilan ayarla yeniden deneniyor'
+            foreach ($n in 'out', 'err') { $p = Join-Path $Dizin "ham_${n}_${Ad}_a1.txt"; if (Test-Path -LiteralPath $p) { Move-Item -LiteralPath $p -Destination (Join-Path $Dizin "ham_${n}_${Ad}_hiz.txt") -Force } }
+            if (Test-Path -LiteralPath $Cikti) { Remove-Item -LiteralPath $Cikti -Force }
+            $HizTe = 'cpu'; $HizIs = '4'; $VtAttn = $VtAttnTaban
+            $k1 = Asama-Kos '_a1' $Env1
+        }
         if ($k1 -ne 0) { Write-Output "UYARI: sd-cli cikis kodu '$k1' (tek basina basari olcutu degil; avi + kare sayisi + log denetlenir)" }
         if (-not (Log-Temiz '_a1')) { throw "[VT-E-TILING] logda karolu VAE geri-dususu ya da bellek hatasi (karolu VAE calismamis olabilir; bellek hatasiysa [VT-E-VRAM] satirina bakin): cikti GECERSIZ" }
     }

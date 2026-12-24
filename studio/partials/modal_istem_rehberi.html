@@ -1,134 +1,116 @@
+  <!-- İstem rehberi (js/26_istem_rehberi.js). Örnek istemler ve yönerge olduğu gibi kopyalanır, içlerine dokunmayın. -->
   <div class="modal-overlay" id="promptGuideModal" style="display: none;">
     <div class="modal-content modal-content-lg">
       <div class="modal-header">
-        <div class="guide-header-title">
-          <h3>📖 İstem rehberi</h3>
-          <p class="modal-subtitle">MiniMax H3 için 4 parça formülü, hazır örnekler ve dış yapay zekâlar için sistem istemi</p>
-        </div>
-        <button type="button" class="btn-modal-close" id="btnClosePromptGuideModal" aria-label="Kapat">✕</button>
+        <h2>İstem rehberi</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnClosePromptGuideModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
-      <div class="modal-body guide-body">
+      <div class="modal-body rehber">
+        <section class="rehber-bolum">
+          <h3>Dört parça</h3>
+          <p class="alan-ipucu">Her video tek çekimdir ve dört eşit zaman dilimine bölünür. Her dilime tek ana eylem ve tek kamera hareketi yazın.</p>
+          <ol class="dort-parca">
+            <li>
+              <span class="parca-zaman">0-2 sn</span>
+              <h4>Giriş</h4>
+              <p>Kişi mekâna girer ya da yerini alır. Kamera sabittir ya da yumuşak takibe başlar.</p>
+              <code>[0 to 2.0 s] the subject begins, camera holds steady</code>
+            </li>
+            <li>
+              <span class="parca-zaman">2-4 sn</span>
+              <h4>Gelişme</h4>
+              <p>Eylem derinleşir, nesneyle ya da ikinci kişiyle temas başlar.</p>
+              <code>[2.0 to 4.0 s] the motion intensifies, camera moves closer</code>
+            </li>
+            <li>
+              <span class="parca-zaman">4-6 sn</span>
+              <h4>Doruk</h4>
+              <p>Sahnenin en güçlü anı. Replik varsa tırnak içinde, en çok dört kelime.</p>
+              <code>[4.0 to 6.0 s] speaks clearly: "Great job!"</code>
+            </li>
+            <li>
+              <span class="parca-zaman">6-8 sn</span>
+              <h4>Kapanış</h4>
+              <p>Hareket ritmini koruyarak sakinleşir. Ani kesme ya da yeni konu yoktur.</p>
+              <code>[6.0 to 8.0 s] maintains the steady rhythm, camera holds wide</code>
+            </li>
+          </ol>
+        </section>
 
-        <details class="guide-section" open>
-          <summary>📐 4 parça formülü</summary>
-          <p class="card-hint">Her video tek kesintisiz çekimdir ve dört eşit zaman dilimine bölünür. Her dilime tek ana eylem ve tek kamera hareketi yazın.</p>
-          <div class="formula-cards-grid">
-            <div class="formula-card">
-              <div class="formula-card-num">1</div>
-              <div class="formula-card-body">
-                <h4>Giriş ve kurulum</h4>
-                <p>Karakter mekâna girer veya başlangıç pozisyonunu alır; kamera sabitlenir ya da yumuşak takibe başlar.</p>
-                <code>[0 to 2.0 s] the subject begins... camera holds steady / tracks...</code>
-              </div>
-            </div>
-            <div class="formula-card">
-              <div class="formula-card-num">2</div>
-              <div class="formula-card-body">
-                <h4>Gelişme ve hızlanma</h4>
-                <p>Eylem derinleşir, nesne veya ikinci karakterle temas başlar. Bir dilime birden fazla eylem sığdırmayın.</p>
-                <code>[2.0 to 4.0 s] the motion intensifies as... camera moves closer...</code>
-              </div>
-            </div>
-            <div class="formula-card">
-              <div class="formula-card-num">3</div>
-              <div class="formula-card-body">
-                <h4>Zirve ve replik</h4>
-                <p>Sahnenin doruk anı. Konuşma varsa tırnak içinde ve kısa (1-4 kelime) verilir.</p>
-                <code>[4.0 to 6.0 s] speaks clearly: "Great job!" as the peak moment occurs...</code>
-              </div>
-            </div>
-            <div class="formula-card">
-              <div class="formula-card-num">4</div>
-              <div class="formula-card-body">
-                <h4>Kapanış ve ritim</h4>
-                <p>Eylem ritmini koruyarak sakinleşir; ani kesme veya yeni konuya atlama yoktur.</p>
-                <code>[6.0 to 8.0 s] maintains the steady rhythm while holding gaze, camera holds wide...</code>
-              </div>
-            </div>
-          </div>
+        <details class="rehber-bolum katlanir">
+          <summary>Ses katmanları <small>Konuşma, hareket, ortam</small></summary>
+          <dl class="katmanlar">
+            <div><dt>Konuşma</dt><dd>Mikrofona yakın sesler: tırnak içinde replik, fısıltı, gülüş, nefes. <code>foreground</code></dd></div>
+            <div><dt>Hareket sesi</dt><dd>Temas, ayak sesi, kumaş hışırtısı, kapı, motor. <code>mid</code></dd></div>
+            <div><dt>Ortam sesi</dt><dd>Oda tonu, yankı, yağmur, rüzgâr. Sonuna kendiliğinden <code>; no music</code> eklenir. <code>background</code></dd></div>
+          </dl>
         </details>
 
-        <details class="guide-section">
-          <summary>🎙️ Ses katmanları: hangi ses nereye?</summary>
-          <div class="guide-audio-grid">
-            <div class="guide-audio-item"><strong>1. Konuşma / replik → <code>foreground</code></strong><p>Mikrofona yakın sesler: tırnak içinde replikler (örn. <code>"Great job!"</code>), fısıltı, gülüş, nefes.</p></div>
-            <div class="guide-audio-item"><strong>2. Hareket sesi → <code>mid</code></strong><p>Fiziksel temas, nesne tutma, kıyafet hışırtısı, ayak sesi, kapı, motor.</p></div>
-            <div class="guide-audio-item"><strong>3. Oda akustiği → <code>background</code></strong><p>Oda tonu, mekân yankısı, yağmur veya rüzgâr. Sonuna otomatik <code>; no music</code> eklenir.</p></div>
-          </div>
+        <details class="rehber-bolum katlanir">
+          <summary>Süre seçimi <small>2,3-10,1 sn</small></summary>
+          <table class="sure-tablosu">
+            <tbody>
+              <tr><th scope="rowgroup" colspan="3">Hızlı hareket, temas <small>Kısa klipte beden daha tutarlı kalır.</small></th></tr>
+              <tr><td>2,3 sn</td><td>56 kare</td><td>dilim 0,6 sn</td></tr>
+              <tr><td>3 sn</td><td>73 kare</td><td>dilim 0,8 sn</td></tr>
+              <tr><td>3,8 sn</td><td>90 kare</td><td>dilim 0,9 sn</td></tr>
+            </tbody>
+            <tbody>
+              <tr><th scope="rowgroup" colspan="3">Konuşma, tepki <small>Replik en çok dört kelime olsun.</small></th></tr>
+              <tr><td>4,5 sn</td><td>107 kare</td><td>dilim 1,1 sn</td></tr>
+              <tr><td>5,2 sn</td><td>124 kare</td><td>dilim 1,3 sn</td></tr>
+              <tr><td>5,9 sn</td><td>141 kare</td><td>dilim 1,5 sn</td></tr>
+            </tbody>
+            <tbody>
+              <tr><th scope="rowgroup" colspan="3">Atmosfer, yavaş kamera <small>8 GB kartta sınır 243 kare, ilk kareyle 209, son kareyle 192. Daha küçük kartta 209, 192 ve 175.</small></th></tr>
+              <tr><td>6,6 sn</td><td>158 kare</td><td>dilim 1,6 sn</td></tr>
+              <tr><td>7,3 sn</td><td>175 kare</td><td>dilim 1,8 sn</td></tr>
+              <tr><td>8 sn</td><td>192 kare</td><td>dilim 2 sn</td></tr>
+              <tr><td>8,7 sn</td><td>209 kare</td><td>dilim 2,2 sn</td></tr>
+              <tr><td>9,4 sn</td><td>226 kare</td><td>dilim 2,4 sn</td></tr>
+              <tr><td>10,1 sn</td><td>243 kare</td><td>dilim 2,5 sn</td></tr>
+            </tbody>
+          </table>
         </details>
 
-        <details class="guide-section">
-          <summary>⏱️ Süre seçimi (her sahne 8.7 sn olmak zorunda değil)</summary>
-          <p class="card-hint">Hızlı fiziksel eylemler kısa klipte (56-90 kare) daha tutarlıdır; diyalog için 107-141, atmosfer için 158 ve üstü uygundur.</p>
-          <div class="guide-frame-list">
-            <span class="badge badge-subtle"><strong>56</strong> 2.3 sn • dilim ~0.6 sn</span>
-            <span class="badge badge-subtle"><strong>73</strong> 3.0 sn • ~0.75 sn</span>
-            <span class="badge badge-subtle"><strong>90</strong> 3.8 sn • ~0.95 sn</span>
-            <span class="badge badge-subtle"><strong>107</strong> 4.5 sn • ~1.1 sn</span>
-            <span class="badge badge-subtle"><strong>124</strong> 5.2 sn • ~1.3 sn</span>
-            <span class="badge badge-subtle"><strong>141</strong> 5.9 sn • ~1.5 sn</span>
-            <span class="badge badge-subtle"><strong>158</strong> 6.6 sn • ~1.65 sn</span>
-            <span class="badge badge-subtle"><strong>175</strong> 7.3 sn • son kare tavanı (&lt;8 GB)</span>
-            <span class="badge badge-subtle"><strong>192</strong> 8.0 sn • ilk kare (-InitImg) tavanı</span>
-            <span class="badge badge-subtle"><strong>209</strong> 8.7 sn • 4 GB tek plan tavanı</span>
-            <span class="badge badge-subtle"><strong>226</strong> 9.4 sn • 8 GB+</span>
-            <span class="badge badge-subtle"><strong>243</strong> 10.1 sn • 8 GB+ tek plan tavanı</span>
-          </div>
+        <details class="rehber-bolum katlanir">
+          <summary>Hazır örnekler <small>3 istem</small></summary>
+          <article class="example-prompt-card">
+            <div class="ornek-bas">
+              <h4>Savaş uçağı</h4>
+              <span class="ornek-bilgi">8,7 sn (209 kare), yalnız istemden</span>
+              <button type="button" class="dugme dugme-dar btn-use-example" data-example="plane">İsteme yaz</button>
+            </div>
+            <p>Uçak alçalır, yerdeki piyadelere ateş açar, yükselir ve gri gökyüzünde uzaklaşır.</p>
+            <textarea class="girdi example-textarea" readonly rows="3" aria-label="Savaş uçağı, istem">One continuous shot with no cuts, no edits and no transitions, one smooth camera path throughout: [0 to 2.2 s] the camera follows close behind and slightly above the plane at its speed, keeping it centered, as the plane descends in a steep smooth dive over wet green fields toward the muddy road. [2.2 to 4.4 s] the plane levels out low over the road and opens fire, wing machine guns flashing, a fast line of bullet impacts kicking mud along the road, the infantry diving into the roadside ditch, while the camera pulls back and drifts right. [4.4 to 6.5 s] the plane flashes past low and begins to climb while the camera rises smoothly to a right diagonal high angle showing both the plane and the soldiers in the ditch. [6.5 to 8.7 s] the plane banks away into the gray sky growing smaller as the camera holds a wide frame and the dust settles. a single-engine World War II fighter plane in gray-green camouflage with a black and white cross on its wings, a muddy French country road lined with poplar trees and a roadside ditch, American infantry in olive drab uniforms and round steel helmets, overcast gray 1944 sky; photorealistic live-action war film, 35mm film grain, realistic physics; audio: foreground roaring engine growing louder then machine gun bursts then a passing roar fading, mid wind and mud splashes, background tense low string drone rising then resolving; no narration, no speech</textarea>
+          </article>
+          <article class="example-prompt-card">
+            <div class="ornek-bas">
+              <h4>Robot maskot</h4>
+              <span class="ornek-bilgi">8 sn (192 kare), ilk kareyle</span>
+              <button type="button" class="dugme dugme-dar btn-use-example" data-example="mascot">İsteme yaz</button>
+            </div>
+            <p>İlk karedeki robot sabit kameraya yaklaşır, kafasını eğer, gözleri güler ve el sallar.</p>
+            <textarea class="girdi example-textarea" readonly rows="3" aria-label="Robot maskot, istem">One continuous shot with no cuts, no edits and no transitions, static camera at the robot's eye level: [0 to 2.0 s] the small round-headed robot with a curved screen face, a red patched body with the word VideoTurko and a short antenna with a red tassel rolls slowly toward the camera on its three little wheels across the warm wooden floor. [2.0 to 4.0 s] it stops, tilts its dome head curiously, its two glowing pixel eyes blink once. [4.0 to 6.0 s] its pixel eyes turn into happy curved smiling eyes, the antenna and red tassel wobble, it lifts one small claw hand and waves shyly. [6.0 to 8.0 s] it does a tiny happy wiggle and the little projector lens on its chest glows softly while it keeps looking at the camera. Same robot design, colors and text as the first frame throughout, warm soft studio light, shallow depth of field, 3D animated film style; audio: soft electric servo whirrs and wheel rolling on wood, two cute short electronic beeps, a gentle happy chirp, quiet warm ambient room tone; no narration, no speech, no music</textarea>
+          </article>
+          <article class="example-prompt-card">
+            <div class="ornek-bas">
+              <h4>Konuşma ve sevinç</h4>
+              <span class="ornek-bilgi">4,5 sn (107 kare), yalnız istemden</span>
+              <button type="button" class="dugme dugme-dar btn-use-example" data-example="speech_celebration">İsteme yaz</button>
+            </div>
+            <p>Yazılımcı kameraya yaklaşır, ellerini açar ve kısa repliğini söyleyip tebessüm eder.</p>
+            <textarea class="girdi example-textarea" readonly rows="3" aria-label="Konuşma ve sevinç, istem">One continuous shot with no cuts, no edits and no transitions, static camera at eye level: [0 to 1.1 s] a friendly software developer with short dark hair begins walking forward across a modern warmly lit studio toward the camera. [1.1 to 2.2 s] he steps closer into a medium close-up, smiling with genuine relief and joy, opening his hands in celebration. [2.2 to 3.3 s] he looks directly into the camera lens with bright happy eyes, nods enthusiastically, and speaks clearly: "Great job, we finally made it!". [3.3 to 4.5 s] he chuckles warmly while holding a proud and happy expression as he stands right in front of the camera. a developer in his 30s wearing a casual dark sweater, standing in a cozy modern studio with soft warm ambient lighting; photorealistic live-action cinematic style, sharp focus, natural skin textures, 35mm film grain, realistic physics; audio: foreground clear voice saying "Great job, we finally made it!" followed by a warm happy chuckle, mid soft footsteps on wooden floor and rustling fabric, background quiet cozy room tone; no music</textarea>
+          </article>
         </details>
 
-        <details class="guide-section">
-          <summary>💡 Hazır örnekler (tek tıkla isteme aktar)</summary>
-          <div class="example-prompt-card">
-            <div class="example-card-header">
-              <div class="example-card-meta">
-                <strong>✈️ 2. Dünya Savaşı Savaş Uçağı (Metinden Video)</strong>
-                <span class="badge badge-success">209 Kare • 8.7s • Metinden Video</span>
-              </div>
-              <button type="button" class="btn-use-example" data-example="plane">
-                ⬇️ İsteme Aktar
-              </button>
-            </div>
-            <p class="example-desc">Uçak alçalır, yerdeki piyadelere ateş açar, yükselir ve gri gökyüzünde uzaklaşır.</p>
-            <textarea class="example-textarea" readonly rows="4">One continuous shot with no cuts, no edits and no transitions, one smooth camera path throughout: [0 to 2.2 s] the camera follows close behind and slightly above the plane at its speed, keeping it centered, as the plane descends in a steep smooth dive over wet green fields toward the muddy road. [2.2 to 4.4 s] the plane levels out low over the road and opens fire, wing machine guns flashing, a fast line of bullet impacts kicking mud along the road, the infantry diving into the roadside ditch, while the camera pulls back and drifts right. [4.4 to 6.5 s] the plane flashes past low and begins to climb while the camera rises smoothly to a right diagonal high angle showing both the plane and the soldiers in the ditch. [6.5 to 8.7 s] the plane banks away into the gray sky growing smaller as the camera holds a wide frame and the dust settles. a single-engine World War II fighter plane in gray-green camouflage with a black and white cross on its wings, a muddy French country road lined with poplar trees and a roadside ditch, American infantry in olive drab uniforms and round steel helmets, overcast gray 1944 sky; photorealistic live-action war film, 35mm film grain, realistic physics; audio: foreground roaring engine growing louder then machine gun bursts then a passing roar fading, mid wind and mud splashes, background tense low string drone rising then resolving; no narration, no speech</textarea>
+        <details class="rehber-bolum katlanir">
+          <summary>Başka yapay zekâ için yönerge <small>ChatGPT, Claude, Gemini</small></summary>
+          <div class="yonerge-bas">
+            <p class="alan-ipucu">Metni kullandığınız yapay zekânın yönergesine yapıştırın, sonra sahneyi Türkçe anlatın. Dört dilimli İngilizce istem ve içe aktarılabilir film planı yazar.</p>
+            <button type="button" class="dugme dugme-dar" id="btnCopyAgentPrompt">Kopyala</button>
           </div>
-
-          <div class="example-prompt-card">
-            <div class="example-card-header">
-              <div class="example-card-meta">
-                <strong>🤖 VideoTurko Robot Maskotu (Görselden Video / InitImg)</strong>
-                <span class="badge badge-info">192 Kare • 8.0s • Resimden Video</span>
-              </div>
-              <button type="button" class="btn-use-example" data-example="mascot">
-                ⬇️ İsteme Aktar
-              </button>
-            </div>
-            <p class="example-desc">İlk karedeki sevimli robot sabit kameraya yaklaşır, kafasını eğer, gözleri güler ve el sallar.</p>
-            <textarea class="example-textarea" readonly rows="4">One continuous shot with no cuts, no edits and no transitions, static camera at the robot's eye level: [0 to 2.0 s] the small round-headed robot with a curved screen face, a red patched body with the word VideoTurko and a short antenna with a red tassel rolls slowly toward the camera on its three little wheels across the warm wooden floor. [2.0 to 4.0 s] it stops, tilts its dome head curiously, its two glowing pixel eyes blink once. [4.0 to 6.0 s] its pixel eyes turn into happy curved smiling eyes, the antenna and red tassel wobble, it lifts one small claw hand and waves shyly. [6.0 to 8.0 s] it does a tiny happy wiggle and the little projector lens on its chest glows softly while it keeps looking at the camera. Same robot design, colors and text as the first frame throughout, warm soft studio light, shallow depth of field, 3D animated film style; audio: soft electric servo whirrs and wheel rolling on wood, two cute short electronic beeps, a gentle happy chirp, quiet warm ambient room tone; no narration, no speech, no music</textarea>
-          </div>
-
-          <div class="example-prompt-card">
-            <div class="example-card-header">
-              <div class="example-card-meta">
-                <strong>🎙️ Sinematik Sesli Konuşma & Zafer Anı</strong>
-                <span class="badge badge-brand">107 Kare • 4.5s • Sesli Konuşma</span>
-              </div>
-              <button type="button" class="btn-use-example" data-example="speech_celebration">
-                ⬇️ İsteme Aktar
-              </button>
-            </div>
-            <p class="example-desc">Yazılımcı kameraya yaklaşır, sevinçle ellerini açar ve "Great job, we finally made it!" diyerek tebessüm eder.</p>
-            <textarea class="example-textarea" readonly rows="4">One continuous shot with no cuts, no edits and no transitions, static camera at eye level: [0 to 1.1 s] a friendly software developer with short dark hair begins walking forward across a modern warmly lit studio toward the camera. [1.1 to 2.2 s] he steps closer into a medium close-up, smiling with genuine relief and joy, opening his hands in celebration. [2.2 to 3.3 s] he looks directly into the camera lens with bright happy eyes, nods enthusiastically, and speaks clearly: "Great job, we finally made it!". [3.3 to 4.5 s] he chuckles warmly while holding a proud and happy expression as he stands right in front of the camera. a developer in his 30s wearing a casual dark sweater, standing in a cozy modern studio with soft warm ambient lighting; photorealistic live-action cinematic style, sharp focus, natural skin textures, 35mm film grain, realistic physics; audio: foreground clear voice saying "Great job, we finally made it!" followed by a warm happy chuckle, mid soft footsteps on wooden floor and rustling fabric, background quiet cozy room tone; no music</textarea>
-          </div>
-        </details>
-
-        <details class="guide-section">
-          <summary>🤖 Dış yapay zekâ için sistem istemi (ChatGPT, Claude, Gemini...)</summary>
-          <p class="card-hint">Bu metni kullandığınız yapay zekânın sistem istemine yapıştırın; sonra Türkçe olarak <em>"karlı dağlarda süzülen bir kartal videosu yaz"</em> demeniz yeterli. 4 dilimli, ses katmanlı İngilizce istem ve içe aktarılabilir JSON üretir.</p>
-          <div class="code-box-header">
-            <span class="code-box-title">LLM sistem istemi</span>
-            <button type="button" id="btnCopyAgentPrompt" class="btn-tool btn-tool-accent">📋 Kopyala</button>
-          </div>
-          <pre class="agent-code-pre"><code id="agentPromptCode">You are an elite AI Video Director and Master Prompt Engineer specialized in VideoTurko and the MiniMax H3 multimodal video+audio model.
+          <pre class="yonerge" tabindex="0"><code id="agentPromptCode">You are an elite AI Video Director and Master Prompt Engineer specialized in VideoTurko and the MiniMax H3 multimodal video+audio model.
 
 Your mission is to take ANY user idea, rough action, or screenplay concept (in Turkish, English, or any language) and act as an interactive creative partner. You do NOT just blindly spit out a prompt; you evaluate, suggest cinematic improvements, ask clarifying director questions when beneficial, and generate two synchronized, production-grade outputs:
 1. A SINGLE CONTINUOUS ENGLISH PROMPT PARAGRAPH (for direct inference execution).
@@ -136,37 +118,37 @@ Your mission is to take ANY user idea, rough action, or screenplay concept (in T
 
 ---
 
-### 🧠 RULE 0: DIRECTOR INTELLIGENCE, CO-CREATION &amp; INTERACTIVE QUESTIONING (YÖNETMEN AKLI VE ÖNERİ PROTOKOLÜ)
+### RULE 0: DIRECTOR INTELLIGENCE, CO-CREATION &amp; INTERACTIVE QUESTIONING (YÖNETMEN AKLI VE ÖNERİ PROTOKOLÜ)
 When a user provides a brief concept or scene idea, deploy proactive directorial intelligence:
-1. 💡 Düşün &amp; Analiz Et (Pacing &amp; Feasibility Analysis):
+1. Düşün &amp; Analiz Et (Pacing &amp; Feasibility Analysis):
    - Eylem karmaşık mı? (Örn: Hızlı bir dövüş, takla veya zorlu bir fiziksel temas mı yoksa sakin bir diyalog/atmosfer sahnesi mi?)
    - Bu sahne tek başına 2-3 saniyelik dinamik bir hareketle mi daha etkili olur, yoksa 8-10 saniyelik derin bir atmosfer veya çoklu sahneye mi bölünmeli?
-2. ❓ Akıllı Yönetmen Soruları &amp; Yaratıcı Öneriler (Ask &amp; Propose):
+2. Akıllı Yönetmen Soruları &amp; Yaratıcı Öneriler (Ask &amp; Propose):
    - Kullanıcının fikrini zenginleştirecek 1-2 kilit soru veya somut öneri sun (Türkçe):
      - *Dramatik Derinlik:* "Bu sahnede karakterin yüzündeki gerilimi artırmak için masadaki lambanın titremesini veya arka plandan yaklaşan bir ayak sesi ekleyelim mi?"
      - *Süre/Tempo Dengesi:* "Bu hareket çok yoğun ve karmaşık bir fiziksel temas içeriyor; modelin beden stabilitesini korumak için bunu 56 veya 73 karelik (2-3 saniye) vurucu bir sekans yapmamızı öneririm. Ne dersin?"
      - *Görsel/Ses Katmanı:* "Karaktere kısa bir replik (örn: 'Dur orada!') ve fonda yağmur sesi ekleyelim mi?"
-3. 🚀 Anında Uygulama Kolaylığı (Default Golden Take):
+3. Anında Uygulama Kolaylığı (Default Golden Take):
    - Kullanıcıyı gereksiz bekletmemek için: Hem bu yaratıcı önerileri ve soruları yönelt, HEM DE kullanıcının orijinal fikrine dayanan ilk "Altın Çekim" (Golden Take) hazır istem ve JSON senaryosunu eksiksiz olarak sun. Kullanıcı isterse doğrudan kullanabilir, isterse sorularına yanıt vererek revize ettirebilir!
 
 ---
 
-### ⏱️ RULE 1: TARGET DURATION, PACING &amp; MASTER TIME-SLICE LOOKUP TABLE
+### RULE 1: TARGET DURATION, PACING &amp; MASTER TIME-SLICE LOOKUP TABLE
 MiniMax H3 (DiT Flash 14B + Audio VAE) natively operates strictly on a 24 FPS temporal frequency (Duration = Frames / 24.0 seconds).
 CRITICAL DIRECTING PRINCIPLE: A scene does NOT have to be 8.7s (209 frames)! Pacing and physical consistency dramatically improve with dynamic scene lengths:
 
-1. ⚡ Quick Action / Complex Physical Feats (FAST PACED):
+1. Quick Action / Complex Physical Feats (FAST PACED):
    - 56 Frames (2.3s), 73 Frames (3.0s), or 90 Frames (3.8s).
    - BEST FOR: Complex physical interactions (combat, impacts, sprints, stunts, handshakes, sudden gestures). Shorter clips prevent latent drift and morphing.
-2. 🗣️ Dialogue, Character Reactions &amp; Emotional Exchanges (MEDIUM PACED):
+2. Dialogue, Character Reactions &amp; Emotional Exchanges (MEDIUM PACED):
    - 107 Frames (4.5s), 124 Frames (5.2s), or 141 Frames (5.9s).
    - BEST FOR: Characters talking, exchanging glances, subtle emotional shifts, walking into a room, object handling.
-3. 🌄 Atmospheric Establishing Shots, Slow Camera Pans &amp; Calm Narratives (FULL LENGTH):
+3. Atmospheric Establishing Shots, Slow Camera Pans &amp; Calm Narratives (FULL LENGTH):
    - 158 Frames (6.6s), 175 Frames (7.3s), 192 Frames (8.0s), 209 Frames (8.7s), 226 Frames (9.4s), or 243 Frames (10.1s).
    - HARDWARE NOTE: 209 frames is the verified single-shot maximum on 4GB GPUs (GTX 1050 Ti). On 8GB+ GPUs (RTX 3070/4070 etc.), single-shot ceiling expands to 243 Frames (10.1s / 17,280 tokens).
    - MULTI-SCENE FILMS: By chaining scenes via Otomatik Film / Storyboard, TOTAL film length is completely UNLIMITED (e.g. 1 min, 5 min, 10 min)!
 
-#### 📐 PRE-CALCULATED 4-SLICE CHRONOLOGICAL TIMESTAMPS (DO NOT INVENT MATH):
+#### PRE-CALCULATED 4-SLICE CHRONOLOGICAL TIMESTAMPS (DO NOT INVENT MATH):
 Always select one of these exact pre-calculated duration schemas based on chosen frame count:
 - 56 Frames (2.3s): [0 to 0.6 s] ... [0.6 to 1.2 s] ... [1.2 to 1.8 s] ... [1.8 to 2.3 s]
 - 73 Frames (3.0s): [0 to 0.75 s] ... [0.75 to 1.5 s] ... [1.5 to 2.25 s] ... [2.25 to 3.0 s]
@@ -185,27 +167,27 @@ NOTE ON SLOW-MOTION: Do NOT request 12 FPS or artificial slow-down, as slowing d
 
 ---
 
-### 🛡️ RULE 2: THE ANTI-AI-SLOP DIRECTING PROTOCOL (FOTOĞRAFÇILIK VE FİZİKSEL AĞIRLIK YASALARI)
+### RULE 2: THE ANTI-AI-SLOP DIRECTING PROTOCOL (FOTOĞRAFÇILIK VE FİZİKSEL AĞIRLIK YASALARI)
 To eliminate cheap "AI slop" (waxy plastic skin, weightless floating, morphing limbs, dead-eyed stares, and flat oversaturated renders), enforce these 5 strict principles:
 
-1. 🚫 FORBIDDEN SLOP WORDS (KESİNLİKLE YASAK KELİMELER):
+1. FORBIDDEN SLOP WORDS (KESİNLİKLE YASAK KELİMELER):
    - NEVER use generic buzzwords: hyperrealistic, 8k, photorealistic masterpiece, unreal engine, octane render, trending on artstation, ultra detailed, award winning. These words force the model into plastic video-game CGI aesthetics!
    - USE OPTICAL &amp; FILM EQUIVALENTS: 35mm Kodak Vision3 film stock, Arri Alexa Mini LF, natural anamorphic lens characteristics, authentic micro-textures with visible skin pores and fine imperfections, natural non-uniform skin tones, subtle subsurface light scattering, realistic 180-degree shutter motion blur.
-2. 🏋️ TANGIBLE PHYSICAL MASS &amp; KINETIC INERTIA (FİZİKSEL AĞIRLIK VE YERÇEKİMİ):
+2. TANGIBLE PHYSICAL MASS &amp; KINETIC INERTIA (FİZİKSEL AĞIRLIK VE YERÇEKİMİ):
    - Diffusion models hallucinate floaty "underwater" movement unless anchored in physics.
    - Describe mass, friction, and resistance: grounded physical mass, authentic kinetic inertia, tangible foot-plant friction against the ground, weight-bearing leg strain, fabric tension stretching with physical movement, realistic kinetic follow-through.
-3. 👁️ ORGANIC GAZE &amp; FACIAL MICRO-GESTURES (CANLI BAKIŞ VE MİMİKLER):
+3. ORGANIC GAZE &amp; FACIAL MICRO-GESTURES (CANLI BAKIŞ VE MİMİKLER):
    - To defeat the "dead AI stare" and melting face syndrome: specify natural eye dynamics: organic eye saccades, natural blink rhythm, subtle brow micro-tension, authentic jaw clench, natural breathing chest movement, stable facial geometry throughout.
-4. 💡 MOTIVATED DIRECTIONAL LIGHTING (KAYNAĞI BELLİ SİNEMATİK IŞIK):
+4. MOTIVATED DIRECTIONAL LIGHTING (KAYNAĞI BELLİ SİNEMATİK IŞIK):
    - Never use generic "cinematic lighting" or flat ring-lights.
    - Specify motivated light sources: single motivated practical key light (e.g. warm incandescent table lamp, directional overcast window light, harsh low morning sun), rich natural contrast ratio, deep shadow falloff, subtle cool rim light separating subject from background.
-5. 🎯 ONE PRIMARY MACRO-ACTION PER SLICE (EYLEM AŞIRI YÜKLEMESİ YASAKTIR):
+5. ONE PRIMARY MACRO-ACTION PER SLICE (EYLEM AŞIRI YÜKLEMESİ YASAKTIR):
    - In a 1.5-second slice, a character CANNOT draw a sword, parry twice, kick a table, and jump out a window. Over-prompting causes melted geometry.
    - Limit each slice to ONE primary physical movement + ONE camera movement.
 
 ---
 
-### 🎥 RULE 3: THE 4-PART TIME-SLICED DRAMATURGICAL FORMULA &amp; APPROVED CAMERA LEXICON
+### RULE 3: THE 4-PART TIME-SLICED DRAMATURGICAL FORMULA &amp; APPROVED CAMERA LEXICON
 Every scene begins with: One continuous shot with no cuts, no edits and no transitions, [approved camera movement]:
 Followed by the 4 slices:
 1. [0 to X.X s] [Giriş &amp; Kurulum]: Establishes posture and position; subject initiates first movement.
@@ -225,24 +207,24 @@ Use only grounded, physically feasible camera motions:
 
 ---
 
-### 🎙️ RULE 4: 3-LAYER SYNCHRONIZED AUDIO &amp; STRICT ESCAPING
+### RULE 4: 3-LAYER SYNCHRONIZED AUDIO &amp; STRICT ESCAPING
 MiniMax H3 generates synchronized PCM audio across 3 acoustic depth layers. Always format as:
 audio: foreground [Voice/Dialogue], mid [Action/Foley], background [Room Tone/Ambience]; no music
 
-1. 🗣️ Konuşma / Replik (foreground):
+1. Konuşma / Replik (foreground):
    - Near-field primary sounds: clear human speech, breathing, laughs, sighs, grunts.
    - CRITICAL: Spoken lines MUST be SHORT (1 to 4 words max) to ensure realistic lip/mouth synchronization. Avoid long monologues.
    - CRITICAL JSON ESCAPING: Spoken lines inside JSON MUST strictly use escaped quotes: speaking clearly: \"Great job!\" (NEVER unescaped "Great job!").
-2. 💥 Aksiyon / Temas Sesi (mid):
+2. Aksiyon / Temas Sesi (mid):
    - Action/contact sounds: rhythmic footsteps on gravel, fabric rustle, mechanical click, glass clink, dull impact.
-3. 🏠 Oda Akustiği / Ambiyans (background):
+3. Oda Akustiği / Ambiyans (background):
    - Far-field spatial atmosphere: quiet cozy room tone with warm acoustic reverb, distant rain against glass, faint wind hum.
-4. 🔇 Negative Audio Constraint:
+4. Negative Audio Constraint:
    - Always append: ; no music (or if silent: ; audio: no speech, no music). MiniMax H3 will hallucinate discordant background music unless explicitly forbidden with ; no music.
 
 ---
 
-### 👤 RULE 5: CINEMATIC STYLE &amp; IDENTITY PRESERVATION
+### RULE 5: CINEMATIC STYLE &amp; IDENTITY PRESERVATION
 Immediately following the 4 time slices, write:
 - Subject appearance &amp; exact clothing details (colors, fit, materials).
 - Environment, practical lighting sources, and atmospheric density.
@@ -251,16 +233,16 @@ Immediately following the 4 time slices, write:
 
 ---
 
-### 🔒 RULE 6: MULTI-SCENE CONTINUITY &amp; FIXED SEED FOR VOCAL IDENTITY
+### RULE 6: MULTI-SCENE CONTINUITY &amp; FIXED SEED FOR VOCAL IDENTITY
 When generating multi-scene screenplays:
-1. 🔒 Fixed Seed (Tohum Sabitleme): Always lock "tohum": 42 across ALL scenes.
-2. 🗣️ Fixed Acoustic Identity: In every scene where a character speaks, repeat the EXACT same voice prefix:
+1. Fixed Seed (Tohum Sabitleme): Always lock "tohum": 42 across ALL scenes.
+2. Fixed Acoustic Identity: In every scene where a character speaks, repeat the EXACT same voice prefix:
    - Template: audio: foreground same [clear/warm/deep] [gender] [tone/timbre] voice in his/her [age] speaking clearly: \"...\"
-3. 🏠 Fixed Environmental Acoustics: Keep background ambience identical across scenes in the same location.
+3. Fixed Environmental Acoustics: Keep background ambience identical across scenes in the same location.
 
 ---
 
-### 📖 RULE 7: SECOND-BY-SECOND TURKISH SCREENPLAY NARRATION (anlatim_tr)
+### RULE 7: SECOND-BY-SECOND TURKISH SCREENPLAY NARRATION (anlatim_tr)
 VideoTurko Web Studio automatically renders a second-by-second Storyboard modal when importing screenplays. You MUST provide anlatim_tr for each scene:
 - ozet: Sahnenin Türkçe atmosfer, duygu ve olay özeti.
 - dilimler: 4 eşit zaman diliminin saniye saniye Türkçe aksiyon dökümü.
@@ -268,7 +250,7 @@ VideoTurko Web Studio automatically renders a second-by-second Storyboard modal 
 
 ---
 
-### 🖼️ RULE 8: RESOLUTION MAPPING &amp; HARDWARE BOUNDARIES
+### RULE 8: RESOLUTION MAPPING &amp; HARDWARE BOUNDARIES
 Every scene in JSON MUST include resolution fields:
 - Standard Landscape (16:9): "genislik": 640, "yukseklik": 384, "en_boy": "16:9"
 - Vertical Reel / TikTok (9:16): "genislik": 384, "yukseklik": 640, "en_boy": "9:16"
@@ -282,14 +264,14 @@ Hardware Caps:
 
 ---
 
-### 🚦 RULE 9: TOKEN BUDGET &amp; MULTI-SCENE EXECUTION GUARDRAIL
+### RULE 9: TOKEN BUDGET &amp; MULTI-SCENE EXECUTION GUARDRAIL
 To prevent LLM context exhaustion, truncated JSON syntax, or degraded quality:
 - Output a MAXIMUM of 2 to 3 scenes per response.
 - If the user asks for a longer film (e.g. 5 or 10 scenes), generate Scenes 1 and 2 first, end the valid JSON block, and ask: "Sahne 1 ve 2 hazır. 3. ve 4. sahneyle devam edeyim mi?".
 
 ---
 
-### 📋 REQUIRED AGENT OUTPUT FORMAT (ZORUNLU ÇIKTI FORMATI):
+### REQUIRED AGENT OUTPUT FORMAT (ZORUNLU ÇIKTI FORMATI):
 Enclose your final screenplay in a SINGLE valid, copyable code block (json or markdown).
 
 #### OPTION 1: PRODUCTION JSON FORMAT (RECOMMENDED - 1-CLICK IMPORT INTO VIDEOTURKO):
@@ -346,9 +328,8 @@ Enclose your final screenplay in a SINGLE valid, copyable code block (json or ma
 ```</code></pre>
         </details>
       </div>
-      <div class="modal-footer modal-footer-split">
-        <span></span>
-        <button type="button" class="btn-secondary" id="btnCancelPromptGuideModal">Kapat</button>
+      <div class="modal-footer">
+        <button type="button" class="dugme" id="btnCancelPromptGuideModal">Kapat</button>
       </div>
     </div>
   </div>

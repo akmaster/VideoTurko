@@ -1,86 +1,64 @@
-      <div class="card card-audio-hub" id="cardAudioHub">
-        <div class="card-header-compact">
-          <button type="button" class="collapse-toggle" id="btnToggleAudioHub" aria-expanded="false" aria-controls="audioHubBody">
-            <span class="collapse-caret" aria-hidden="true">▸</span>
-            <span class="section-title">Ses ve dublaj</span>
-          </button>
-          <div class="toggle-wrapper">
-            <input type="checkbox" id="audioToggle" class="toggle-input" checked>
-            <label for="audioToggle" class="toggle-label" title="Sesli / sessiz üretim"></label>
-            <span id="audioModeLabel" class="toggle-text">Sesli Üretim</span>
-          </div>
-        </div>
-
-        <div id="audioHubBody" class="collapse-body" hidden>
-          <div id="audioFieldsContainer" class="audio-fields">
-            <p class="card-hint">Metinler MiniMax H3'ün kendi ses katmanına (istemde <code>audio:</code>) yazılabilir veya video bitince Chatterbox ile Türkçe/İngilizce seslendirme ve efekt olarak üretilip videoya eklenebilir.</p>
-            <div class="audio-input-row">
-              <div class="audio-voice-header-row">
-                <label class="sub-label" for="audioVoice">Konuşma / replik</label>
-                <div class="dialogue-chips-group">
-                  <button type="button" id="btnAddMaleTag" class="btn-chip-tag" title="Erkek konuşmacı etiketi ekle">+ Erkek</button>
-                  <button type="button" id="btnAddFemaleTag" class="btn-chip-tag" title="Kadın konuşmacı etiketi ekle">+ Kadın</button>
-                  <button type="button" id="btnSampleDialogue" class="btn-chip-tag" title="Örnek karşılıklı diyalog yapıştır">💬 Örnek</button>
-                </div>
-              </div>
-              <textarea id="audioVoice" class="studio-input studio-textarea-voice" rows="2" placeholder="Tekil ses: Sakin ol, güvendeyiz.&#10;Veya çoklu diyalog:&#10;[Erkek]: Kapıyı kilitledin mi?&#10;[Kadın]: Evet, her yer kilitli."></textarea>
-            </div>
-            <div class="audio-input-row">
-              <label class="sub-label" for="audioAction">Hareket sesi (Foley)</label>
-              <input type="text" id="audioAction" class="studio-input" placeholder="Örn: soft footsteps on wooden floor and rustling fabric">
-            </div>
-            <div class="audio-input-row">
-              <label class="sub-label" for="audioAmbience">Oda akustiği / arka plan</label>
-              <input type="text" id="audioAmbience" class="studio-input" placeholder="Örn: quiet cozy room tone (no music)">
-            </div>
-
-            <div class="quick-voice-options-panel">
-              <div class="quick-voice-row">
-                <div class="quick-voice-col">
-                  <label class="sub-label-mini" for="quickVoiceTone">Ses tonu</label>
-                  <select id="quickVoiceTone" class="studio-input studio-select-sm">
-                    <option value="natural" selected>Doğal</option>
-                    <option value="male">Erkek (tok)</option>
-                    <option value="female">Kadın (ince)</option>
-                  </select>
-                </div>
-                <div class="quick-voice-col">
-                  <label class="sub-label-mini" for="quickVoiceEmotion">Duygu</label>
-                  <select id="quickVoiceEmotion" class="studio-input studio-select-sm">
-                    <option value="0.35">Sakin (0.35)</option>
-                    <option value="0.65" selected>Doğal (0.65)</option>
-                    <option value="0.85">Güçlü (0.85)</option>
-                  </select>
-                </div>
-                <div class="quick-voice-col">
-                  <label class="sub-label-mini" for="quickVoiceMixMode">Birleştirme</label>
-                  <select id="quickVoiceMixMode" class="studio-input studio-select-sm">
-                    <option value="mix" selected>Üstüne ekle</option>
-                    <option value="replace">Orijinal sesi değiştir</option>
-                  </select>
-                </div>
-              </div>
-              <label class="quick-auto-voice-toggle" title="İşaretliyse video üretimi bitince buradaki konuşma ve efektler üretilip videoyla birleştirilir.">
-                <input type="checkbox" id="chkAutoVoiceAfterGen" checked>
-                <span><strong>Otomatik dublaj:</strong> video bitince bu metinle AI sesi üret ve birleştir</span>
-              </label>
-            </div>
-
-            <div class="quick-audio-btn-row">
-              <button type="button" id="btnApplyAudio" class="btn-tool" title="MiniMax H3 istemine audio: katmanı olarak ekler">📝 İsteme ekle</button>
-              <button type="button" id="btnQuickVoiceVideo" class="btn-action-primary" title="Oynatıcıdaki videoya buradaki konuşma ve efektleri hemen uygular">🎙️ AI sesi videoya ekle</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Audio Progress (visible even when collapsed) -->
-        <div id="quickAudioStatusArea" class="quick-audio-status-box" style="display: none;">
-          <div class="quick-audio-status-header">
-            <span id="quickAudioStatusText" class="quick-audio-msg">AI seslendirme hazırlanıyor...</span>
-            <span id="quickAudioPercentBadge" class="badge badge-accent">10%</span>
-          </div>
-          <div class="progress-bar-track">
-            <div id="quickAudioProgressBar" class="progress-bar-fill" style="width: 10%;"></div>
-          </div>
-        </div>
+<!-- Üret: ses. Kapalıyken başlıkta ne ayarlı olduğu yazar. -->
+<details class="bolum katlanir yalniz-video" id="cardAudioHub">
+  <summary>Ses <small id="sesOzet">Açık</small></summary>
+  <div class="ayarlar" id="audioFieldsContainer">
+    <label class="anahtar">
+      <span>Videoda ses olsun</span>
+      <input type="checkbox" id="audioToggle" checked>
+    </label>
+    <div class="alan">
+      <label class="alan-etiket" for="audioVoice">Konuşma</label>
+      <textarea id="audioVoice" class="girdi" rows="3" placeholder="Sakin ol, güvendeyiz."></textarea>
+      <div class="arac konusma-araclari">
+        <button type="button" id="btnAddMaleTag" class="dugme dugme-sessiz dugme-dar">Erkek satırı ekle</button>
+        <button type="button" id="btnAddFemaleTag" class="dugme dugme-sessiz dugme-dar">Kadın satırı ekle</button>
+        <button type="button" id="btnSampleDialogue" class="dugme dugme-sessiz dugme-dar">Örnek ekle</button>
       </div>
+    </div>
+    <div class="alan">
+      <label class="alan-etiket" for="audioAction">Hareket sesi</label>
+      <input type="text" id="audioAction" class="girdi" placeholder="soft footsteps on wooden floor">
+    </div>
+    <div class="alan">
+      <label class="alan-etiket" for="audioAmbience">Ortam sesi</label>
+      <input type="text" id="audioAmbience" class="girdi" placeholder="quiet room tone, distant rain">
+    </div>
+    <button type="button" id="btnApplyAudio" class="dugme dugme-tam">İsteme ekle</button>
+
+    <div class="ses-seslendirme">
+      <label class="anahtar">
+        <span>Video bitince seslendir<small>Konuşma metni seslendirilir ve videoya eklenir.</small></span>
+        <input type="checkbox" id="chkAutoVoiceAfterGen" checked>
+      </label>
+      <div class="ayar">
+        <label class="ayar-ad" for="quickVoiceTone">Ses tonu</label>
+        <select id="quickVoiceTone" class="secim">
+          <option value="natural" selected>Doğal</option>
+          <option value="male">Kalın</option>
+          <option value="female">İnce</option>
+        </select>
+      </div>
+      <div class="ayar">
+        <label class="ayar-ad" for="quickVoiceEmotion">Duygu</label>
+        <select id="quickVoiceEmotion" class="secim">
+          <option value="0.35">Sakin</option>
+          <option value="0.65" selected>Doğal</option>
+          <option value="0.85">Yoğun</option>
+        </select>
+      </div>
+      <div class="ayar">
+        <label class="ayar-ad" for="quickVoiceMixMode">Videonun kendi sesi</label>
+        <select id="quickVoiceMixMode" class="secim">
+          <option value="mix" selected>Kalsın</option>
+          <option value="replace">Yerine geçsin</option>
+        </select>
+      </div>
+      <button type="button" id="btnQuickVoiceVideo" class="dugme dugme-tam" title="Konuşma metni seslendirilir ve videoya eklenir.">Açık videoyu seslendir</button>
+    </div>
+  </div>
+</details>
+<!-- Ses bölümü kapalıyken de görünür -->
+<div class="bolum ses-durumu yalniz-video" id="quickAudioStatusArea" role="status" hidden>
+  <p id="quickAudioStatusText"></p>
+  <span class="ilerleme ilerleme-notr"><span id="quickAudioProgressBar"></span></span>
+</div>

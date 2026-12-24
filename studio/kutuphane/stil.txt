@@ -1,0 +1,30 @@
+; Çekim stili sayfasının tür ağacı ve alanları. Biçim: karakter.txt başındaki açıklama.
+% tur | Tür | | Sinema=cinematic film ; Belgesel=documentary ; Reklam=commercial ; Müzik videosu=music video ; Ev videosu=home video ; Haber=news footage ; Çizgi film=animated film ; *
+
+# kimlik | Kimlik
+ad | Ad | metin | a short name for this visual style | Sisli Karadeniz | -
+donem | Dönem havası | secim | günümüz=contemporary look ; 1970'ler=1970s look ; 1980'ler=1980s look ; 1990'lar=1990s look ; siyah beyaz dönem=early cinema look
+
+# isik | Işık
+isik! | Işık | secim | doğal=natural light ; yumuşak=soft diffused light ; sert=hard light with deep shadows ; arkadan=backlit subjects ; loş=low-key lighting ; aydınlık=high-key lighting ; neon=neon lighting ; altın saat=golden hour light ; mavi saat=blue hour light
+golge | Gölge | secim | açık=lifted shadows ; dengeli=balanced shadows ; koyu=deep black shadows
+
+# renk | Renk
+palet! | Renk düzeni | secim | doğal=natural colours ; sıcak=warm colour palette ; soğuk=cool colour palette ; turkuaz turuncu=teal and orange grade ; pastel=pastel palette ; soluk=desaturated colours ; canlı=vivid saturated colours ; siyah beyaz=black and white ; sepya=sepia tones
+karsitlik | Karşıtlık | secim | düşük=low contrast ; orta=medium contrast ; yüksek=high contrast
+doku! | Görüntü dokusu | secim | temiz=clean digital image ; ince gren=fine film grain ; belirgin gren=heavy film grain ; VHS=VHS tape artefacts ; sisli=soft hazy diffusion
+
+# kamera | Kamera
+hareket! | Kamera hareketi | secim | sabit=static tripod shot ; yavaş yaklaşma=slow push-in ; yana kayma=slow lateral tracking shot ; elde=handheld camera ; takip=following tracking shot ; havadan=aerial drone shot ; dönerek=slow orbit around the subject
+aci | Kamera açısı | secim | göz hizası=eye-level angle ; alçak=low angle ; yüksek=high angle ; tepeden=top-down angle ; eğik=tilted dutch angle
+cerceve | Çerçeve | secim | geniş=wide shot ; boy=full shot ; bel=medium shot ; omuz=medium close-up ; yakın=close-up ; ayrıntı=extreme close-up
+
+# objektif | Objektif
+odak! | Objektif | secim | çok geniş=16mm ultra-wide lens ; geniş=24mm wide lens ; doğal=35mm lens ; portre=50mm lens ; uzun=85mm lens ; tele=135mm telephoto lens ; makro=macro lens
+alan_derinligi! | Alan derinliği | secim | sığ=shallow depth of field ; orta=moderate depth of field ; derin=deep focus
+isik_izi | Mercek izi | secim | yok ; hafif parlama=subtle lens flare ; anamorfik=anamorphic flares ; yumuşak ışıltı=soft bloom
+
+# tempo | Tempo ve ruh
+tempo | Tempo | secim | ağır=slow contemplative pacing ; doğal=natural pacing ; hızlı=fast energetic pacing ; ağır çekim=slow motion
+ruh! | Ruh hali | secim | sakin=calm mood ; sıcak=warm nostalgic mood ; hüzünlü=melancholic mood ; gergin=suspenseful mood ; görkemli=epic mood ; neşeli=playful mood ; gizemli=mysterious mood
+ek! | Ek not | metin | one extra visual note, or none | Camda yağmur damlaları | {}

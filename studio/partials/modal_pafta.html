@@ -1,14 +1,13 @@
+  <!-- 12 kare: çekilen videodan eşit aralıkla alınmış kareler (js/19 openPaftaModal) -->
   <div class="modal-overlay" id="paftaModal" style="display: none;">
-    <div class="modal-content">
+    <div class="modal-content modal-content-lg">
       <div class="modal-header">
-        <h3>12 Karelik Pafta Detaylı İnceleme</h3>
-        <button type="button" class="btn-modal-close" id="btnCloseModal">✕</button>
+        <h2>12 kare</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnCloseModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
-      <div class="modal-body">
-        <img id="modalPaftaImg" src="" alt="Pafta Detayı">
-      </div>
-      <div class="modal-footer">
-        <p>12 karenin zaman akışında ani ölçek, atlama ve bozulma kontrollerini gerçekleştirin.</p>
+      <div class="modal-body dizi-buyuk">
+        <img id="modalPaftaImg" alt="Videodan eşit aralıkla alınmış 12 kare">
+        <p class="alan-ipucu">Yüz, el ya da eşya bir kareden ötekine değişiyorsa sahneyi yeniden çekin.</p>
       </div>
     </div>
   </div>

@@ -1,0 +1,169 @@
+; Karakter sayfasının tür ağacı ve alanları. studio/sunucu/kutuphane_alan.py okur.
+; %  ağaç basamağı: kimlik | ad | koşul | seçenek=İngilizcesi ; ... (* elle yazılabilir)
+; #  bölüm: kimlik | ad | koşul
+; alan: kimlik(! kısa tarifte de geçer) | ad | secim, renk, sayi ya da metin | seçenekler, sınırlar ya da alanın İngilizce anlamı | örnek | İngilizce kalıp (- tarife girmez) | koşul
+% tur | Tür | | İnsan=human ; Hayvan=animal
+% yas_grubu | Yaş grubu | tur=İnsan | Bebek=baby ; Çocuk=child ; Ergen=teenager ; Genç yetişkin=young adult ; Orta yaşlı=middle-aged ; Yaşlı=elderly
+% cinsiyet | Cinsiyet | tur=İnsan | Kadın=female ; Erkek=male
+% sinif | Sınıf | tur=Hayvan | Memeli=mammal ; Kuş=bird ; Sürüngen ve kurbağa=reptile or amphibian ; Balık ve deniz canlısı=fish or sea creature ; Böcek=insect or spider
+% hayvan | Hayvan | sinif=Memeli | Köpek=dog ; Kedi=cat ; At=horse ; Eşek=donkey ; İnek=cow ; Koyun=sheep ; Keçi=goat ; Tavşan=rabbit ; Kurt=wolf ; Tilki=fox ; Ayı=bear ; Aslan=lion ; Kaplan=tiger ; Geyik=deer ; Maymun=monkey ; Fil=elephant ; Fare=mouse ; Kirpi=hedgehog ; *
+% hayvan | Hayvan | sinif=Kuş | Kartal=eagle ; Şahin=falcon ; Baykuş=owl ; Karga=crow ; Martı=seagull ; Güvercin=pigeon ; Serçe=sparrow ; Papağan=parrot ; Tavuk=chicken ; Ördek=duck ; Leylek=stork ; Penguen=penguin ; *
+% hayvan | Hayvan | sinif=Sürüngen ve kurbağa | Kaplumbağa=turtle ; Yılan=snake ; Kertenkele=lizard ; Timsah=crocodile ; Bukalemun=chameleon ; Kurbağa=frog ; *
+% hayvan | Hayvan | sinif=Balık ve deniz canlısı | Yunus=dolphin ; Balina=whale ; Köpek balığı=shark ; Ahtapot=octopus ; Akvaryum balığı=aquarium fish ; Deniz atı=seahorse ; *
+% hayvan | Hayvan | sinif=Böcek | Kelebek=butterfly ; Arı=bee ; Karınca=ant ; Uğur böceği=ladybird ; Örümcek=spider ; *
+% irk | Irk | hayvan=Köpek | Sokak köpeği=mixed-breed street dog ; Golden retriever=golden retriever ; Kangal=Kangal shepherd dog ; Alman kurdu=German shepherd ; Husky=Siberian husky ; Kaniş=poodle ; Beagle=beagle ; Bulldog=bulldog ; Labrador=Labrador retriever ; Terrier=terrier ; *
+% irk | Irk | hayvan=Kedi | Sokak kedisi=domestic shorthair street cat ; Tekir=tabby cat ; Van kedisi=Turkish Van cat ; Ankara kedisi=Turkish Angora cat ; Siyam=Siamese cat ; İran kedisi=Persian cat ; British Shorthair=British Shorthair cat ; *
+% irk | Irk | hayvan=At | Arap atı=Arabian horse ; İngiliz atı=Thoroughbred horse ; Haflinger=Haflinger horse ; Midilli=pony ; *
+% yas_grubu | Yaş | tur=Hayvan | Yavru=baby ; Yetişkin=adult ; Yaşlı=old
+% cinsiyet | Cinsiyet | tur=Hayvan | Dişi=female ; Erkek=male
+
+# kimlik | Kimlik | tur=İnsan
+ad | Ad | metin | a first and last name that fits the origin | Lena Brunner | -
+yas | Yaş | sayi | 0-110 yaş |  | -
+koken | Köken | metin | nationality or region of origin; Turkish when the note points nowhere else | İsviçreli | -
+meslek | Meslek | metin | occupation that the note names, otherwise none | Dağ rehberi | works as {} | yas_grubu!=Bebek,Çocuk
+kisilik | Kişilik | metin | personality in 2 to 5 words | Sabırlı, az konuşur | {} personality
+yasam | Yaşam düzeyi | secim | yoksul=poor ; orta hâlli=middle-class ; varlıklı=wealthy |  | {} background
+
+# vucut | Vücut | tur=İnsan
+boy_cm! | Boy | sayi | 45-220 cm |  | {} cm tall
+kilo_kg | Kilo | sayi | 3-200 kg |  | {} kg
+yapi! | Vücut yapısı | secim | çok ince=very thin ; ince=slim ; orta=average build ; atletik=athletic ; kaslı=muscular ; dolgun=plump build ; iri=heavyset
+omuz | Omuz | secim | dar=narrow shoulders ; orta=medium shoulders ; geniş=broad shoulders
+boyun | Boyun | secim | kısa=short neck ; orta=medium neck ; uzun=long neck
+karin | Karın | secim | düz=flat stomach ; hafif göbekli=slight belly ; göbekli=big belly
+bacak | Bacak boyu | secim | kısa=short legs ; orantılı=proportionate legs ; uzun=long legs
+eller | Eller | secim | ince uzun=slender long hands ; orta=medium hands ; iri=large hands ; nasırlı=calloused hands
+durus | Duruş | secim | dik=upright posture ; rahat=relaxed posture ; hafif kambur=slightly stooped posture ; gergin=tense posture
+
+# ten | Ten | tur=İnsan
+ten_rengi! | Ten rengi | renk | çok açık=very fair skin:#f3dccb ; açık=fair skin:#e8c4a8 ; buğday=light tan skin:#d3a27f ; zeytin=olive skin:#b98a62 ; esmer=brown skin:#8f5f40 ; koyu kahve=dark brown skin:#5f3b28 ; çok koyu=deep dark skin:#3a241a
+ten_alt_tonu | Alt ton | secim | soğuk=cool undertone ; nötr=neutral undertone ; sıcak=warm undertone
+ten_dokusu | Cilt dokusu | secim | pürüzsüz=smooth skin ; doğal gözenekli=natural skin texture with visible pores ; kuru=dry skin ; rüzgâr yanığı=weathered wind-burned skin ; parlak=slightly oily skin
+yanak_rengi | Yanak kızarıklığı | secim | yok ; hafif=faint rosy cheeks ; belirgin=flushed cheeks
+cil! | Çil | secim | yok ; birkaç=a few freckles ; belirgin=heavy freckles
+ben | Ben | secim | yok ; yanağında=a mole on the cheek ; dudağının üstünde=a mole above the lip ; çenesinde=a mole on the chin ; boynunda=a mole on the neck
+kirisiklik! | Kırışıklık | secim | yok ; ince göz kenarı=fine lines around the eyes ; belirgin=visible wrinkles ; derin=deep wrinkles
+yara_izi! | Yara izi | secim | yok ; kaşında=a scar through the eyebrow ; yanağında=a scar on the cheek ; çenesinde=a scar on the chin ; elinde=a scar on the hand
+dovme! | Dövme | metin | visible tattoo and where it is, or none | Yok | tattoo: {} | yas_grubu!=Bebek,Çocuk,Ergen
+
+# yuz | Yüz | tur=İnsan
+yuz_bicimi! | Yüz biçimi | secim | oval=oval face ; yuvarlak=round face ; kare=square face ; kalp=heart-shaped face ; uzun=long face ; elmas=diamond-shaped face
+alin | Alın | secim | dar=narrow forehead ; orta=medium forehead ; geniş=broad forehead
+elmacik | Elmacık kemiği | secim | silik=soft cheekbones ; yumuşak=gentle cheekbones ; belirgin=high cheekbones ; çok belirgin=sharply defined cheekbones
+yanak | Yanak | secim | çökük=hollow cheeks ; düz=flat cheeks ; dolgun=full cheeks
+cene | Çene ucu | secim | sivri=pointed chin ; yuvarlak=rounded chin ; köşeli=square chin ; gamzeli=cleft chin
+cene_hatti | Çene hattı | secim | yumuşak=soft jawline ; belirgin=defined jawline ; keskin=sharp jawline
+gamze | Gamze | secim | yok ; tek yanakta=a dimple on one cheek ; iki yanakta=dimples on both cheeks
+kulak! | Kulak | secim | küçük=small ears ; orta=medium ears ; büyük=large ears ; kepçe=protruding ears
+simetri | Yüz simetrisi | secim | simetrik=symmetrical face ; hafif asimetrik=slightly asymmetrical face
+
+# goz | Gözler | tur=İnsan
+goz_rengi! | Göz rengi | renk | siyah=near-black eyes:#1c1512 ; koyu kahve=dark brown eyes:#3b2417 ; kahve=brown eyes:#6a4427 ; ela=hazel eyes:#8a7037 ; amber=amber eyes:#b07a24 ; yeşil=green eyes:#5f7d4f ; mavi=blue eyes:#4f7fa8 ; mavi gri=blue-grey eyes:#7b93a5 ; gri=grey eyes:#8f979c
+goz_bicimi | Göz biçimi | secim | badem=almond-shaped eyes ; yuvarlak=round eyes ; çekik=upturned eyes ; düşük=downturned eyes ; derin=deep-set eyes
+goz_boyu | Göz boyu | secim | küçük=small eyes ; orta=medium eyes ; iri=large eyes
+goz_araligi | Göz aralığı | secim | yakın=close-set eyes ; orta=evenly spaced eyes ; ayrık=wide-set eyes
+goz_kapagi | Göz kapağı | secim | çift=creased eyelids ; tek=monolid eyelids ; düşük=hooded eyelids
+kirpik | Kirpik | secim | kısa=short lashes ; orta=medium lashes ; uzun=long lashes ; gür uzun=thick long lashes
+goz_alti | Göz altı | secim | temiz=clear under-eyes ; hafif mor=faint dark circles ; torbalı=bags under the eyes
+bakis | Bakış | secim | yumuşak=soft gaze ; keskin=sharp gaze ; yorgun=tired gaze ; meraklı=curious gaze ; hüzünlü=wistful gaze
+gozluk! | Gözlük | secim | yok ; ince metal=thin metal-frame glasses ; kalın çerçeve=thick-frame glasses ; çerçevesiz=rimless glasses ; güneş gözlüğü=sunglasses
+
+# kas | Kaşlar | tur=İnsan
+kas_rengi | Kaş rengi | renk | saçıyla aynı=eyebrows matching the hair ; bir ton koyu=eyebrows a shade darker than the hair ; siyah=black eyebrows:#17120f ; kahve=brown eyebrows:#4a3222 ; kumral=light brown eyebrows:#8a6a48 ; sarı=blond eyebrows:#c5a46d ; kır=greying eyebrows:#a3a19d
+kas_bicimi | Kaş biçimi | secim | düz=straight ; yumuşak kavisli=softly arched ; yüksek kavisli=high-arched ; köşeli=angular ; düşük uçlu=drooping |  | {} eyebrows
+kas_kalinligi | Kaş kalınlığı | secim | ince=thin ; orta=medium-thick ; kalın=thick |  | {} eyebrows
+kas_stili | Kaş stili | secim | doğal=natural ; alınmış=neatly groomed ; gür ve dağınık=bushy and unruly ; taranmış=brushed-up |  | {} eyebrows
+kas_araligi | Kaş aralığı | secim | ayrık=wide-set brows ; normal=normally spaced brows ; bitişik=joined brows
+
+# burun | Burun | tur=İnsan
+burun_bicimi | Burun biçimi | secim | düz=straight nose ; kemerli=nose with a bump ; kartal=aquiline nose ; kalkık=upturned nose ; geniş=wide nose ; düğme=button nose
+burun_boyu | Burun boyu | secim | küçük=small nose ; orta=medium nose ; büyük=large nose
+burun_ucu | Burun ucu | secim | sivri=pointed nose tip ; yuvarlak=rounded nose tip ; düşük=drooping nose tip
+
+# agiz | Ağız ve dişler | tur=İnsan
+dudak | Dudak dolgunluğu | secim | ince=thin lips ; orta=medium lips ; dolgun=full lips
+dudak_bicimi | Dudak biçimi | secim | belirgin yay=defined cupid's bow ; düz=straight lips ; alt dudak dolgun=fuller lower lip
+agiz | Ağız genişliği | secim | dar=narrow mouth ; orta=medium mouth ; geniş=wide mouth
+dudak_rengi | Dudak rengi | secim | soluk=pale lips ; doğal pembe=natural pink lips ; koyu gül=deep rose lips ; kahvemsi=brownish lips
+dis | Dişler | secim | düzgün beyaz=straight white teeth ; doğal=natural teeth ; aralıklı=gap between the front teeth ; eksik=a missing tooth
+gulumseme | Gülümseme | secim | kapalı=closed-lip smile ; hafif=faint smile ; geniş=broad smile ; çarpık=crooked smile
+
+# sac | Saç | tur=İnsan
+sac_rengi! | Saç rengi | renk | siyah=black hair:#17120f ; koyu kahve=dark brown hair:#33221a ; kestane=chestnut hair:#5b3422 ; kumral=light brown hair:#80603f ; koyu sarı=dark blond hair:#a98852 ; bal sarısı=honey blond hair:#c79a4b ; platin=platinum blond hair:#e4d8bd ; kızıl=red hair:#9c3f1c ; bakır=copper hair:#b5622d ; gri=grey hair:#9a9a98 ; beyaz=white hair:#ecebe7
+sac_ikinci | İkinci renk | secim | yok ; röfle=subtle highlights ; uçları açık=lighter ends ; kır düşmüş=streaks of grey ; renkli tutam=a dyed streak
+sac_uzunlugu! | Saç uzunluğu | secim | kazınmış=shaved head ; çok kısa=very short hair ; kısa=short hair ; çene hizası=chin-length hair ; omuz hizası=shoulder-length hair ; sırt ortası=mid-back length hair ; bel=waist-length hair
+sac_tipi! | Saç tipi | secim | düz=straight ; hafif dalgalı=slightly wavy ; dalgalı=wavy ; kıvırcık=curly ; sık kıvırcık=coily |  | {} hair
+sac_gurlugu | Saç gürlüğü | secim | seyrek=thin ; orta=medium-density ; gür=thick |  | {} hair
+sac_modeli! | Saç modeli | secim | açık=worn loose ; at kuyruğu=tied in a ponytail ; topuz=in a bun ; örgü=braided ; bob kesim=cut in a bob ; kat kat=layered cut ; yana taranmış=combed to the side ; geriye taranmış=slicked back ; dağınık=tousled |  | hair {}
+sac_ayrimi | Ayrım | secim | yok ; ortadan=middle part ; yandan=side part
+kahkul | Kâhkül | secim | yok ; düz=blunt bangs ; yana=side-swept bangs ; perde=curtain bangs
+sac_cizgisi | Saç çizgisi | secim | normal=normal hairline ; geriye çekilmiş=receding hairline ; tepesi açık=balding crown
+bas_aksesuar! | Baştaki aksesuar | metin | only what is worn on the head such as a hat, scarf or hair clip, or none | Yok | {} on the head
+
+# sakal | Sakal ve bıyık | tur=İnsan & cinsiyet!=Kadın & yas_grubu!=Bebek,Çocuk
+sakal! | Sakal | secim | yok=clean-shaven ; kirli sakal=stubble ; kısa=short beard ; orta=medium beard ; uzun=long beard ; keçi sakalı=goatee
+biyik! | Bıyık | secim | yok ; ince=thin moustache ; kalın=thick moustache ; pala=handlebar moustache
+sakal_rengi | Sakal rengi | secim | saçıyla aynı=beard matching the hair ; daha koyu=beard darker than the hair ; kır düşmüş=beard streaked with grey ; beyaz=white beard
+
+# makyaj | Makyaj ve bakım | tur=İnsan & yas_grubu!=Bebek,Çocuk,Ergen
+makyaj | Makyaj | secim | yok=no makeup ; doğal=natural makeup ; belirgin=defined makeup ; gece=evening makeup
+ruj | Ruj | secim | yok ; doğal ton=nude lipstick ; kırmızı=red lipstick ; koyu=dark lipstick
+tirnak | Tırnak | secim | kısa doğal=short natural nails ; bakımlı=manicured nails ; ojeli=polished nails
+
+# giyim | Giyim | tur=İnsan
+giyim_tarzi | Tarz | secim | günlük=casual ; iş=business ; spor=sporty ; şık=elegant ; işçi=workwear ; köylü=rural ; tarihî=period costume ; askerî=military ; gelecek=futuristic |  | {} clothing style
+donem | Dönem | metin | time period of the clothes | Günümüz | {} fashion
+ust! | Üst | metin | garment on the upper body with its colour, such as a shirt or sweater | Lacivert yün kazak | wearing {}
+alt! | Alt | metin | garment on the legs with its colour, such as trousers or a skirt | Koyu gri pantolon | {}
+dis_giyim! | Dış giyim | metin | coat or jacket worn over the clothes with its colour, or none | Yok | {}
+ayakkabi! | Ayakkabı | metin | footwear with its colour | Kahverengi deri bot | {}
+giysi_durumu | Giysinin durumu | secim | yeni=new clothes ; kullanılmış=worn-in clothes ; yıpranmış=worn-out clothes ; kirli=dirty clothes |  | {}
+taki | Takı | metin | jewellery such as a necklace, ring or watch, or none | İnce gümüş kolye | {}
+canta | Çanta ve eşya | metin | bag or carried item, or none | Yok | carrying {}
+
+# ifade | İfade ve hareket | tur=İnsan
+ifade | Yüz ifadesi | secim | sakin=calm expression ; gülümser=smiling ; ciddi=serious expression ; hüzünlü=sad expression ; kararlı=determined expression ; şaşkın=surprised expression
+yuruyus | Yürüyüş | secim | hafif=light walk ; ağır=heavy walk ; hızlı=brisk walk ; çekingen=hesitant walk ; topallayan=limping walk
+jest | El hareketi | secim | az=few hand gestures ; orta=some hand gestures ; çok=expressive hand gestures
+
+# ses | Ses | tur=İnsan
+ses_tonu | Ses tonu | secim | ince=high-pitched voice ; orta=medium-pitched voice ; kalın=deep voice
+ses_dokusu | Ses dokusu | secim | pürüzsüz=smooth voice ; boğuk=husky voice ; çatallı=raspy voice ; yumuşak=soft voice
+konusma_hizi | Konuşma hızı | secim | yavaş=speaks slowly ; orta=speaks at a normal pace ; hızlı=speaks fast
+
+# h_kimlik | Kimlik | tur=Hayvan
+ad | Ad | metin | a pet name | Fındık | -
+yas | Yaş | sayi | 0-150 yaş |  | -
+mizac | Mizaç | secim | oyuncu=playful ; sakin=calm ; ürkek=shy ; saldırgan=aggressive ; meraklı=curious ; uykulu=sleepy ; gururlu=proud |  | {} temperament
+
+# h_beden | Beden | tur=Hayvan
+yukseklik_cm | Omuz yüksekliği | sayi | 1-600 cm |  | {} cm tall at the shoulder
+agirlik_kg | Ağırlık | sayi | 0-8000 kg |  | {} kg
+yapi! | Vücut yapısı | secim | ince=slim ; orta=medium build ; kaslı=muscular ; tombul=chubby ; iri=large and heavy
+bacak | Bacaklar | secim | kısa=short legs ; orta=medium legs ; uzun=long legs ; yok=no legs
+ayak | Ayak | secim | pati=paws ; pençe=claws ; toynak=hooves ; perdeli=webbed feet ; yok=no feet
+kuyruk! | Kuyruk | secim | yok=no tail ; kısa=short tail ; uzun=long tail ; tüylü=bushy tail ; kıvrık=curled tail
+
+# h_ortu | Kürk, tüy ya da pul | tur=Hayvan
+ortu! | Örtü | secim | kürk=fur ; tüy=feathers ; pul=scales ; deri=bare skin ; kabuk=shell
+ortu_uzunlugu! | Uzunluk | secim | kısa=short ; orta=medium-length ; uzun=long |  | {} coat
+ortu_dokusu | Doku | secim | düz=smooth ; dalgalı=wavy ; kıvırcık=curly ; sert=coarse ; yumuşak=soft ; parlak=glossy ; keçeleşmiş=matted |  | {} coat
+ana_renk! | Ana renk | renk | siyah=black:#17120f ; koyu kahve=dark brown:#3b2417 ; kahve=brown:#6a4427 ; kızıl=reddish brown:#9c4f24 ; altın=golden:#c79a4b ; krem=cream:#e6d6b4 ; gri=grey:#8f979c ; beyaz=white:#ecebe7 ; yeşil=green:#5f7d4f ; mavi=blue:#4f7fa8 ; sarı=yellow:#dcb63c ; turuncu=orange:#cf7a2c |  | mainly {}
+ikinci_renk! | İkinci renk | metin | second colour and where it is, or none | Göğsü krem | {}
+desen! | Desen | secim | yok=solid colour ; benekli=spotted ; çizgili=striped ; maskeli=masked face ; alacalı=patchwork pattern ; lekeli=patched |  | {}
+
+# h_bas | Baş | tur=Hayvan
+goz_rengi! | Göz rengi | renk | siyah=black eyes:#1c1512 ; koyu kahve=dark brown eyes:#3b2417 ; kahve=brown eyes:#6a4427 ; amber=amber eyes:#b07a24 ; sarı=yellow eyes:#dcb63c ; yeşil=green eyes:#5f7d4f ; mavi=blue eyes:#4f7fa8 ; iki renk=eyes of two different colours
+kulak! | Kulak | secim | yok=no visible ears ; dik=pricked ears ; sarkık=floppy ears ; yarı sarkık=semi-floppy ears ; yuvarlak=rounded ears
+burun | Burun ya da gaga | metin | nose or beak: colour and shape | Siyah, nemli | {}
+boynuz | Boynuz | secim | yok ; kısa=short horns ; kıvrık=curled horns ; çatallı=antlers
+
+# h_iz | İz ve aksesuar | tur=Hayvan
+iz! | Ayırt edici iz | metin | one distinctive mark and where it is, or none | Sol kulağında çentik | {}
+tasma! | Tasma ve aksesuar | metin | collar or accessory with its colour, or none | Kırmızı kumaş tasma | wearing {}
+
+# h_davranis | Davranış ve ses | tur=Hayvan
+durus | Duruş | secim | ayakta=standing ; oturur=sitting ; yatar=lying down ; koşar=running ; uçar=flying ; yüzer=swimming
+hareket | Hareket | secim | ağır=slow movements ; çevik=agile movements ; sakar=clumsy movements
+ses | Sesi | metin | the sound the animal makes | İnce ve kesik havlar | sound: {}

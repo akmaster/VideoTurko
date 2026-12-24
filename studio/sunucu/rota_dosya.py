@@ -431,6 +431,8 @@ class FileRoutesMixin:
             mime = "application/javascript; charset=utf-8"
         elif target.suffix.lower() == ".json":
             mime = "application/json; charset=utf-8"
+        elif target.suffix.lower() == ".woff2":
+            mime = "font/woff2"  # not in the Windows registry map mimetypes reads
         elif not mime:
             mime = "application/octet-stream"
 

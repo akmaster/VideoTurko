@@ -47,27 +47,17 @@ try:
     import zincir
 except ImportError:
     zincir = None
+import film_cekimler as fc  # noqa: E402
+import film_islemleri  # noqa: E402
+import film_kosu  # noqa: E402
+import sahne_onbellek as so  # noqa: E402
+from film_birlestir import baslik_karti_png_olustur, klipleri_birlestir, log_yaz  # noqa: E402,F401
+from film_kosu import durum_guncelle  # noqa: E402,F401
+from sahne_cekim import sahne_canli_durum_oku, sahne_hata_teshis  # noqa: E402,F401
 
 FPS = 24
 VARSAYILAN_ILK_KARE = 209
 VARSAYILAN_DEVAM_KARE = 192
-
-
-def log_yaz(mesaj: str, seviye: str = "BILGI"):
-    zaman = time.strftime("%H:%M:%S")
-    ikon = {
-        "BILGI": "ℹ️",
-        "BASARI": "✅",
-        "UYARI": "⚠️",
-        "HATA": "❌",
-        "ADIM": "🎬",
-    }.get(seviye, "•")
-    satir = f"[{zaman}] {ikon} {mesaj}"
-    try:
-        print(satir, flush=True)
-    except UnicodeEncodeError:
-        enc = getattr(sys.stdout, "encoding", None) or "utf-8"
-        print(satir.encode(enc, errors="replace").decode(enc, errors="replace"), flush=True)
 
 
 def kare_gecerli(n: int) -> bool:
@@ -75,12 +65,16 @@ def kare_gecerli(n: int) -> bool:
     return n >= 5 and (n - 5) % 17 == 0
 
 
+def tohum_gecerli(t) -> bool:
+    try:
+        return -1 <= int(t) <= film_kosu.EN_BUYUK_TOHUM
+    except (TypeError, ValueError):
+        return False
+
+
 def rel_kok(p: Path) -> str:
     """Yolu KOK'e gore goreli yapar; farkli surucudeyse guvenle mutlak string dondurur."""
-    try:
-        return str(p.relative_to(KOK))
-    except (ValueError, Exception):
-        return str(p)
+    return film_kosu.rel_kok(p, KOK)
 
 
 def ornek_senaryo_dict() -> dict:
@@ -171,47 +165,44 @@ def senaryo_dosyasi_ayristir(dosya_yolu: Path) -> dict:
 
 
 def senaryo_dogrula(senaryo: dict) -> list[str]:
-    """Senaryonun kurallara uygunlugunu denetler; hatalari dondurur."""
+    """Senaryonun kurallara uygunlugunu denetler; kullaniciya gosterilecek cumleleri dondurur."""
     hatalar = []
-    sahneler = senaryo.get("sahneler", [])
-    if not sahneler or len(sahneler) < 1:
-        hatalar.append("Senaryoda en az 1 sahne bulunmalidir.")
+    sahneler = senaryo.get("sahneler") or []
+    if not sahneler:
+        hatalar.append("Filmde en az 1 sahne olmalı.")
 
     genislik = senaryo.get("genislik", 640)
     yukseklik = senaryo.get("yukseklik", 384)
-    if genislik % 32 != 0 or yukseklik % 32 != 0:
-        hatalar.append(f"Cozunurluk 32'nin kati olmalidir ({genislik}x{yukseklik} gecersiz).")
-    if (genislik * yukseklik) < (640 * 384):
-        hatalar.append("Cozunurluk alani 640x384'ten kucuk olamaz.")
-
-    fps = int(senaryo.get("fps", 24))
-    if fps not in (24, 30, 60):
-        hatalar.append(f"Kare hizi (FPS) 24, 30 veya 60 olmalidir ({fps} gecersiz).")
+    if genislik % 32 != 0 or yukseklik % 32 != 0 or genislik * yukseklik < 640 * 384:
+        hatalar.append("Genişlik ve yükseklik 32'nin katı olmalı, görüntü 640x384'ten küçük olmamalı.")
+    if int(senaryo.get("fps", 24)) not in (24, 30, 60):
+        hatalar.append("Kare hızı 24, 30 ya da 60 olmalı.")
+    if not tohum_gecerli(senaryo.get("tohum", 42)):
+        hatalar.append(f"Tohum 0 ile {film_kosu.EN_BUYUK_TOHUM} arasında bir sayı olmalı.")
 
     for i, s in enumerate(sahneler, start=1):
-        istem = str(s.get("istem", "")).strip()
-        if not istem:
-            hatalar.append(f"Sahne {i}: Istem metni bos olamaz.")
+        if not str(s.get("istem", "")).strip():
+            hatalar.append(f"Sahne {i} istemi boş.")
         baglanti = str(s.get("baglanti", "metin" if i == 1 else "zincir")).lower()
         if baglanti not in ("metin", "zincir", "kesme", "erime"):
-            hatalar.append(f"Sahne {i}: Gecersiz baglanti turu '{baglanti}'. ('zincir', 'kesme', 'erime' olmalidir).")
-        ext_init = s.get("ilk_kare") or s.get("init_img")
-        ext_end = s.get("son_kare") or s.get("end_img")
-        has_init = bool(ext_init) or (i > 1 and baglanti == "zincir")
-        has_end = bool(ext_end)
-        default_k = VARSAYILAN_DEVAM_KARE if has_init else (VARSAYILAN_ILK_KARE if (i == 1 or baglanti in ("kesme", "erime")) else VARSAYILAN_DEVAM_KARE)
-        kare = int(s.get("kare", default_k))
-        if not kare_gecerli(kare):
-            hatalar.append(f"Sahne {i}: Kare sayisi {kare} 17k+5 kuralina uymuyor (56, 73, ... 243).")
-        if has_end and kare > 192:
-            hatalar.append(f"Sahne {i}: Son kare (-EndImg) ile kare sayisi en fazla 192 olabilir (verilen: {kare}).")
-        elif ext_init and kare > 209:
-            hatalar.append(f"Sahne {i}: Ilk kare (-InitImg) ile kare sayisi en fazla 209 olabilir (verilen: {kare}).")
-        elif baglanti == "zincir" and kare > 209:
-            hatalar.append(f"Sahne {i}: Zincirleme devam karesi (-InitImg) en fazla 209 olabilir (verilen: {kare}).")
-        elif kare > 243:
-            hatalar.append(f"Sahne {i}: Kare sayisi en fazla 243 olabilir (verilen: {kare}).")
-
+            hatalar.append(f"Sahne {i} geçişi zincir, kesme ya da erime olmalı.")
+        if s.get("tohum") is not None and not tohum_gecerli(s["tohum"]):
+            hatalar.append(f"Sahne {i} tohumu 0 ile {film_kosu.EN_BUYUK_TOHUM} arasında bir sayı olmalı.")
+        ilk_kareli = bool(fc.kendi_ilk_karesi(s))
+        kare = fc.sahne_karesi(s, i)
+        if fc.kendi_son_karesi(s):
+            neyle, sinir = "Son kare kullanılınca", 192
+        elif ilk_kareli:
+            neyle, sinir = "İlk kare kullanılınca", 209
+        elif i > 1 and baglanti == "zincir":
+            neyle, sinir = "Zincirde", 209
+        else:
+            neyle, sinir = "Tek sahnede", 243
+        if kare > sinir:
+            hatalar.append(f"Sahne {i} çok uzun ({kare} kare). {neyle} en çok {sinir} kare üretilir.")
+        elif not kare_gecerli(kare):
+            yakin = max(5, min(sinir, 5 + 17 * round((kare - 5) / 17)))
+            hatalar.append(f"Sahne {i} için {kare} kare seçilemez, en yakın uzunluk {yakin} kare.")
     return hatalar
 
 
@@ -237,7 +228,7 @@ def son_kare_cikar(video_yolu: Path, cikti_png: Path) -> bool:
             r = subprocess.run(
                 [ffprobe, "-v", "error", "-count_frames", "-select_streams", "v:0",
                  "-show_entries", "stream=nb_read_frames", "-of", "default=nw=1:nk=1", str(video_yolu)],
-                capture_output=True, text=True, timeout=60
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60
             )
             val = r.stdout.strip().splitlines()
             if val and val[0].isdigit():
@@ -261,393 +252,87 @@ def son_kare_cikar(video_yolu: Path, cikti_png: Path) -> bool:
         ]
 
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        r = subprocess.run(cmd, capture_output=True, timeout=120)
         return r.returncode == 0 and cikti_png.is_file() and cikti_png.stat().st_size > 0
     except Exception as e:
         log_yaz(f"Son kare cikarilirken hata: {e}", "HATA")
         return False
 
 
-def baslik_karti_png_olustur(ust_baslik: str, alt_baslik: str, cikti_png: Path, genislik: int = 640, yukseklik: int = 384) -> bool:
-    """Mini Dizi bölümleri için siber koyu başlık kartı PNG dosyası çizer."""
-    try:
-        from PIL import Image, ImageDraw, ImageFont
-    except ImportError:
-        return False
-
-    try:
-        img = Image.new("RGB", (genislik, yukseklik), (10, 13, 20))
-        draw = ImageDraw.Draw(img)
-        # İnce üst/alt vurgu çizgisi
-        pad_x = max(36, genislik // 10)
-        mid_y = yukseklik // 2
-        draw.line([(pad_x, mid_y - 36), (genislik - pad_x, mid_y - 36)], fill=(0, 242, 254), width=2)
-        draw.line([(pad_x, mid_y + 42), (genislik - pad_x, mid_y + 42)], fill=(247, 37, 133), width=2)
-
-        def _load_font(sz: int):
-            for fp in (r"C:\Windows\Fonts\segoeuib.ttf", r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\arial.ttf"):
-                if Path(fp).is_file():
-                    try:
-                        return ImageFont.truetype(fp, sz)
-                    except Exception:
-                        pass
-            return ImageFont.load_default()
-
-        f_top = _load_font(max(16, yukseklik // 16))
-        f_main = _load_font(max(24, yukseklik // 10))
-        top_txt = str(ust_baslik or "MİNİ DİZİ").strip()[:48]
-        main_txt = str(alt_baslik or "Bölüm").strip()[:56]
-
-        bbox_top = draw.textbbox((0, 0), top_txt, font=f_top)
-        tw = bbox_top[2] - bbox_top[0]
-        draw.text(((genislik - tw) // 2, mid_y - 24), top_txt, fill=(0, 242, 254), font=f_top)
-
-        bbox_main = draw.textbbox((0, 0), main_txt, font=f_main)
-        mw = bbox_main[2] - bbox_main[0]
-        draw.text(((genislik - mw) // 2, mid_y + 4), main_txt, fill=(241, 245, 249), font=f_main)
-
-        cikti_png.parent.mkdir(parents=True, exist_ok=True)
-        img.save(str(cikti_png), format="PNG")
-        return cikti_png.is_file() and cikti_png.stat().st_size > 0
-    except Exception:
-        return False
+def tohumlari_belirle(senaryo: dict) -> None:
+    """-1 (rastgele) tohumlari secer ve senaryoya yazar; film surdurulunce ayni tohumlarla devam eder."""
+    if int(senaryo.get("tohum", 42)) < 0:
+        senaryo["tohum"] = film_kosu.rastgele_tohum()
+    for sahne in senaryo.get("sahneler") or []:
+        if sahne.get("tohum") is not None and int(sahne["tohum"]) < 0:
+            sahne["tohum"] = film_kosu.rastgele_tohum()
 
 
-def klipleri_birlestir(
-    klip_yollari: list[Path],
-    cikti_mp4: Path,
-    baglanti_turleri: list[str] | None = None,
-    fps: int = 24,
-    trim_mask: list[bool] | None = None,
-    baslik_karti: dict | None = None,
-    genislik: int = 640,
-    yukseklik: int = 384,
-) -> bool:
-    """Klipleri secilen baglanti turlerine gore (zincir, kesme, erime) dikişsiz birlestirir."""
-    if len(klip_yollari) < 1:
-        return False
-
-    ffmpeg = zincir._arac("ffmpeg") if zincir else shutil.which("ffmpeg")
-    ffprobe = zincir._arac("ffprobe") if zincir else shutil.which("ffprobe")
-    if not ffmpeg:
-        log_yaz("FFmpeg bulunamadi; birlestirme yapilamiyor.", "HATA")
-        return False
-
-    # Ses akış kontrolü
-    sesli = True
-    if ffprobe and zincir:
-        durum = [zincir.ses_var(str(k), ffprobe) for k in klip_yollari]
-        sesli = all(durum) if (None not in durum and any(durum)) else True
-
-    effective_clips = list(klip_yollari)
-    N_orig = len(effective_clips)
-    if not baglanti_turleri or len(baglanti_turleri) != N_orig:
-        baglanti_turleri = ["metin"] + ["zincir"] * (N_orig - 1)
-    if trim_mask is None or len(trim_mask) != N_orig:
-        effective_trim = [bool(i > 0 and str(baglanti_turleri[i]).lower() == "zincir") for i in range(N_orig)]
-    else:
-        effective_trim = [bool(x) for x in trim_mask]
-
-    # Opsiyonel Mini Dizi bölüm açılış başlık kartı (1.5s fade-in/out)
-    title_png_path = None
-    has_title_clip = False
-    if isinstance(baslik_karti, dict) and (baslik_karti.get("ust_baslik") or baslik_karti.get("alt_baslik")):
-        cand_png = cikti_mp4.parent / "_bolum_baslik_karti.png"
-        if baslik_karti_png_olustur(
-            str(baslik_karti.get("ust_baslik") or "MİNİ DİZİ"),
-            str(baslik_karti.get("alt_baslik") or "Bölüm"),
-            cand_png,
-            genislik=int(genislik or 640),
-            yukseklik=int(yukseklik or 384),
-        ):
-            title_png_path = cand_png
-            has_title_clip = True
-
-    if len(effective_clips) == 1 and not has_title_clip:
-        cmd = [ffmpeg, "-v", "error", "-y", "-i", str(effective_clips[0]), "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", str(cikti_mp4)]
-        r = subprocess.run(cmd)
-        return r.returncode == 0 and cikti_mp4.is_file()
-
-    giris = []
-    f = []
-    v_labels = []
-    a_labels = []
-    in_idx = 0
-
-    if has_title_clip and title_png_path is not None:
-        giris += ["-loop", "1", "-framerate", str(fps), "-t", "1.5", "-i", str(title_png_path)]
-        v_title_idx = in_idx
-        in_idx += 1
-        f.append(
-            f"[{v_title_idx}:v]scale={int(genislik)}:{int(yukseklik)},setsar=1,"
-            f"fade=t=in:st=0:d=0.35,fade=t=out:st=1.15:d=0.35,fps={fps},setpts=PTS-STARTPTS[vt]"
-        )
-        v_labels.append("[vt]")
-        if sesli:
-            giris += ["-f", "lavfi", "-t", "1.5", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
-            a_title_idx = in_idx
-            in_idx += 1
-            f.append(f"[{a_title_idx}:a]aresample=48000,asetpts=PTS-STARTPTS[at]")
-            a_labels.append("[at]")
-
-    clip_input_indices = []
-    for k in effective_clips:
-        giris += ["-i", str(k)]
-        clip_input_indices.append(in_idx)
-        in_idx += 1
-
-    for i, c_idx in enumerate(clip_input_indices):
-        v_trim = "trim=start_frame=1," if effective_trim[i] else ""
-        v = f"[{c_idx}:v]{v_trim}scale={int(genislik)}:{int(yukseklik)},setsar=1,setpts=PTS-STARTPTS,fps={fps}[v{i}]"
-        f.append(v)
-        v_labels.append(f"[v{i}]")
-
-    total_segments = len(v_labels)
-    f.append("".join(v_labels) + f"concat=n={total_segments}:v=1:a=0[v]")
-
-    if sesli:
-        for i, c_idx in enumerate(clip_input_indices):
-            a_trim = f"atrim=start={1.0 / fps:.4f}," if effective_trim[i] else ""
-            a = f"[{c_idx}:a]{a_trim}aresample=48000,asetpts=PTS-STARTPTS[a{i}]"
-            f.append(a)
-            a_labels.append(f"[a{i}]")
-        f.append("".join(a_labels) + f"concat=n={total_segments}:v=0:a=1[a]")
-        cikis = ["-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
-                 "-c:a", "aac", "-b:a", "160k", "-ar", "48000"]
-    else:
-        cikis = ["-map", "[v]", "-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p"]
-
-    cmd = [ffmpeg, "-hide_banner", "-v", "error", "-y"] + giris + ["-filter_complex", ";".join(f)] + cikis + [str(cikti_mp4)]
-    r = subprocess.run(cmd)
-    if title_png_path is not None:
-        title_png_path.unlink(missing_ok=True)
-    return r.returncode == 0 and cikti_mp4.is_file() and cikti_mp4.stat().st_size > 0
-
-
-def durum_guncelle(durum_dosyasi: Path, veri: dict):
-    """film_durum.json dosyasini guvenle gunceller."""
-    try:
-        durum_dosyasi.parent.mkdir(parents=True, exist_ok=True)
-        durum_dosyasi.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception:
-        pass
-
-
-def sahne_canli_durum_oku(sahne_dir: Path) -> dict:
-    """Sahne loglarindan anlik adim, blok, eta ve son log satirlarini ayiklar."""
-    info = {
-        "adim": 0,
-        "segment": 0,
-        "blok_adi": "",
-        "hiz": "",
-        "eta": "",
-        "log_tail": []
-    }
-    ham_out = sahne_dir / "ham_out_video_a1.txt"
-    log_txt = sahne_dir / "log.txt"
-    target = ham_out if ham_out.is_file() else (log_txt if log_txt.is_file() else None)
-    if not target:
-        return info
-
-    try:
-        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
-        info["log_tail"] = lines[-20:] if len(lines) > 20 else lines
-
-        for line in reversed(lines):
-            if info["adim"] == 0:
-                m_bar = re.search(r"(\d+)/6\s*-\s*([\d.]+)s/it(?:\s*-\s*ETA\s*([\d:]+))?", line)
-                if m_bar:
-                    info["adim"] = int(m_bar.group(1))
-                    info["hiz"] = f"{m_bar.group(2)}s/adım"
-                    if m_bar.group(3):
-                        info["eta"] = m_bar.group(3)
-
-            if info["segment"] == 0:
-                m_seg = re.search(r"executing segment (\d+)/51:\s*([\w.]+)", line)
-                if m_seg:
-                    info["segment"] = int(m_seg.group(1))
-                    info["blok_adi"] = m_seg.group(2)
-
-            if info["adim"] > 0 and info["segment"] > 0:
-                break
-
-        # Adım 0 Hazırlık Evresi Teşhisi (Qwen3-VL 32B metin kodlama, tensör hazırlığı ve VAE görsel kodlama)
-        if info["adim"] == 0:
-            tail_txt = " ".join(lines[-35:]) if len(lines) > 35 else " ".join(lines)
-            if "I2VA" in tail_txt or "preprocess init" in tail_txt or "VAE encode" in tail_txt:
-                if not info["blok_adi"]:
-                    info["blok_adi"] = "Önceki Sahne Son Karesi Çözümleniyor (VAE I2VA)"
-                info["hiz"] = "Görsel Latent Hazırlığı"
-                info["eta"] = "~10 sn"
-            elif "qwen3vl" in tail_txt or "conditioner" in tail_txt or "get_learned_condition" in tail_txt or "bpe_tokenizer" in tail_txt:
-                if not info["blok_adi"]:
-                    info["blok_adi"] = "Qwen3-VL 32B Metin Kodlama & Anlamsal Analiz"
-                info["hiz"] = "İstem Çözümleniyor (~15-20 sn)"
-                info["eta"] = "Ön Hazırlık"
-            elif "minimax_h3" in tail_txt or "diffusion_engine" in tail_txt:
-                if not info["blok_adi"]:
-                    info["blok_adi"] = "MiniMax H3 Difüzyon Tensörleri Yükleniyor"
-                info["hiz"] = "GPU Bellek Tahsisi"
-                info["eta"] = "~10 sn"
-    except Exception:
-        pass
-
-    return info
-
-
-def sahne_hata_teshis(sahne_dir: Path, ret: int | None = None) -> dict:
-    """Log ve hata dosyalarini analiz edip Turkce aciklama ve cozum onerisi uretir."""
-    log_f = sahne_dir / "log.txt"
-    ham_err_f = sahne_dir / "ham_err_video_a1.txt"
-    ham_out_f = sahne_dir / "ham_out_video_a1.txt"
-
-    birlesik = ""
-    for f in (log_f, ham_err_f, ham_out_f):
-        if f.is_file():
-            try:
-                birlesik += "\n" + f.read_text(encoding="utf-8", errors="replace")
-            except Exception:
-                pass
-
-    teshis = {
-        "tur": "GENEL_HATA",
-        "aciklama": "Sahne üretimi sırasında çıkarım motoru beklenmeyen bir hata verdi.",
-        "cozum": "Lütfen log dosyasını inceleyin ve tekrar deneyin."
-    }
-
-    m_need = re.search(r"need ([\d.]+) MB device / ([\d.]+) MB budget, available ([\d.]+) MB device", birlesik)
-    if m_need or "VT-E-VRAM" in birlesik or "failed during weight preparation" in birlesik or "cannot make enough memory" in birlesik:
-        teshis["tur"] = "VRAM_YETSIZLIGI"
-        if m_need:
-            need = float(m_need.group(1))
-            avail = float(m_need.group(3))
-            short = max(0.0, need - avail)
-            teshis["aciklama"] = f"Ekran Kartı Belleği (VRAM) Yetersiz: Model {need:.1f} MB GPU belleği istedi, ancak arka plandaki açık programlar nedeniyle boşta {avail:.1f} MB kaldı ({short:.1f} MB eksik)."
-        else:
-            teshis["aciklama"] = "Ekran Kartı Belleği (VRAM) Yetersiz: Model katman ağırlıklarını GPU belleğine yüklerken bellek taşması oluştu."
-        teshis["cozum"] = "1. 'Stok Turbo' anahtarını kapatıp Standart mod ile üretin (iki aşamalı mod yalnızca ~3.7 GB VRAM tüketir).\n2. Veya açık olan YouTube/video sekmelerini ve GPU kullanan programları kapatarak tekrar deneyin."
-    elif "VT-E-TILING" in birlesik or "temporal tiling" in birlesik:
-        teshis["tur"] = "TILING_HATASI"
-        teshis["aciklama"] = "Karolu VAE Geri-Düşüşü: Model bellek sınırına takıldığı için karolu geri düşüş yaptı ve çıktı geçersiz sayıldı."
-        teshis["cozum"] = "Daha az kare sayısı seçin veya arka plandaki uygulamaları kapatın."
-    elif ret == 5 or "VT-E-KAPI-RED" in birlesik or "KAPI RED" in birlesik:
-        teshis["tur"] = "KAPI_RED"
-        m_noise = re.search(r"gurultu=([\d.,]+)", birlesik)
-        noise_str = m_noise.group(1) if m_noise else ""
-        if noise_str:
-            teshis["aciklama"] = f"Kalite Kapısı Uyarısı (KAPI RED): Sahne piksel gürültüsü tavanı aştı ({noise_str} > 1.50). Video diskte başarıyla üretildi ancak kalite kapısından geçemedi."
-        else:
-            teshis["aciklama"] = "Kalite Kapısı Uyarısı (KAPI RED): Sahne piksel gürültüsü veya hareket akışı kalite eşiğini aşamadı. Video diskte başarıyla üretildi ancak kalite kapısından geçemedi."
-        teshis["cozum"] = "Karar kullanıcınındır: Onaylı modu açarak videoyu onay kokpitinde gözle inceleyip onaylayabilir veya sahneyi yeniden çekebilirsiniz."
-    elif ret == 6 or "KAPI CALISMADI" in birlesik:
-        teshis["tur"] = "KAPI_CALISMADI"
-        teshis["aciklama"] = "Kalite Kapısı Çalıştırılamadı: Python ortamında OpenCV veya NumPy eksik olduğu için kalite kapısı koşulamadı."
-        teshis["cozum"] = "Kalite kapısı gereksinimlerini kurun: pip install opencv-python numpy"
-
-    return teshis
+class _FilmBitti(Exception):
+    """Film tamamlanmadan bitti (hata ya da durdurma); durum dosyasi yazilmistir, metin cagirana doner."""
 
 
 def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: bool | None = None, kuru: bool = False, film_dir: Path | None = None, onayli_mod: bool | None = None) -> tuple[bool, Path | None, str | None]:
     """Senaryoyu uctan uca yurutur."""
     hatalar = senaryo_dogrula(senaryo)
     if hatalar:
-        return False, None, "Senaryo dogrulama hatasi:\n" + "\n".join(f"- {h}" for h in hatalar)
+        log_yaz(" ".join(hatalar), "HATA")
+        return False, None, " ".join(hatalar)
 
     baslik = senaryo.get("baslik", "Adsiz Film")
     sahneler = senaryo["sahneler"]
-    toplam_sahne = len(sahneler)
-    genislik = senaryo.get("genislik", 640)
-    yukseklik = senaryo.get("yukseklik", 384)
     fps = int(senaryo.get("fps", 24))
     if tek_asama is None:
         tek_asama = bool(senaryo.get("tek_asama", True))
     if onayli_mod is None:
         onayli_mod = bool(senaryo.get("onayli_mod", False))
 
-    tohum = int(senaryo.get("tohum", 42))
+    toplam_kare = sum(fc.sahne_karesi(s, i) for i, s in enumerate(sahneler, start=1))
+    # Zincirde sahnenin ilk karesi oncekinin son karesiyle ayni; filmde bir kez gorunur.
+    net_film_suresi = (toplam_kare - sum(fc.zincir_mi(s, i) for i, s in enumerate(sahneler, start=1))) / fps
 
-    toplam_kare = sum(
-        int(
-            s.get(
-                "kare",
-                VARSAYILAN_DEVAM_KARE
-                if ((s.get("ilk_kare") or s.get("init_img")) or (i > 0 and str(s.get("baglanti", "")).lower() == "zincir"))
-                else VARSAYILAN_ILK_KARE,
-            )
-        )
-        for i, s in enumerate(sahneler)
-    )
-    # Net film karesi: Yalnızca önceki videodan devir kareli zincirleme devam eden sahnelerde 1'er devir karesi atılır
-    devir_atilan = sum(
-        1
-        for i, s in enumerate(sahneler)
-        if i > 0 and str(s.get("baglanti", "zincir")).lower() == "zincir" and not (s.get("ilk_kare") or s.get("init_img"))
-    )
-    net_film_karesi = toplam_kare - devir_atilan
-    net_film_suresi = net_film_karesi / fps
-
-    mod_str = "Turbo (Tek Asama)" if tek_asama else "Standart (Iki Asama)"
-    if onayli_mod:
-        mod_str += " • [Onayli Mod: Adim Adim Denetim]"
-    log_yaz(f"🎬 Senaryo: '{baslik}' | Toplam {toplam_sahne} Sahne | ~{net_film_suresi:.1f} saniye video ({fps} FPS) | Mod: {mod_str}")
+    mod_str = ("tek asama" if tek_asama else "iki asama") + (", sahne sahne onay" if onayli_mod else "")
+    log_yaz(f"Senaryo: '{baslik}', {len(sahneler)} sahne, yaklasik {net_film_suresi:.1f} saniye video ({fps} fps), {mod_str}")
 
     if kuru:
-        log_yaz("[KURU TEST] Senaryo ve komut parametreleri dogrulandi.", "BASARI")
-        for i, s in enumerate(sahneler, start=1):
-            bag = str(s.get("baglanti", "metin" if i == 1 else "zincir")).lower()
-            ext_init = s.get("ilk_kare") or s.get("init_img")
-            ext_end = s.get("son_kare") or s.get("end_img")
-            default_k = 192 if (ext_init or (i > 1 and bag == "zincir")) else 209
-            k = int(s.get("kare", default_k))
-            if ext_init:
-                ref = f"Storyboard/Hero Kare (-InitImg: {Path(ext_init).name})"
-            elif i == 1:
-                ref = "Metinden Baslangic"
-            elif bag == "zincir":
-                ref = f"Zincirleme Devam (Sahne {i-1} son karesi)"
-            elif bag == "kesme":
-                ref = "Sinematik Kesme (Bagimsiz Yeni Aci)"
-            else:
-                ref = "Capraz Erime (Yumusak Gecis)"
-            if ext_end:
-                ref += f" + (-EndImg: {Path(ext_end).name})"
-            log_yaz(f"  Sahne {i}/{toplam_sahne} [{bag.upper()}]: {k} kare ({k/fps:.1f}s) | Referans: {ref} | Istem: {str(s.get('istem'))[:60]}...")
+        _kuru_yaz(senaryo, fps)
         return True, None, "Kuru test basariyla tamamlandi."
 
     # Film çalışma klasörü oluştur
     if film_dir is None:
-        film_id = time.strftime("film_%Y%m%d_%H%M%S_") + os.urandom(3).hex()
-        film_dir = FILM_JOBS_DIR / film_id
-    else:
-        film_id = film_dir.name
-
+        film_dir = FILM_JOBS_DIR / (time.strftime("film_%Y%m%d_%H%M%S_") + os.urandom(3).hex())
     film_dir.mkdir(parents=True, exist_ok=True)
-    durum_dosyasi = film_dir / "film_durum.json"
-    senaryo_dosyasi = film_dir / "senaryo.json"
+    film_islemleri.kurtar(film_dir, kok=KOK, durumu_duzelt=False)
+    fc.onceki_ayarlari_devral(film_dir, senaryo)
+    tohumlari_belirle(senaryo)
     senaryo["onayli_mod"] = onayli_mod
-    senaryo_dosyasi.write_text(json.dumps(senaryo, ensure_ascii=False, indent=2), encoding="utf-8")
 
     durum = {
-        "film_id": film_id,
+        "film_id": film_dir.name,
         "baslik": baslik,
-        "toplam_sahne": toplam_sahne,
+        "toplam_sahne": len(sahneler),
         "aktif_sahne": 0,
         "asama": "baslatiliyor",
         "durum": "calisiyor",
         "onayli_mod": onayli_mod,
+        "tohum": int(senaryo.get("tohum", 42)),
         "bekleyen_sahne": None,
         "bekleyen_video": None,
         "bekleyen_video_url": None,
         "tamamlanan_klipler": [],
         "baslama_zamani": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "bitis_zamani": None,
-        "birlesik_film": None,
+        # Surdurulen filmin daha once birlestirilmis hali, yenisi hazir olana kadar gecerlidir.
+        "birlesik_film": rel_kok(fc.film_yolu(film_dir)) if fc.film_yolu(film_dir).is_file() else None,
         "hata": None,
         "hata_turu": None,
         "hata_aciklama": None,
         "hata_cozum": None,
+        "uyari": None,
         "toplam_kare": toplam_kare,
         "net_sure_sn": net_film_suresi,
+        "yeniden_cekim": None,
+        "son_islem": None,
         "adim": 0,
         "segment": 0,
         "blok_adi": "",
@@ -655,340 +340,227 @@ def calistir_senaryo(senaryo: dict, cikti_film: Path | None = None, tek_asama: b
         "eta": "",
         "log_tail": []
     }
-    durum_guncelle(durum_dosyasi, durum)
-
-    tamamlanan_klipler = []
-    son_kare_yolu = None
-
-    sahne_idx = 0
-    while sahne_idx < toplam_sahne:
-        i = sahne_idx + 1
-        sahne = sahneler[sahne_idx]
-
-        # DUR kontrolü
-        if (KOK / "DUR").exists() or (film_dir / "DUR").exists():
-            log_yaz("Durdurma sinyali algilandi (DUR dosyasi). Islem sonlandiriliyor.", "UYARI")
-            durum["durum"] = "durduruldu"
-            durum["asama"] = f"sahne_{i}_oncesi_durduruldu"
-            durum_guncelle(durum_dosyasi, durum)
-            return False, None, "Durdurma dosyasi (DUR) ile iptal edildi."
-
-        durum["aktif_sahne"] = i
-        durum["asama"] = f"sahne_{i}_hazirlaniyor"
-        durum_guncelle(durum_dosyasi, durum)
-
-        sahne_dir = film_dir / f"sahne_{i}"
-        sahne_dir.mkdir(parents=True, exist_ok=True)
-        istem_txt = sahne_dir / "istem.txt"
-        istem_txt.write_text(str(sahne.get("istem", "")), encoding="utf-8")
-
-        baglanti = str(sahne.get("baglanti", "metin" if i == 1 else "zincir")).lower()
-        default_k = VARSAYILAN_ILK_KARE if (i == 1 or baglanti in ("kesme", "erime")) else VARSAYILAN_DEVAM_KARE
-        kare = int(sahne.get("kare", default_k))
-        cikti_avi = sahne_dir / "video.avi"
-
-        # Resume / Kurtarma Destegi: Eger bu sahne daha once basariyla uretilmisse ve dosya gecerliyse atla
-        zaten_hazir = cikti_avi.is_file() and cikti_avi.stat().st_size > 100000
-        if zaten_hazir:
-            log_yaz(f"Sahne {i} zaten basariyla uretilmis ({cikti_avi.stat().st_size / 1024 / 1024:.1f} MB), devrediliyor.", "BASARI")
-            if cikti_avi not in tamamlanan_klipler:
-                tamamlanan_klipler.append(cikti_avi)
-            rel_klip = rel_kok(cikti_avi)
-            if rel_klip not in durum["tamamlanan_klipler"]:
-                durum["tamamlanan_klipler"].append(rel_klip)
-            durum_guncelle(durum_dosyasi, durum)
-            if i <= toplam_sahne:
-                son_kare_yolu = sahne_dir / f"devir_kare_{i}.png"
-                if not son_kare_yolu.is_file() or son_kare_yolu.stat().st_size == 0:
-                    son_kare_cikar(cikti_avi, son_kare_yolu)
-        else:
-            log_yaz(f"--- [Sahne {i}/{toplam_sahne} - {baglanti.upper()}] Uretimi Baslatiliyor ({kare} kare, {kare/fps:.1f} sn) ---", "ADIM")
-            log_yaz("ℹ️ [On Hazirlik] Ilk 15-20 saniye Qwen3-VL 32B metin kodlayici modeli istemi cozumler ve tensor grafigini hazirlar; ardindan GPU ornekleme adimlari baslar.", "BILGI")
-
-            def _komut_olustur(kullan_tek_asama: bool) -> list[str]:
-                uret_ps1 = SCRIPTS_DIR / "uret.ps1"
-                cmd = [
-                    "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(uret_ps1),
-                    "-Istem", str(istem_txt),
-                    "-Kare", str(kare),
-                    "-W", str(genislik),
-                    "-H", str(yukseklik),
-                    "-Fps", str(fps),
-                    "-Seed", str(tohum),
-                    "-Cikti", str(cikti_avi),
-                ]
-                # Harici Storyboard/Hero Kare (-InitImg) önceliklidir; yoksa zincirlemede önceki sahne son karesi kullanılır
-                ext_init = sahne.get("ilk_kare") or sahne.get("init_img")
-                if ext_init and Path(ext_init).is_file():
-                    cmd.extend(["-InitImg", str(Path(ext_init).resolve())])
-                elif i > 1 and baglanti == "zincir" and son_kare_yolu and son_kare_yolu.is_file():
-                    cmd.extend(["-InitImg", str(son_kare_yolu)])
-                ext_end = sahne.get("son_kare") or sahne.get("end_img")
-                if ext_end and Path(ext_end).is_file():
-                    cmd.extend(["-EndImg", str(Path(ext_end).resolve())])
-                if kullan_tek_asama:
-                    cmd.append("-TekAsama")
-                return cmd
-
-            # İlk çalıştırma (istenen modda)
-            mevcut_tek_asama = tek_asama
-            ps_args = _komut_olustur(mevcut_tek_asama)
-
-            durum["asama"] = f"sahne_{i}_uretiliyor"
-            durum_guncelle(durum_dosyasi, durum)
-
-            log_dosyasi = sahne_dir / "log.txt"
-
-            def _surec_kostur(args_list: list[str]) -> int:
-                with open(log_dosyasi, "w", encoding="utf-8", errors="replace") as f_log:
-                    proc = subprocess.Popen(
-                        ["powershell.exe"] + args_list,
-                        stdout=f_log,
-                        stderr=subprocess.STDOUT,
-                        cwd=str(KOK)
-                    )
-                    while proc.poll() is None:
-                        time.sleep(1.2)
-                        if (KOK / "DUR").exists() or (film_dir / "DUR").exists():
-                            log_yaz(f"Sahne {i} sirasinda DUR algilandi; surec sonlandiriliyor.", "UYARI")
-                            proc.terminate()
-                            try:
-                                proc.wait(timeout=5)
-                            except subprocess.TimeoutExpired:
-                                proc.kill()
-                            return -999
-
-                        # Canlı durum ve adımları güncelle
-                        live_info = sahne_canli_durum_oku(sahne_dir)
-                        durum["adim"] = live_info["adim"]
-                        durum["segment"] = live_info["segment"]
-                        durum["blok_adi"] = live_info["blok_adi"]
-                        durum["hiz"] = live_info["hiz"]
-                        durum["eta"] = live_info["eta"]
-                        durum["log_tail"] = live_info["log_tail"]
-                        durum_guncelle(durum_dosyasi, durum)
-
-                    return proc.returncode
-
-            ret = _surec_kostur(ps_args)
-            if ret == -999:
-                durum["durum"] = "durduruldu"
-                durum["asama"] = f"sahne_{i}_durduruldu"
-                durum_guncelle(durum_dosyasi, durum)
-                return False, None, "DUR dosyasiyla iptal edildi."
-
-            # VRAM YETMEME DURUMUNDA AKILLI KURTARMA (Turbo -> Güvenli İki Aşama)
-            teshis = sahne_hata_teshis(sahne_dir) if (ret != 0 or not cikti_avi.is_file()) else None
-            if teshis and teshis["tur"] == "VRAM_YETSIZLIGI" and mevcut_tek_asama:
-                log_yaz(f"⚠️ Sahne {i} Turbo modunda VRAM sınırına takıldı. Güvenli Standart (İki Aşamalı) moda geçilerek otomatik kurtarılıyor...", "UYARI")
-                durum["asama"] = f"sahne_{i}_guvenli_kurtarma_devrede"
-                durum_guncelle(durum_dosyasi, durum)
-
-                # Temizlik ve standart modla tekrar dene
-                time.sleep(2)
-                ps_args_guvenli = _komut_olustur(kullan_tek_asama=False)
-                ret = _surec_kostur(ps_args_guvenli)
-                if ret == -999:
-                    durum["durum"] = "durduruldu"
-                    durum_guncelle(durum_dosyasi, durum)
-                    return False, None, "DUR dosyasiyla iptal edildi."
-
-            # Kalite kapısı uyarısı (Exit 5 - KAPI RED veya Exit 6) ancak video dosyası başarıyla üretilmiş
-            kapi_uyarisi_gecerli_video = (ret in (5, 6)) and cikti_avi.is_file() and cikti_avi.stat().st_size > 0
-
-            # Video dosyası diske yazıldıysa (Exit 5 - KAPI RED veya Exit 6):
-            # - Onaylı modda: onay kokpitinde kullanıcı kararına sunulur.
-            # - Onaysız modda: uyarı loglanıp sıradaki sahneden devam edilir.
-            if (ret != 0 and not kapi_uyarisi_gecerli_video) or not cikti_avi.is_file() or cikti_avi.stat().st_size == 0:
-                son_teshis = sahne_hata_teshis(sahne_dir, ret=ret)
-                hata_ozeti = f"Sahne {i} basarisiz oldu: {son_teshis['aciklama']}"
-                log_yaz(hata_ozeti, "HATA")
-                durum["durum"] = "hata"
-                durum["hata"] = hata_ozeti
-                durum["hata_turu"] = son_teshis["tur"]
-                durum["hata_aciklama"] = son_teshis["aciklama"]
-                durum["hata_cozum"] = son_teshis["cozum"]
-                durum_guncelle(durum_dosyasi, durum)
-                return False, None, hata_ozeti
-
-            if kapi_uyarisi_gecerli_video:
-                son_teshis = sahne_hata_teshis(sahne_dir, ret=ret)
-                uyari_metni = son_teshis["aciklama"]
-                if onayli_mod:
-                    log_yaz(f"⚠️ Sahne {i} üretildi ancak Kalite Kapısı uyarısı verdi (Exit {ret}). Onaylı mod devrede; karar onay kokpitinde kullanıcıya sunuluyor.", "UYARI")
-                else:
-                    log_yaz(f"⚠️ Sahne {i} üretildi ancak Kalite Kapısı uyarısı verdi (Exit {ret}). Onaysız modda diske yazıldığı için devam ediliyor.", "UYARI")
-                durum["uyari"] = uyari_metni
-            else:
-                durum["uyari"] = None
-                log_yaz(f"Sahne {i} basariyla uretildi: {cikti_avi.name} ({cikti_avi.stat().st_size / 1024 / 1024:.1f} MB)", "BASARI")
-
-            tamamlanan_klipler.append(cikti_avi)
-            durum["tamamlanan_klipler"].append(rel_kok(cikti_avi))
-
-            # Sonraki sahne veya bölüm devri için son kareyi ayıkla
-            if i <= toplam_sahne:
-                durum["asama"] = f"sahne_{i}_son_kare_cikarma"
-                durum_guncelle(durum_dosyasi, durum)
-                son_kare_yolu = sahne_dir / f"devir_kare_{i}.png"
-                log_yaz(f"Sahne {i}'nin son karesi cikariliyor...", "BILGI")
-                ok_kare = son_kare_cikar(cikti_avi, son_kare_yolu)
-                if not ok_kare and i < toplam_sahne:
-                    log_yaz(f"Sahne {i} son karesi cikarilamadi; sonraki sahneye devredilemiyor.", "UYARI")
-
-        # --- ONAYLI MOD DÖNGÜSÜ (INTERACTIVE APPROVAL MODE) ---
-        if onayli_mod:
-            rel_avi = rel_kok(cikti_avi)
-            durum["durum"] = "onay_bekliyor"
-            durum["asama"] = f"sahne_{i}_onay_bekliyor"
-            durum["bekleyen_sahne"] = i
-            durum["bekleyen_video"] = rel_avi
-            durum["bekleyen_video_url"] = f"/media/{rel_avi.replace(os.sep, '/')}"
-            durum_guncelle(durum_dosyasi, durum)
-
-            log_yaz(f"✋ Sahne {i}/{toplam_sahne} hazir! Kullanici onayi bekleniyor... (Onayla: 'onay.signal' / Yeniden Cek: 'retry.signal')", "BILGI")
-
-            onay_dosyasi = film_dir / "onay.signal"
-            retry_dosyasi = film_dir / "retry.signal"
-            birlestir_dosyasi = film_dir / "birlestir.signal"
-            guncel_istem_dosyasi = film_dir / "guncel_istem.txt"
-
-            sahne_onaylandi = False
-            while True:
-                time.sleep(0.8)
-
-                # DUR kontrolü
-                if (KOK / "DUR").exists() or (film_dir / "DUR").exists():
-                    log_yaz("Durdurma sinyali algilandi (DUR dosyasi). Islem sonlandiriliyor.", "UYARI")
-                    durum["durum"] = "durduruldu"
-                    durum["asama"] = f"sahne_{i}_onayinda_durduruldu"
-                    durum_guncelle(durum_dosyasi, durum)
-                    return False, None, "Durdurma dosyasi (DUR) ile iptal edildi."
-
-                # 1. Birlestir Sinyali (Kullanıcı kalan sahneleri beklemeden mevcut klipleri birleştirmek isterse)
-                if birlestir_dosyasi.exists():
-                    try:
-                        birlestir_dosyasi.unlink(missing_ok=True)
-                    except Exception:
-                        pass
-                    log_yaz(f"✂️ Kullanici mevcut {len(tamamlanan_klipler)} sahne ile filmi bitirmeyi secti.", "BASARI")
-                    sahne_onaylandi = True
-                    sahne_idx = toplam_sahne  # Döngüyü sonlandır, montaja geç
-                    break
-
-                # 2. Yeniden Uret (Retry) Sinyali
-                if retry_dosyasi.exists():
-                    try:
-                        retry_dosyasi.unlink(missing_ok=True)
-                    except Exception:
-                        pass
-                    log_yaz(f"🔄 Sahne {i} kullanici tarafindan reddedildi. Onceki video silinip tekrar uretiliyor...", "UYARI")
-
-                    # Onceki video ve loglari temizle
-                    if cikti_avi.is_file():
-                        try:
-                            cikti_avi.unlink(missing_ok=True)
-                        except Exception:
-                            pass
-                    for f in sahne_dir.glob("*.*"):
-                        try:
-                            f.unlink(missing_ok=True)
-                        except Exception:
-                            pass
-
-                    # Listelerden cikar
-                    if tamamlanan_klipler and tamamlanan_klipler[-1] == cikti_avi:
-                        tamamlanan_klipler.pop()
-                    if rel_avi in durum["tamamlanan_klipler"]:
-                        durum["tamamlanan_klipler"].remove(rel_avi)
-
-                    # Kullanıcı yeni revize istem iletmişse yükle
-                    if guncel_istem_dosyasi.is_file():
-                        try:
-                            yeni_istem = guncel_istem_dosyasi.read_text(encoding="utf-8").strip()
-                            if yeni_istem:
-                                sahne["istem"] = yeni_istem
-                                log_yaz(f"Sahne {i} revize edilmis yeni istemle uretilecek.", "BILGI")
-                            guncel_istem_dosyasi.unlink(missing_ok=True)
-                        except Exception:
-                            pass
-
-                    durum["durum"] = "calisiyor"
-                    durum["asama"] = f"sahne_{i}_tekrar_hazirlaniyor"
-                    durum["bekleyen_sahne"] = None
-                    durum["bekleyen_video"] = None
-                    durum["bekleyen_video_url"] = None
-                    durum["uyari"] = None
-                    durum_guncelle(durum_dosyasi, durum)
-
-                    # sahne_idx artırılmaz, aynı sahne tekrar üretilir!
-                    break
-
-                # 3. Onay Sinyali
-                if onay_dosyasi.exists():
-                    try:
-                        onay_dosyasi.unlink(missing_ok=True)
-                    except Exception:
-                        pass
-                    log_yaz(f"✅ Sahne {i} kullanici tarafindan onaylandi.", "BASARI")
-                    durum["durum"] = "calisiyor"
-                    durum["bekleyen_sahne"] = None
-                    durum["bekleyen_video"] = None
-                    durum["bekleyen_video_url"] = None
-                    durum["uyari"] = None
-                    durum_guncelle(durum_dosyasi, durum)
-                    sahne_onaylandi = True
-                    sahne_idx += 1
-                    break
-
-            if not sahne_onaylandi:
-                continue  # Ayni sahne indeksiyle tekrar uretim baslar
-        else:
-            sahne_idx += 1
-
-    # Tüm sahneler tamamlandı, şimdi dikişsiz birleştirme yap
-    log_yaz(f"🎬 Tum {toplam_sahne} sahne tamamlandi! Dikişsiz film birlestirme baslatiliyor...", "ADIM")
-    durum["asama"] = "birlestiriliyor"
-    durum_guncelle(durum_dosyasi, durum)
-
-    if cikti_film is None:
-        cikti_film = film_dir / f"{film_id}_birlesik.mp4"
-    else:
-        cikti_film = Path(cikti_film)
-        cikti_film.parent.mkdir(parents=True, exist_ok=True)
-
-    baglanti_turleri = [str(s.get("baglanti", "metin" if idx == 0 else "zincir")).lower() for idx, s in enumerate(sahneler)]
-    trim_mask = [
-        bool(idx > 0 and baglanti_turleri[idx] == "zincir" and not (s.get("ilk_kare") or s.get("init_img")))
-        for idx, s in enumerate(sahneler)
-    ]
-    ok_birlestir = klipleri_birlestir(
-        tamamlanan_klipler,
-        cikti_film,
-        baglanti_turleri=baglanti_turleri,
-        fps=fps,
-        trim_mask=trim_mask,
-        baslik_karti=senaryo.get("baslik_karti"),
-        genislik=genislik,
-        yukseklik=yukseklik,
+    kosu = film_kosu.FilmKosusu(
+        film_dir, senaryo, durum, kok=KOK, tek_asama=tek_asama,
+        son_kare_cikar=son_kare_cikar, klipleri_birlestir=klipleri_birlestir,
     )
-    if not ok_birlestir or not cikti_film.is_file():
-        hata_birlesim = "Klipler uretildi ancak birlestirme (FFmpeg) asamasinda hata olustu."
-        log_yaz(hata_birlesim, "HATA")
-        durum["durum"] = "kismen_tamamlandi"
-        durum["hata"] = hata_birlesim
-        durum_guncelle(durum_dosyasi, durum)
-        return False, None, hata_birlesim
+    kosu.senaryoyu_yaz()
+    kosu.yaz()
 
-    durum["durum"] = "tamamlandi"
-    durum["asama"] = "tamamlandi"
-    durum["birlesik_film"] = rel_kok(cikti_film)
-    durum["bitis_zamani"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-    durum_guncelle(durum_dosyasi, durum)
+    son_sahne = len(sahneler)
+    try:
+        for i in range(1, len(sahneler) + 1):
+            if kosu.dur_mu():
+                _durduruldu(kosu, f"sahne_{i}_oncesi_durduruldu")
+            onay_gerekli = _sahneyi_hazirla(kosu, i) and onayli_mod
+            kosu.durum["tamamlanan_klipler"].append(rel_kok(fc.sahne_klasoru(film_dir, i) / "video.avi"))
+            kosu.yaz()
+            if onay_gerekli and _onay_bekle(kosu, i) == "birlestir":
+                son_sahne = i
+                break
+        return True, _filmi_tamamla(kosu, cikti_film, son_sahne), None
+    except _FilmBitti as e:
+        return False, None, str(e)
 
-    log_yaz(f"🎉 TEBRIKLER! Kesintisiz Uzun Film Hazir: {cikti_film.resolve()}", "BASARI")
-    log_yaz(f"   Sure: {net_film_suresi:.1f} sn | Boyut: {cikti_film.stat().st_size / 1024 / 1024:.2f} MB")
-    return True, cikti_film, None
+
+def _kuru_yaz(senaryo: dict, fps: int) -> None:
+    log_yaz("[KURU TEST] Senaryo ve komut parametreleri dogrulandi.", "BASARI")
+    sahneler = senaryo["sahneler"]
+    for i, s in enumerate(sahneler, start=1):
+        bag = fc.baglanti_turu(s, i)
+        ext_init = fc.kendi_ilk_karesi(s)
+        ext_end = fc.kendi_son_karesi(s)
+        k = fc.sahne_karesi(s, i)
+        if ext_init:
+            ref = f"Ilk kare gorselden (-InitImg: {Path(ext_init).name})"
+        elif i == 1:
+            ref = "Metinden baslangic"
+        elif bag == "zincir":
+            ref = f"Zincir (sahne {i-1} son karesi)"
+        elif bag == "kesme":
+            ref = "Kesme (yeni goruntu)"
+        else:
+            ref = "Erime (yumusak gecis)"
+        if ext_end:
+            ref += f" + (-EndImg: {Path(ext_end).name})"
+        log_yaz(f"  Sahne {i}/{len(sahneler)} [{bag.upper()}]: {k} kare ({k/fps:.1f} sn) | {ref} | Istem: {str(s.get('istem'))[:60]}")
+
+
+def _durduruldu(kosu: "film_kosu.FilmKosusu", asama: str) -> None:
+    log_yaz("Durdurma istegi (DUR dosyasi) uzerine film durduruldu.", "UYARI")
+    kosu.yaz(durum="durduruldu", asama=asama, bekleyen_sahne=None, bekleyen_video=None, bekleyen_video_url=None)
+    raise _FilmBitti("Film durduruldu.")
+
+
+def _sahneyi_hazirla(kosu: "film_kosu.FilmKosusu", i: int) -> bool:
+    """Sahnenin filmdeki cekimini hazirlar: bu filmde hazirsa kullanir, baska bir cekimden kopyalar ya da uretir.
+
+    True: cekim bu kosuda geldi (onayli modda kullaniciya sorulur). False: daha once bu filmde bitmisti.
+    """
+    film_dir = kosu.film_dir
+    sahne = kosu.sahneler[i - 1]
+    klasor = fc.sahne_klasoru(film_dir, i)
+    kosu.yaz(aktif_sahne=i, asama=f"sahne_{i}_hazirlaniyor")
+    ilk, son = kosu.ilk_kare(i), kosu.son_kare(i)
+    girdi = kosu.girdi(i, str(sahne.get("istem", "")), fc.sahne_tohumu(kosu.senaryo, sahne), ilk, son)
+
+    if kosu.hazir_mi(i, girdi):
+        devir_gerekli = i < len(kosu.sahneler) and fc.zincir_mi(kosu.sahneler[i], i + 1)
+        if kosu.devir_karesi(i) or not devir_gerekli:
+            log_yaz(f"Sahne {i} bu filmde zaten hazir.", "BASARI")
+            # Kullanici bu cekimi gorup onaylamadan Studio kapandiysa yeniden sorulur.
+            return (so.kunye_oku(klasor) or {}).get("onay") == "bekliyor"
+        log_yaz(f"Sahne {i} videosunun son karesi okunamadi; sahne yeniden cekilecek.", "UYARI")
+
+    etkin = fc.etkin_kunye(film_dir, i, kosu.senaryo)
+    no, hedef = kosu.sakli_cekim(i, girdi) or (0, None)
+    if hedef is None:
+        # Klasorde baska girdiyle cekilmis bir video varsa yenisi onun yanina cekilir, bitince yer degistirilir.
+        no, hedef = fc.yeni_cekim_klasoru(film_dir, i, kosu.senaryo) if etkin else (fc.bos_cekim_no(film_dir, i), klasor)
+        if kosu.onbellekten_al(i, girdi, hedef, no):
+            log_yaz(f"Sahne {i} daha once ayni girdiyle cekilmis; yeniden uretilmeden kullaniliyor.", "BASARI")
+            kosu.yaz(uyari=None)
+        else:
+            log_yaz(f"--- Sahne {i}/{len(kosu.sahneler)} [{fc.baglanti_turu(sahne, i).upper()}] cekiliyor ({girdi['kare']} kare, {girdi['kare'] / kosu.fps:.1f} sn) ---", "ADIM")
+            log_yaz("Once istem hazirlanir (RTX 3070 Ti'de ortalama 77 sn), sonra 6 ornekleme adimi baslar.", "BILGI")
+            sonuc, _kunye = kosu.cek(i, girdi, ilk, son, hedef, no)
+            _sonucu_isle(kosu, i, sonuc)
+    if hedef != klasor:
+        fc.cekimi_etkinlestir(film_dir, i, no, kosu.senaryo)
+    if kosu.durum["onayli_mod"]:
+        so.kunyeye_ekle(klasor, onay="bekliyor")
+    return True
+
+
+def _sonucu_isle(kosu: "film_kosu.FilmKosusu", i: int, sonuc) -> None:
+    """Ilk cekimin sonucu: durdurma ve hata filmi bitirir, kapi uyarisi yalniz yazilir."""
+    if sonuc.durum == "durduruldu":
+        _durduruldu(kosu, f"sahne_{i}_durduruldu")
+    if sonuc.durum == "hata":
+        hata = f"Sahne {i} çekilemedi. {sonuc.teshis['aciklama']}"
+        log_yaz(hata, "HATA")
+        kosu.yaz(durum="hata", hata=hata, hata_turu=sonuc.teshis["tur"],
+                 hata_aciklama=sonuc.teshis["aciklama"], hata_cozum=sonuc.teshis["cozum"])
+        raise _FilmBitti(hata)
+    # Kapidan kalan video da uretilmistir: onayli modda karar kullanicinin, onaysiz modda uyariyla devam edilir.
+    kosu.yaz(uyari=sonuc.teshis["aciklama"] if sonuc.teshis else None)
+    log_yaz(kosu.durum["uyari"] or f"Sahne {i} cekildi.", "UYARI" if sonuc.teshis else "BASARI")
+
+
+def _sinyal_al(yol: Path) -> str | None:
+    """Sinyal dosyasini okuyup kaldirir; yoksa None. Kaldirilamayan sinyal verilmemis sayilir: iki kez islenmesin."""
+    for bekle in (0.0, 0.1, 0.3, 0.6):
+        time.sleep(bekle)
+        try:
+            icerik = yol.read_text(encoding="utf-8")
+            yol.unlink()
+            return icerik.strip()
+        except FileNotFoundError:
+            return None
+        except OSError:  # Windows: yeni yazilan dosya o anda taraniyor
+            continue
+    return None
+
+
+def _onay_bekle(kosu: "film_kosu.FilmKosusu", i: int) -> str:
+    """Kullanicinin kararini bekler. "onay" ya da "birlestir" doner; yeniden cekimler burada yapilir."""
+    film_dir = kosu.film_dir
+    klasor = fc.sahne_klasoru(film_dir, i)
+    while True:
+        video = klasor / "video.avi"
+        rel_avi = rel_kok(video)
+        # Onceki sahne icin iki kez basilan "Onayla" bu sahneyi gorulmeden onaylamasin.
+        for ad in ("birlestir.signal", "retry.signal", "onay.signal", "guncel_istem.txt", "guncel_tohum.txt"):
+            _sinyal_al(film_dir / ad)
+        kosu.yaz(
+            durum="onay_bekliyor", asama=f"sahne_{i}_onay_bekliyor", bekleyen_sahne=i, bekleyen_video=rel_avi,
+            # Yeni cekim ayni yola gelir; ek olmasa oynatici eski videoyu gostermeye devam eder.
+            bekleyen_video_url=f"/media/{rel_avi.replace(os.sep, '/')}?v={video.stat().st_mtime_ns}",
+        )
+        log_yaz(f"Sahne {i}/{len(kosu.sahneler)} hazir, onay bekleniyor (onay.signal / retry.signal / birlestir.signal).", "BILGI")
+        while True:
+            time.sleep(0.8)
+            if kosu.dur_mu():
+                _durduruldu(kosu, f"sahne_{i}_onayinda_durduruldu")
+            if _sinyal_al(film_dir / "birlestir.signal") is not None:
+                karar = "birlestir"
+                break
+            if _sinyal_al(film_dir / "retry.signal") is not None:
+                karar = "yeniden"
+                break
+            if _sinyal_al(film_dir / "onay.signal") is not None:
+                karar = "onay"
+                break
+        kosu.yaz(durum="calisiyor", bekleyen_sahne=None, bekleyen_video=None, bekleyen_video_url=None, uyari=None)
+        if karar != "yeniden":
+            log_yaz(f"Sahne {i} onaylandi." if karar == "onay" else f"Film {i} sahneyle bitiriliyor.", "BASARI")
+            so.kunyeye_ekle(klasor, onay="onaylandi")
+            return karar
+        _onayda_yeniden_cek(kosu, i)
+
+
+def _onayda_yeniden_cek(kosu: "film_kosu.FilmKosusu", i: int) -> None:
+    """Begenilmeyen sahneyi yeni bir cekim olarak ceker. Onceki cekim saklanir; yenisi cikmazsa filmde kalir."""
+    sahne = kosu.sahneler[i - 1]
+    eski_istem, eski_tohum = str(sahne.get("istem", "")), fc.sahne_tohumu(kosu.senaryo, sahne)
+    istem = _sinyal_al(kosu.film_dir / "guncel_istem.txt") or eski_istem
+    try:
+        tohum = int(_sinyal_al(kosu.film_dir / "guncel_tohum.txt") or "")
+    except ValueError:
+        tohum = eski_tohum if istem != eski_istem else -1
+    if tohum < 0 or (tohum == eski_tohum and istem == eski_istem):
+        tohum = film_kosu.rastgele_tohum(haric=eski_tohum)  # ayni istem ve tohum ayni videoyu verir
+
+    no, hedef = fc.yeni_cekim_klasoru(kosu.film_dir, i, kosu.senaryo)
+    log_yaz(f"Sahne {i} yeniden cekiliyor (cekim {no}, tohum {tohum}).", "ADIM")
+    kosu.yaz(asama=f"sahne_{i}_tekrar_hazirlaniyor")
+    ilk, son = kosu.ilk_kare(i), kosu.son_kare(i)
+    girdi = kosu.girdi(i, istem, tohum, ilk, son)
+    if not kosu.onbellekten_al(i, girdi, hedef, no):
+        sonuc, _kunye = kosu.cek(i, girdi, ilk, son, hedef, no)
+        if sonuc.durum == "durduruldu":
+            _durduruldu(kosu, f"sahne_{i}_durduruldu")
+        if sonuc.durum == "hata":
+            log_yaz(sonuc.teshis["aciklama"], "HATA")
+            kosu.yaz(uyari=f"Yeni çekim yapılamadı. {sonuc.teshis['aciklama']} Önceki çekim duruyor.")
+            return
+        kosu.yaz(uyari=sonuc.teshis["aciklama"] if sonuc.teshis else None)
+    fc.cekimi_etkinlestir(kosu.film_dir, i, no, kosu.senaryo)
+    so.kunyeye_ekle(fc.sahne_klasoru(kosu.film_dir, i), onay="bekliyor")
+    if istem != eski_istem:
+        sahne.setdefault("ozgun_istem", eski_istem)
+    sahne.update({"istem": istem, "tohum": tohum})
+    kosu.senaryoyu_yaz()
+
+
+def _filmi_tamamla(kosu: "film_kosu.FilmKosusu", cikti_film: Path | None, son_sahne: int) -> Path:
+    """Sahneleri birlestirir. Film klasorundeki onceki film surum olarak saklanir."""
+    log_yaz(f"{son_sahne} sahne birlestiriliyor.", "ADIM")
+    kosu.yaz(asama="birlestiriliyor")
+    if cikti_film is None:
+        hedef = fc.surum_yolu(kosu.film_dir)
+    else:
+        hedef = Path(cikti_film)
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+    bilgi = kosu.birlestir(hedef, son_sahne=son_sahne)
+    if bilgi is None:
+        hata = f"Sahneler çekildi ama birleştirilemedi. {kosu.birlestirme_hatasi}"
+        log_yaz(hata, "HATA")
+        kosu.yaz(durum="kismen_tamamlandi", hata=hata, hata_turu="BIRLESTIRME", hata_aciklama=hata,
+                 hata_cozum=kosu.birlestirme_cozumu)
+        raise _FilmBitti(hata)
+    film = hedef
+    if cikti_film is None:
+        film = fc.surum_etkinlestir(kosu.film_dir, hedef, {
+            "neden": "film", "sahne": None, "sure_sn": bilgi["net_sure_sn"], "rapor": bilgi["rapor"],
+            "cekimler": {str(n): (fc.etkin_kunye(kosu.film_dir, n, kosu.senaryo) or {}).get("no") for n in bilgi["sahneler"]},
+        })
+    kosu.yaz(
+        durum="tamamlandi", asama="tamamlandi", birlesik_film=rel_kok(film), net_sure_sn=bilgi["net_sure_sn"],
+        rapor=bilgi["rapor"], bitis_zamani=time.strftime("%Y-%m-%dT%H:%M:%S"),
+    )
+    log_yaz(f"Film hazir: {film.resolve()} ({bilgi['net_sure_sn']:.1f} sn, {film.stat().st_size / 1024 / 1024:.1f} MB)", "BASARI")
+    return film
 
 
 def main():

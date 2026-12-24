@@ -1,0 +1,37 @@
+; Nesne sayfasının tür ağacı ve alanları. Biçim: karakter.txt başındaki açıklama.
+% tur | Tür | | Eşya=household item ; Araç=vehicle ; Elektronik=electronic device ; Alet=tool ; Mobilya=furniture ; Yiyecek ve içecek=food or drink ; Oyuncak=toy ; Müzik aleti=musical instrument ; Belge ve kitap=document or book ; Takı=jewellery ; *
+% cesit | Çeşit | tur=Eşya | Çaydanlık=teapot ; Bavul=suitcase ; Fener=lantern ; Saat=clock ; Cep saati=pocket watch ; Ayna=mirror ; Vazo=vase ; Şemsiye=umbrella ; *
+% cesit | Çeşit | tur=Araç | Otomobil=car ; Kamyonet=pickup truck ; Motosiklet=motorcycle ; Bisiklet=bicycle ; Tekne=boat ; Otobüs=bus ; Traktör=tractor ; *
+% cesit | Çeşit | tur=Elektronik | Telefon=phone ; Bilgisayar=computer ; Radyo=radio ; Kamera=camera ; Televizyon=television ; Robot=robot ; *
+% cesit | Çeşit | tur=Alet | Çekiç=hammer ; Balık ağı=fishing net ; Olta=fishing rod ; Testere=saw ; Kürek=shovel ; *
+% cesit | Çeşit | tur=Mobilya | Sandalye=chair ; Masa=table ; Koltuk=armchair ; Sandık=wooden chest ; *
+% cesit | Çeşit | tur=Yiyecek ve içecek | Ekmek=loaf of bread ; Pasta=cake ; Çay=glass of tea ; Meyve=fruit ; *
+% cesit | Çeşit | tur=Oyuncak | Oyuncak ayı=teddy bear ; Bebek=doll ; Oyuncak araba=toy car ; Uçurtma=kite ; *
+% cesit | Çeşit | tur=Müzik aleti | Bağlama=baglama lute ; Gitar=guitar ; Kemençe=Black Sea kemenche ; Piyano=piano ; Davul=drum ; *
+% cesit | Çeşit | tur=Belge ve kitap | Mektup=letter ; Defter=notebook ; Eski kitap=old book ; Harita=map ; Fotoğraf=printed photograph ; *
+% cesit | Çeşit | tur=Takı | Yüzük=ring ; Kolye=necklace ; Kol saati=wristwatch ; *
+
+# kimlik | Kimlik
+ad | Ad | metin | a short name for this object | Dedemin feneri | -
+donem! | Dönem | metin | time period of the object | 1960'lar | {} style
+model! | Marka ya da model | metin | generic model or style description without a real brand, or none | Yuvarlak farlı eski model | {}
+
+# bicim | Biçim ve boyut
+boyut! | Boyut | secim | avuç içi=palm-sized ; elde taşınır=hand-held size ; masa üstü=tabletop size ; insan boyu=human-sized ; çok büyük=very large
+bicim! | Biçim | metin | overall shape | Silindir gövde, kavisli sap | {}
+parcalar | Parçalar | metin | notable parts | Cam hazne, tel koruma | with {}
+
+# malzeme | Malzeme ve renk
+malzeme! | Malzeme | secim | ahşap=wood ; metal=metal ; plastik=plastic ; cam=glass ; kumaş=fabric ; deri=leather ; seramik=ceramic ; kâğıt=paper ; taş=stone ; altın=gold ; gümüş=silver ; yenir=edible | | made of {}
+yuzey | Yüzey | secim | mat=matte surface ; parlak=glossy surface ; fırçalı=brushed surface ; pürüzlü=rough surface ; cilalı=polished surface
+ana_renk! | Ana renk | renk | siyah=black:#17120f ; beyaz=white:#ecebe7 ; gri=grey:#8f979c ; kahve=brown:#6a4427 ; bej=beige:#cdb58e ; kırmızı=red:#a5282a ; turuncu=orange:#cf7a2c ; sarı=yellow:#dcb63c ; yeşil=green:#4f7a4a ; mavi=blue:#3f73a8 ; lacivert=navy blue:#22304f ; mor=purple:#6a4a86 ; altın=gold:#b98f3a ; gümüş=silver:#b9bdc1 | | mainly {}
+ikinci_renk | İkinci renk | renk | yok ; siyah=black:#17120f ; beyaz=white:#ecebe7 ; gri=grey:#8f979c ; kahve=brown:#6a4427 ; kırmızı=red:#a5282a ; sarı=yellow:#dcb63c ; yeşil=green:#4f7a4a ; mavi=blue:#3f73a8 ; altın=gold:#b98f3a ; gümüş=silver:#b9bdc1 | | {} details
+desen | Desen ya da yazı | metin | pattern, label or writing, or none | Yok | {}
+
+# durum | Durum
+durum! | Durum | secim | yeni=brand new ; kullanılmış=used ; eski=old and weathered ; paslı=rusty ; kırık=broken ; tozlu=dusty
+iz! | Ayırt edici iz | metin | one distinctive mark, or none | Sapında bez sargı | {}
+calisma | Çalışma hâli | secim | yok ; kapalı=switched off ; açık=switched on ; hareketli=in motion
+
+# ses | Ses
+nesne_sesi | Çıkardığı ses | metin | the sound it makes, or none | Hafif gıcırtı | sound: {}

@@ -1,5 +1,5 @@
-// VideoTurko Studio — 15.7. Yerleşim yardımcıları (Gelişmiş, ses, profil, galeri)
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 15.7. Yerleşim yardımcıları (Gelişmiş, ses, profil, galeri)
+// Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
   // =========================================================================
   // 15.7. LAYOUT HELPERS: ADVANCED PANEL, SOUND HUB, SPEED PROFILES, GALLERY
   // =========================================================================
@@ -17,25 +17,6 @@
   // Opens "Gelişmiş" (used when another control needs to show something inside it).
   function openAdvanced() {
     if (el.advancedSettings && !el.advancedSettings.open) el.advancedSettings.open = true;
-  }
-
-  function initAudioHubCollapse() {
-    const btn = el.btnToggleAudioHub;
-    const body = el.audioHubBody;
-    if (!btn || !body) return;
-    const apply = (open) => {
-      body.hidden = !open;
-      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (btn.classList) btn.classList.toggle('open', open);
-    };
-    let open = false;
-    try { open = localStorage.getItem('vt_audio_hub_open') === '1'; } catch (e) { open = false; }
-    apply(open);
-    btn.addEventListener('click', () => {
-      open = !!body.hidden;
-      apply(open);
-      try { localStorage.setItem('vt_audio_hub_open', open ? '1' : '0'); } catch (e) {}
-    });
   }
 
   // ---- Video speed profiles (GET /api/status "profiles") ---------------------
@@ -62,21 +43,11 @@
     state.profiles = list;
 
     if (el.videoProfileSelect) {
-      const opts = ['<option value="">Yok — standart ayarlar</option>'].concat(list.map(p => {
-        const frames = Array.isArray(p.frames) && p.frames.length ? ` • ${p.frames.join('/')} kare` : '';
-        return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label || p.id)} (${p.width}×${p.height}${frames})</option>`;
+      const opts = ['<option value="">Yok</option>'].concat(list.map(p => {
+        const frames = Array.isArray(p.frames) && p.frames.length ? `, ${p.frames.join(' ya da ')} kare` : '';
+        return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label || p.id)} (${p.width}x${p.height}${frames})</option>`;
       }));
       el.videoProfileSelect.innerHTML = opts.join('');
-    }
-    if (el.videoProfileUnavailable) {
-      // Field absent (older server): nothing. Present but unavailable: the reason is kept only as a
-      // tooltip on the size card title; the technical text is not shown in the normal view.
-      const reason = (info && !available)
-        ? `Hız profilleri kullanılamıyor${info.reason ? `: ${info.reason}` : '.'}`
-        : '';
-      el.videoProfileUnavailable.textContent = reason;
-      const sizeTitle = document.getElementById('sizeCardTitle');
-      if (sizeTitle) sizeTitle.title = reason;
     }
     const wanted = state.activeProfileId;
     if (wanted && !list.some(p => p.id === wanted)) {
@@ -105,10 +76,9 @@
         setFrameIndex(idx !== -1 ? idx : FRAME_SEQUENCE.indexOf(state.frames));
       }
       if (el.videoProfileHint) {
-        el.videoProfileHint.textContent = `Boyut ${profile.width}×${profile.height}, kare ${(profile.frames || []).join(' / ')} olarak sabitlenir. İlk/son kare ve tek süreç bu profille kullanılmaz.`;
+        el.videoProfileHint.textContent = `Boyut ${profile.width}x${profile.height}, süre ${(profile.frames || []).join(' ya da ')} kare olur. İlk ve son kareyle kullanılmaz.`;
         el.videoProfileHint.style.display = 'block';
       }
-      if (!opts.silent) appendLog(`[Hız profili] ${profile.label || profile.id} seçildi (${profile.width}x${profile.height}).`);
     } else {
       if (prev && state.preProfileRes && state.mode !== 'photo') {
         setResolution(state.preProfileRes.w, state.preProfileRes.h);
@@ -116,7 +86,6 @@
       }
       state.preProfileRes = null;
       if (el.videoProfileHint) el.videoProfileHint.style.display = 'none';
-      if (prev && !opts.silent) appendLog('[Hız profili] Kaldırıldı; standart ayarlar geçerli.');
       if (prev && state.mode !== 'photo') setFrameIndex(FRAME_SEQUENCE.indexOf(state.frames));
     }
     updateTurboCardUI();
@@ -140,3 +109,29 @@
     }
   }
 
+  // =========================================================================
+  // 15.8. ORTAK KONTROLLER: bölütlü seçim ve kaydırıcı
+  // =========================================================================
+  // .bolutlu içindeki düğmelerde betiklerin yazdığı .active sınıfı ekran okuyucuya aria-pressed olarak gider.
+  function initBolutluler() {
+    if (typeof MutationObserver === 'undefined') return;
+    const yaz = (d) => d.setAttribute('aria-pressed', d.classList.contains('active') ? 'true' : 'false');
+    const izle = new MutationObserver(ks => ks.forEach(k => { if (k.target.matches('.bolutlu > button')) yaz(k.target); }));
+    document.querySelectorAll('.bolutlu').forEach(b => {
+      b.querySelectorAll('button').forEach(yaz);
+      izle.observe(b, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    });
+  }
+
+  // Kaydırıcının dolu kısmı (--dolu). Değeri betikle değişen sürgüler için her tıklamadan sonra da yazılır.
+  function kaydiricilariYaz() {
+    document.querySelectorAll('input[type="range"]:not(.oynatici-iz)').forEach(k => {
+      const en = parseFloat(k.max || 100) - parseFloat(k.min || 0);
+      k.style.setProperty('--dolu', `${en ? (100 * (k.value - (k.min || 0)) / en).toFixed(1) : 0}%`);
+    });
+  }
+
+  function initKaydiricilar() {
+    ['input', 'change', 'click'].forEach(ad => document.addEventListener(ad, () => setTimeout(kaydiricilariYaz, 0)));
+    kaydiricilariYaz();
+  }

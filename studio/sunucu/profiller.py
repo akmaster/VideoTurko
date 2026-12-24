@@ -12,6 +12,19 @@ from pathlib import Path
 
 srv = None  # bound by studio/server.py at import time
 
+# scripts/uret.ps1 $KucukKartMiB and scripts/uret.sh KUCUK_KART_MIB: 8 GB cards report 8151-8192 MiB, not always 8192.
+KUCUK_KART_MIB = 8000
+
+
+def kare_sinirlari(vram_mib: float) -> dict[str, int]:
+    """The longest clip (frames) uret.ps1 accepts on this card: from text only, with a first frame, with a last frame.
+
+    The one place in Studio for these limits; tests/test_inceleme_arka.py compares them with uret.ps1 and uret.sh.
+    """
+    if vram_mib < KUCUK_KART_MIB:
+        return {"metin": 209, "ilk": 192, "son": 175}
+    return {"metin": 243, "ilk": 209, "son": 192}
+
 
 def _profile_engine_state() -> dict:
     """uret.ps1'in motor turu kararini (stock / release) ve motor klasorunu Python'dan ucuza taklit eder.

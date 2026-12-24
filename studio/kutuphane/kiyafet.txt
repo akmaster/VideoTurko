@@ -1,0 +1,49 @@
+; Kıyafet sayfasının tür ağacı ve alanları. Biçim: karakter.txt başındaki açıklama.
+% kim | Kime | | Kadın=woman ; Erkek=man ; Çocuk=child ; Hayvan=animal
+% tarz | Tarz | | Günlük=casual ; İş=business ; Şık=elegant ; Spor=sports ; Üniforma=uniform ; Geleneksel=traditional ; Tarihî=historical ; Kostüm=costume
+% mevsim | Mevsim | | Yaz=summer ; Kış=winter ; İlkbahar ve sonbahar=spring and autumn ; Dört mevsim=all-season
+
+# kimlik | Kimlik
+ad | Ad | metin | a short name for this outfit | Balıkçı kıyafeti | -
+donem! | Dönem | metin | time period of the outfit | Günümüz | {} fashion
+kultur! | Ülke ya da kültür | metin | country or culture of the outfit | Karadeniz | {} style
+
+# ust | Üst
+ust_parca! | Parça | metin | main garment of the upper body with its colour | Lacivert yün kazak | {}
+ust_kesim | Kesim | secim | dar=fitted cut ; normal=regular cut ; bol=loose cut ; çok bol=oversized cut
+yaka | Yaka | secim | yok ; bisiklet=crew neck ; V yaka=V-neck ; gömlek=shirt collar ; boğazlı=turtleneck ; hâkim=mandarin collar ; kapüşon=hood
+kol | Kol boyu | secim | yok=sleeveless ; kısa=short sleeves ; dirsek=elbow-length sleeves ; uzun=long sleeves ; kıvrılmış=rolled-up sleeves
+
+# alt | Alt
+alt_parca! | Parça | metin | garment of the legs with its colour, or none for a dress | Kahverengi kadife pantolon | {}
+alt_kesim | Kesim | secim | dar=slim-cut bottoms ; düz=straight-cut bottoms ; bol=wide-leg bottoms ; kabarık=voluminous bottoms
+alt_boy | Boy | secim | diz üstü=above the knee ; diz=knee-length ; bilek üstü=ankle-length ; uzun=full-length
+bel | Bel | secim | düşük=low waist ; normal=regular waist ; yüksek=high waist ; lastikli=elastic waist
+
+# dis | Dış giyim
+dis_parca! | Parça | metin | coat or jacket with its colour, or none | Sarı balıkçı yağmurluğu | {}
+dis_boy | Boy | secim | yok ; kısa=short outer layer ; kalça=hip-length outer layer ; diz=knee-length outer layer ; uzun=long outer layer
+dis_giyilis | Önü | secim | yok ; açık=worn open ; kapalı=buttoned up
+
+# ayak | Ayak
+ayakkabi! | Ayakkabı | metin | footwear with its colour | Siyah lastik çizme | {}
+topuk | Topuk | secim | düz=flat heels ; alçak=low heels ; orta=medium heels ; yüksek=high heels
+corap | Çorap | metin | socks or tights with their colour, or none | Kalın gri yün çorap | {}
+
+# kumas | Kumaş ve renk
+kumas! | Kumaş | secim | pamuk=cotton ; keten=linen ; yün=wool ; kadife=velvet ; deri=leather ; kot=denim ; ipek=silk ; saten=satin ; sentetik=technical synthetic fabric ; dantel=lace ; kürk=fur ; metal=metal armour
+doku | Doku | secim | düz=smooth weave ; örgü=chunky knit ; fitilli=ribbed texture ; parlak=glossy finish ; mat=matte finish ; pürüzlü=rough texture
+ana_renk! | Ana renk | renk | siyah=black:#17120f ; beyaz=white:#ecebe7 ; gri=grey:#8f979c ; lacivert=navy blue:#22304f ; mavi=blue:#3f73a8 ; yeşil=green:#4f7a4a ; haki=khaki:#7c7650 ; kahve=brown:#6a4427 ; bej=beige:#cdb58e ; kırmızı=red:#a5282a ; bordo=burgundy:#5f1f2b ; turuncu=orange:#cf7a2c ; sarı=yellow:#dcb63c ; pembe=pink:#d08ba0 ; mor=purple:#6a4a86 | | mainly {}
+ikinci_renk! | İkinci renk | renk | yok ; siyah=black:#17120f ; beyaz=white:#ecebe7 ; gri=grey:#8f979c ; lacivert=navy blue:#22304f ; mavi=blue:#3f73a8 ; yeşil=green:#4f7a4a ; kahve=brown:#6a4427 ; bej=beige:#cdb58e ; kırmızı=red:#a5282a ; sarı=yellow:#dcb63c ; altın=gold:#b98f3a ; gümüş=silver:#b9bdc1 | | {} accents
+desen | Desen | secim | yok=plain fabric ; çizgili=striped pattern ; kareli=checked pattern ; puantiyeli=polka dot pattern ; çiçekli=floral pattern ; işlemeli=embroidered details ; baskılı=printed graphic
+
+# aksesuar | Aksesuar
+sapka | Şapka | metin | headwear with its colour, or none | Koyu mavi bere | {}
+kemer | Kemer | metin | belt, or none | Kahverengi deri kemer | {}
+canta | Çanta | metin | bag, or none | Bez omuz çantası | {}
+taki | Takı | metin | jewellery, or none | Yok | {}
+eldiven | Eldiven | metin | gloves, or none | Yok | {}
+atki | Atkı | metin | scarf or tie, or none | Gri yün atkı | {}
+
+# durum | Durum
+giysi_durumu! | Giysinin durumu | secim | yeni=brand new ; kullanılmış=worn-in ; yıpranmış=worn-out and frayed ; kirli=dirty and stained ; ıslak=soaking wet

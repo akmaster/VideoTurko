@@ -1,209 +1,261 @@
-        <div class="auto-film-container" id="autoFilmContainer">
-          <div class="auto-film-header-card af-minimal-header">
-            <div class="af-top-bar">
-              <div class="film-title-input-group af-title-group">
-                <span class="af-title-icon" aria-hidden="true">🎬</span>
-                <input type="text" id="autoFilmTitle" class="studio-input af-title-input" value="Yıldızların Yolculuğu" placeholder="Film başlığı..." aria-label="Film Başlığı">
-              </div>
+          <!-- Film masası: solda sahneler, ortada görüntü ve şerit, sağda seçili sahne ve film ayarları (js/23_film_*.js) -->
+          <div id="autoFilmContainer">
+            <div class="masa film-masa" id="filmMasasi">
 
-              <div class="af-toggles-group">
-                <label class="af-pill-toggle" title="8GB+ kartlar için tek süreçte hızlı üretim">
-                  <input type="checkbox" id="autoFilmSingleProcess" checked>
-                  <span class="af-pill-dot"></span>
-                  <span>⚡ Turbo</span>
-                </label>
-                <label class="af-pill-toggle af-pill-gold" title="Her sahne sonrası önizleme için durur; onaylamadan sonrakine geçmez">
-                  <input type="checkbox" id="autoFilmApprovalMode">
-                  <span class="af-pill-dot"></span>
-                  <span>✋ Onaylı Mod</span>
-                </label>
-                <div class="auto-film-est-badge" id="autoFilmEstBadge">
-                  <span>3 Sahne • ~24.6 sn • ⚡ ~9 Dk</span>
+              <!-- Sol: sahne listesi -->
+              <div class="bolme film-sol">
+                <div class="bolme-bas">
+                  <input type="text" class="girdi girdi-baslik" id="autoFilmTitle" placeholder="Adsız film" aria-label="Film adı" maxlength="120" autocomplete="off">
+                  <button type="button" class="dugme dugme-sessiz dugme-simge" popovertarget="filmMenu" aria-label="Senaryo ve film işlemleri" title="Senaryo ve film işlemleri" aria-expanded="false"><svg class="ikon" aria-hidden="true"><use href="#ik-uc-nokta"></use></svg></button>
                 </div>
-              </div>
-            </div>
-
-            <div class="auto-film-char-row af-char-row">
-              <span class="af-char-icon" title="Sabit Karakter / Ortam Notu (AI çevirilerinde korunur)">🎭</span>
-              <input type="text" id="autoFilmCharacterNote" class="studio-input af-char-input" placeholder="Sabit karakter / stil notu (opsiyonel — örn: 30s man in dark coat, rainy Istanbul street, 35mm)">
-            </div>
-
-            <div class="auto-film-actions-row af-actions-row">
-              <div class="actions-left">
-                <button type="button" class="btn-tool af-btn-subtle" id="btnAutoFilmAddScene">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  <span>Sahne</span>
-                </button>
-                <button type="button" class="btn-tool btn-tool-ai-enhance" id="btnAutoFilmAiWriter" title="Kısa Türkçe hikâyenizden Qwen 2.5 7B ile çok sahneli senaryo üretir">
-                  <span>✨ AI Senaryo Yaz</span>
-                </button>
-                <button type="button" class="btn-tool btn-tool-ai-film" id="btnAutoFilmBatchEnhance" title="Tüm sahnelerdeki Türkçe metinleri sırayla İngilizceye çevirir">
-                  <span>🌐 Tümünü Çevir</span>
-                </button>
-                <span class="af-divider" aria-hidden="true"></span>
-                <button type="button" class="btn-tool af-btn-ghost" id="btnAutoFilmImport" title="Hazır JSON veya çok sahneli senaryo yapıştır">
-                  <span>📋 Yapıştır</span>
-                </button>
-                <button type="button" class="btn-tool af-btn-ghost" id="btnAutoFilmSample" title="Örnek 3 sahneli senaryo yükle">
-                  <span>💡 Örnek</span>
-                </button>
-                <button type="button" class="btn-tool btn-tool-danger af-btn-ghost" id="btnAutoFilmClear" title="Tüm sahneleri temizle">
-                  <span>Temizle</span>
-                </button>
-              </div>
-              <div class="actions-right">
-                <button type="button" class="btn-primary-generate btn-film-start" id="btnAutoFilmStart">
-                  <span class="btn-spinner" id="autoFilmSpinner" style="display: none;"></span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                  <span>Filmi Üret</span>
-                </button>
-                <button type="button" class="btn-tool btn-tool-danger" id="btnAutoFilmCancel" style="display: none;">
-                  <span>⛔ Durdur</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Canlı Film İlerleme Paneli (Üretim Sırasında Görünür - 2026 Bento Dual Cockpit) -->
-          <div class="auto-film-progress-box" id="autoFilmProgressBox" style="display: none;">
-            <div class="film-cockpit-header">
-              <div class="film-cockpit-main">
-                <div class="film-cockpit-title-row">
-                  <span class="film-live-pill" id="filmLivePill">🎬 Üretiliyor</span>
-                  <div class="film-title-wrap">
-                    <h4 class="film-progress-text" id="filmProgressText">Sahne 1/3 hazırlanıyor...</h4>
-                    <span class="film-live-step-info" id="filmLiveStepInfo">Adım: 0/6</span>
-                  </div>
+                <div class="menu" id="filmMenu" popover aria-label="Senaryo ve film işlemleri">
+                  <button type="button" class="menu-oge" id="btnAutoFilmAiWriter" title="Hikâyenizi sahnelere böler, istemlerini yazar."><svg class="ikon" aria-hidden="true"><use href="#ik-yazi"></use></svg>Senaryoyu yaz</button>
+                  <button type="button" class="menu-oge" id="btnAutoFilmImport" title="Başka bir yapay zekânın yazdığı senaryoyu sahnelere ayırır."><svg class="ikon" aria-hidden="true"><use href="#ik-yapistir"></use></svg>Senaryo yapıştır</button>
+                  <button type="button" class="menu-oge" id="btnAutoFilmSample"><svg class="ikon" aria-hidden="true"><use href="#ik-film"></use></svg>Örnek senaryo</button>
+                  <button type="button" class="menu-oge" id="btnAutoFilmBatchEnhance" title="Bütün istemleri sırayla İngilizceye çevirir."><svg class="ikon" aria-hidden="true"><use href="#ik-ceviri"></use></svg>Sahneleri çevir</button>
+                  <button type="button" class="menu-oge" id="btnFilmOzeti"><svg class="ikon" aria-hidden="true"><use href="#ik-liste"></use></svg>Senaryo özeti</button>
+                  <div class="menu-ayrac" role="separator"></div>
+                  <button type="button" class="menu-oge" id="btnYeniFilm"><svg class="ikon" aria-hidden="true"><use href="#ik-ekle"></use></svg>Yeni film</button>
+                  <button type="button" class="menu-oge" id="btnSonFilmler"><svg class="ikon" aria-hidden="true"><use href="#ik-klasor"></use></svg>Son filmler</button>
+                  <div class="menu-ayrac" role="separator"></div>
+                  <button type="button" class="menu-oge" id="btnAutoFilmClear"><svg class="ikon" aria-hidden="true"><use href="#ik-sil"></use></svg>Sahneleri temizle</button>
                 </div>
-              </div>
-              <div class="film-cockpit-badges">
-                <span class="film-tele-pill eta-pill" id="filmEtaBadge">⏳ ETA: Hesaplanıyor...</span>
-                <div class="film-pct-badge" id="filmPctBadge">
-                  <span class="pct-num" id="filmOverallPctNum">0</span><span class="pct-sym">%</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Film progress: whole film + active scene -->
-            <div class="dual-progress-cockpit film-dual-cockpit" id="filmDualCockpit">
-              <div class="dual-bar-item dual-bar-overall film-bar-overall">
-                <div class="dual-bar-meta">
-                  <div class="dual-bar-title-wrap">
-                    <span class="dual-bar-tag tag-overall">Film</span>
-                    <span class="dual-bar-info" id="filmOverallInfo">Sahne 1/3 • Hazırlık</span>
-                  </div>
-                  <div class="dual-bar-metrics">
-                    <strong class="dual-bar-pct" id="filmOverallPct">0%</strong>
-                    <span class="dual-bar-eta" id="filmOverallEta">ETA: --:--</span>
-                  </div>
-                </div>
-                <div class="dual-bar-track">
-                  <div class="dual-bar-fill fill-overall" id="filmOverallFill" style="width: 0%;"></div>
-                </div>
-                <!-- Scene pipeline badges -->
-                <div class="film-pipeline-tracker" id="filmPipelineTracker"></div>
-              </div>
-
-              <div class="dual-bar-item dual-bar-step film-bar-step">
-                <div class="dual-bar-meta">
-                  <div class="dual-bar-title-wrap">
-                    <span class="dual-bar-tag tag-step">Aktif sahne</span>
-                    <span class="dual-bar-info" id="filmStepInfo">Hazırlanıyor...</span>
-                  </div>
-                  <div class="dual-bar-metrics">
-                    <strong class="dual-bar-pct highlight-step" id="filmStepPct">0%</strong>
-                    <span class="dual-bar-speed" id="filmStepSpeed">-- s/adım</span>
-                  </div>
-                </div>
-                <div class="dual-bar-track">
-                  <div class="dual-bar-fill fill-step" id="filmStepProgressFill" style="width: 0%;"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Sahne Onay Kokpiti (Approval Cockpit - Video Önizlemeli ve Yeniden Çekim Destekli) -->
-            <div class="auto-film-approval-cockpit" id="autoFilmApprovalCockpit" style="display: none;">
-              <div class="approval-cockpit-header">
-                <div class="approval-badge-wrap">
-                  <span class="approval-badge">✋ Onayınız Bekleniyor</span>
-                  <span class="approval-scene-title" id="approvalSceneTitle">Sahne 1 Hazır</span>
-                </div>
-                <div class="approval-meta-info" id="approvalMetaInfo">209 Kare • ~8.7 sn</div>
-              </div>
-
-              <div class="approval-content-grid">
-                <!-- Sol: Video Önizleme Oynatıcısı -->
-                <div class="approval-video-wrap">
-                  <video id="approvalVideoPlayer" class="approval-video" controls loop playsinline></video>
-                </div>
-
-                <!-- Sağ: İnceleme Notu, İstem Revizyonu ve Aksiyon Butonları -->
-                <div class="approval-actions-panel">
-                  <p class="approval-desc">
-                    Sahneyi oynatıp gözle inceleyin. Görsel kalite ve hareket istediğiniz gibiyse onaylayıp sonraki sahneye geçebilir, beğenmezseniz <strong>eski çıktıyı silerek aynı sahneyi yeniden üretebilirsiniz</strong>.
-                  </p>
-
-                  <div class="approval-prompt-box">
-                    <div class="approval-prompt-header">
-                      <label for="approvalPromptInput" class="approval-label">İstem Metnini Revize Et (Opsiyonel):</label>
-                      <button type="button" class="btn-tool btn-tool-ai-enhance btn-tool-scene-ai" id="btnApprovalAiEnhance" title="Türkçe revizyon notunuzu Qwen 2.5 7B ile İngilizceye çevirir">
-                        <span id="btnApprovalAiEnhanceText">✨ Revizeyi AI ile Çevir</span>
-                      </button>
+                <div class="bolme-govde" id="filmSolGovde">
+                  <ol class="sahneler" id="autoFilmScenesList" aria-label="Sahneler"></ol>
+                  <button type="button" class="satir sahne-ekle" id="btnAutoFilmAddScene" hidden><svg class="ikon" aria-hidden="true"><use href="#ik-ekle"></use></svg><span>Sahne ekle</span></button>
+                  <div class="bos film-bos" id="filmBos">
+                    <p>Henüz sahne yok. Sahne ekleyin ya da senaryo yapıştırın.</p>
+                    <div class="arac">
+                      <button type="button" class="dugme" id="btnFilmIlkSahne">Sahne ekle</button>
+                      <button type="button" class="dugme" id="btnFilmBosYapistir">Senaryo yapıştır</button>
+                      <button type="button" class="dugme" id="btnFilmBosYaz">Senaryoyu yaz</button>
                     </div>
-                    <textarea id="approvalPromptInput" class="studio-input approval-textarea" rows="3" placeholder="Yeniden çekerken promptu değiştirmek isterseniz buraya Türkçe veya İngilizce yazın..."></textarea>
+                  </div>
+                  <section class="film-son" id="filmSonlar" aria-labelledby="filmSonlarBaslik" hidden>
+                    <h3 class="bolum-baslik" id="filmSonlarBaslik">Son filmler</h3>
+                    <div class="liste" id="filmSonlarListe"></div>
+                  </section>
+                </div>
+                <div class="bolme-ayak film-ayak" id="filmAyak" hidden>
+                  <button type="button" class="dugme-ana dugme-buyuk dugme-tam" id="btnAutoFilmStart" hidden>Filmi üret</button>
+                  <button type="button" class="dugme-ana dugme-buyuk dugme-tam" id="btnAutoFilmResume" hidden>Devam et</button>
+                  <button type="button" class="dugme dugme-buyuk dugme-tam" id="btnAutoFilmCancel" hidden><svg class="ikon" aria-hidden="true"><use href="#ik-dur"></use></svg><span id="btnAutoFilmCancelText">Durdur</span></button>
+                  <p class="eylem-alt" id="filmAyakNotu"></p>
+                  <div class="eylem-alt film-baska" id="filmBaska" hidden>
+                    <span id="filmBaskaMetni"></span>
+                    <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnFilmBaskaAc">Filmi aç</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Orta: görüntü ve film şeridi. data-durum: bos | cekim | hazir | hata -->
+              <div class="goruntu film-orta" id="filmGoruntu" data-durum="bos" data-tur="video">
+                <div class="goruntu-bas" id="filmGoruntuBas" hidden>
+                  <div class="bolutlu" role="group" aria-label="Ne izleniyor">
+                    <button type="button" id="filmIzleFilm" aria-pressed="false">Film</button>
+                    <button type="button" id="filmIzleSahne" aria-pressed="true">Sahne 1</button>
+                  </div>
+                  <span class="film-izlenen" id="filmIzlenen"></span>
+                  <span class="arac-bosluk"></span>
+                  <span class="etiket" id="filmIzlenenDenetim" hidden></span>
+                  <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnFilmPafta" title="Ani sıçrama ya da bozulma tek bakışta görülür." hidden>12 kare</button>
+                </div>
+                <div class="goruntu-sahne" data-tam-ekran>
+                  <div class="kadraj-yer">
+                    <div class="kadraj" id="filmKadraj">
+                      <p class="kadraj-olcu" id="filmKadrajBaslik">Sahne 1</p>
+                      <p class="kadraj-not" id="filmKadrajNot">İstemi yazıp filmi üretin.</p>
+                    </div>
+                  </div>
+                  <section class="bekleme" aria-label="Çekimin durumu">
+                    <p class="bekleme-bas"><span class="plaka plaka-genis" data-durum="cekiliyor" id="filmBeklemeSahne"></span> <span id="filmBeklemeIs"></span></p>
+                    <p class="bekleme-kalan" id="filmBeklemeKalan"></p>
+                    <p class="bekleme-evre" id="filmBeklemeEvre"></p>
+                    <div class="bekleme-serit" id="filmBeklemeSerit" aria-hidden="true"></div>
+                    <div class="bekleme-ayak">
+                      <span id="filmBeklemeGecen"></span>
+                      <span id="filmBeklemeBitis"></span>
+                      <button type="button" class="dugme dugme-sessiz dugme-dar film-gunluk-dugme" data-film-gunluk>Günlüğü aç</button>
+                    </div>
+                  </section>
+                  <section class="bos goruntu-hata" id="filmHata" role="alert">
+                    <span class="plaka plaka-genis" data-durum="hata" id="filmHataBaslik"></span>
+                    <p id="filmHataMetni"></p>
+                    <p id="filmHataCozum"></p>
+                    <div class="arac">
+                      <button type="button" class="dugme" id="btnAutoFilmRetry"><svg class="ikon" aria-hidden="true"><use href="#ik-yenile"></use></svg>Yeniden dene</button>
+                      <button type="button" class="dugme dugme-sessiz" data-film-gunluk>Günlüğü aç</button>
+                    </div>
+                  </section>
+                  <div class="goruntu-medya"><div><video id="filmVideo" data-oynatici="filmCubuk" loop playsinline></video></div></div>
+                </div>
+                <div class="oynatici oynatici-seritli" id="filmCubuk"></div>
+                <div class="serit" id="filmSerit" role="group" aria-label="Film şeridi" hidden></div>
+                <div class="goruntu-eylem" id="filmEylem" hidden>
+                  <span class="y-2" id="filmOzetYazi"></span>
+                  <button type="button" class="dugme dugme-sessiz" id="btnFilmAsil" hidden>Asıl filme dön</button>
+                  <button type="button" class="dugme dugme-sessiz" id="btnFilmSirali" title="Hazır sahneleri baştan sona art arda oynatır." hidden><svg class="ikon" aria-hidden="true"><use href="#ik-oynat"></use></svg>Sırayla oynat</button>
+                  <span class="film-film-eylem" id="filmFilmEylem">
+                    <button type="button" class="dugme dugme-sessiz" id="btnFilmIyilestir" title="Netlik, boyut, gürültü ve renk.">İyileştir</button>
+                    <button type="button" class="dugme dugme-sessiz" id="btnFilmAkici" title="Ara kare ekler, hareket daha akıcı görünür.">Akıcılaştır</button>
+                    <button type="button" class="dugme dugme-sessiz" id="btnFilmDuzenle" title="Kesme, oran, hız ve ses.">Düzenle</button>
+                    <button type="button" class="dugme dugme-sessiz" id="btnFilmUretteAc" title="Filmi Üret alanındaki görüntüde açar.">Üret alanında aç</button>
+                    <a class="dugme" id="btnFilmIndir" href="#" download="film.mp4"><svg class="ikon" aria-hidden="true"><use href="#ik-indir"></use></svg>İndir</a>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Sağ: seçili sahne ve film ayarları -->
+              <div class="bolme film-sag" id="filmAyrinti">
+                <div class="bolme-bas sekme-bas">
+                  <div class="sekmeler" role="tablist" aria-label="Ayarlar">
+                    <button type="button" class="sekme" role="tab" aria-selected="true" id="filmSekmeSahne" aria-controls="filmPanelSahne">Sahne</button>
+                    <button type="button" class="sekme" role="tab" aria-selected="false" tabindex="-1" id="filmSekmeAyar" aria-controls="filmPanelAyar">Film ayarları</button>
+                  </div>
+                </div>
+
+                <div class="bolme-govde" id="filmPanelSahne" role="tabpanel" aria-labelledby="filmSekmeSahne">
+                  <div class="sahne-bas">
+                    <span id="filmSahnePlaka"></span>
+                    <input type="text" class="girdi girdi-baslik" id="filmSahneAdi" aria-label="Sahnenin adı" maxlength="80" autocomplete="off">
+                    <button type="button" class="dugme dugme-sessiz dugme-simge" id="btnFilmSahneMenu" popovertarget="filmSahneMenu" aria-label="Sahne işlemleri" title="Sahne işlemleri" aria-expanded="false"><svg class="ikon" aria-hidden="true"><use href="#ik-uc-nokta"></use></svg></button>
+                  </div>
+                  <div class="menu" id="filmSahneMenu" popover aria-label="Sahne işlemleri">
+                    <button type="button" class="menu-oge" data-sahne-is="ekle"><svg class="ikon" aria-hidden="true"><use href="#ik-ekle"></use></svg>Altına sahne ekle</button>
+                    <button type="button" class="menu-oge" data-sahne-is="one" title="Listede Alt ve yukarı ok"><svg class="ikon" aria-hidden="true"><use href="#ik-ok-yukari"></use></svg>Öne al</button>
+                    <button type="button" class="menu-oge" data-sahne-is="geri" title="Listede Alt ve aşağı ok"><svg class="ikon" aria-hidden="true"><use href="#ik-ok-asagi"></use></svg>Geriye al</button>
+                    <button type="button" class="menu-oge" data-sahne-is="indir"><svg class="ikon" aria-hidden="true"><use href="#ik-indir"></use></svg>Sahneyi indir</button>
+                    <div class="menu-ayrac" role="separator"></div>
+                    <button type="button" class="menu-oge" data-sahne-is="cikar"><svg class="ikon" aria-hidden="true"><use href="#ik-sil"></use></svg>Sahneyi çıkar</button>
                   </div>
 
-                  <div class="approval-btn-group">
-                    <button type="button" class="btn-primary-generate btn-approve-scene" id="btnApproveScene">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                      <span id="btnApproveSceneText">✅ Onayla ve Sıradaki Sahneye Geç</span>
-                    </button>
-                    <button type="button" class="btn-tool btn-retry-scene" id="btnRetryScene">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-                      <span>🔄 Beğenmedim, Sil ve Yeniden Çek</span>
-                    </button>
-                    <button type="button" class="btn-tool btn-tool-stitch-early" id="btnStitchEarly" title="Kalan sahneleri üretmeden, şu ana kadar onaylanan sahneleri birleştirip filmi bitirir">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg>
-                      <span>✂️ Buraya Kadarki Sahnelerle Filmi Bitir</span>
-                    </button>
+                  <div class="uyari" id="filmSahneUyari" hidden></div>
+
+                  <section class="bolum" id="filmBolumCekimler" aria-labelledby="filmCekimBaslik" hidden>
+                    <div class="bolum-bas"><h3 class="bolum-baslik" id="filmCekimBaslik">Çekimler</h3><span class="sayac" id="filmCekimSayisi"></span></div>
+                    <ol class="cekimler" id="filmCekimler"></ol>
+                    <p class="alan-ipucu" id="filmTekCekim" hidden>Tek çekim var. Yeniden çekerseniz bu da burada kalır.</p>
+                  </section>
+
+                  <section class="bolum">
+                    <div class="bolum-bas">
+                      <label class="bolum-baslik" for="filmSahneIstem">İstem</label>
+                      <span class="arac film-istem-arac">
+                        <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnFilmIstemGeri" title="Filmdeki isteme döner." hidden>Geri al</button>
+                        <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnFilmIstemCevir" title="İsteminizi İngilizceye çevirir, kamera ve ışık ayrıntısı ekler."><svg class="ikon" aria-hidden="true"><use href="#ik-ceviri"></use></svg>İngilizceye çevir</button>
+                      </span>
+                    </div>
+                    <textarea class="girdi film-istem" id="filmSahneIstem" rows="6" placeholder="Bu sahnede ne oluyor" maxlength="20000"></textarea>
+                  </section>
+
+                  <section class="bolum" id="filmBolumTohum">
+                    <div class="bolum-bas"><h3 class="bolum-baslik">Tohum</h3><span class="bolum-deger" id="filmTohumYazi"></span></div>
+                    <div class="bolutlu" role="group" aria-label="Tohum" id="filmTohumSecimi">
+                      <button type="button" data-tohum="yeni" title="Aynı istemle farklı bir çekim verir.">Yeni tohum</button>
+                      <button type="button" data-tohum="ayni" title="Aynı istem ve aynı tohum aynı görüntüyü verir.">Aynı tohum</button>
+                      <button type="button" data-tohum="elle">Elle gir</button>
+                    </div>
+                    <input type="text" inputmode="numeric" class="girdi film-tohum" id="filmTohumElle" aria-label="Tohum" placeholder="1834420211" maxlength="10" autocomplete="off" hidden>
+                  </section>
+
+                  <section class="bolum" id="filmBolumSure">
+                    <div class="bolum-bas"><label class="bolum-baslik" for="filmSahneSure">Süre</label><span class="bolum-deger" id="filmSureYazi"></span></div>
+                    <input type="range" id="filmSahneSure" min="0" max="11" step="1">
+                  </section>
+
+                  <section class="bolum" id="filmBolumGecis">
+                    <div class="bolum-bas"><h3 class="bolum-baslik">Geçiş</h3></div>
+                    <div class="bolutlu" role="group" aria-label="Önceki sahneden geçiş" id="filmGecisSecimi">
+                      <button type="button" data-gecis="zincir" title="Sahne, öncekinin son karesinden devam eder."><svg class="ikon" aria-hidden="true"><use href="#ik-gecis-zincir"></use></svg>Zincir</button>
+                      <button type="button" data-gecis="kesme" title="Sahne yeni bir görüntüyle doğrudan başlar."><svg class="ikon" aria-hidden="true"><use href="#ik-gecis-kesme"></use></svg>Kesme</button>
+                      <button type="button" data-gecis="erime" title="Önceki sahne silinirken yeni sahne belirir. Film her erimede 0,75 sn kısalır."><svg class="ikon" aria-hidden="true"><use href="#ik-gecis-erime"></use></svg>Erime</button>
+                    </div>
+                  </section>
+
+                  <section class="bolum" id="filmBolumKare">
+                    <div class="bolum-bas">
+                      <h3 class="bolum-baslik" id="filmKareBaslik">İlk kare</h3>
+                      <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnFilmKareYapistir"><svg class="ikon" aria-hidden="true"><use href="#ik-yapistir"></use></svg>Yapıştır</button>
+                    </div>
+                    <div class="film-kare-yeri">
+                      <div class="yukleme vt-paste-zone film-kare" id="filmKareYuva" role="button" tabindex="0" aria-label="İlk kare seç">
+                        <input type="file" id="filmKareDosya" accept="image/png,image/jpeg,image/webp" hidden>
+                        <span id="filmKareBos">Sürükleyin ya da seçin <small>Sahne bu görüntüden başlar. İsteğe bağlı.</small></span>
+                        <img id="filmKareGorsel" alt="İlk kare" hidden>
+                      </div>
+                      <button type="button" class="dugme dugme-simge dugme-dar film-kare-cikar" id="btnFilmKareCikar" aria-label="İlk kareyi çıkar" title="İlk kareyi çıkar" hidden><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
+                    </div>
+                  </section>
+                </div>
+
+                <div class="bolme-govde" id="filmPanelAyar" role="tabpanel" aria-labelledby="filmSekmeAyar" hidden>
+                  <section class="bolum">
+                    <div class="alan">
+                      <label class="alan-etiket" for="autoFilmCharacterNote">Bütün sahneler için not</label>
+                      <textarea class="girdi" id="autoFilmCharacterNote" rows="3" placeholder="30 yaşlarında, koyu paltolu adam; yağmurlu İstanbul"></textarea>
+                      <p class="alan-ipucu">Çeviride her sahneye eklenir.</p>
+                    </div>
+                  </section>
+                  <section class="bolum">
+                    <label class="anahtar"><span>Ses düzeyini eşitle<small>Sahneler arasındaki ses farkını azaltır; sessiz sahneler yapay olarak yükseltilmez.</small></span><input type="checkbox" id="filmSesEsitle" checked></label>
+                    <label class="anahtar"><span>Her sahneden sonra onay iste<small>Sahne bitince durur, onaylamadan sıradakine geçmez.</small></span><input type="checkbox" id="autoFilmApprovalMode"></label>
+                    <label class="anahtar"><span>Değişmeyen sahneleri yeniden çekme<small>Kapatırsanız bütün sahneler baştan çekilir.</small></span><input type="checkbox" id="filmOnbellek" checked></label>
+                    <label class="anahtar" id="filmTekAsamaSatiri" hidden><span>Tek aşamada üret<small>Daha hızlıdır. Ekran kartı belleği yetmezse kapatın.</small></span><input type="checkbox" id="autoFilmSingleProcess" checked></label>
+                  </section>
+                  <section class="bolum">
+                    <div class="alan-yan">
+                      <div class="alan">
+                        <label class="alan-etiket" for="filmBoyut">Boyut</label>
+                        <select class="secim" id="filmBoyut">
+                          <option value="640x384">Yatay 640x384</option>
+                          <option value="384x640">Dikey 384x640</option>
+                          <option value="832x480">Yatay 832x480</option>
+                          <option value="896x512">Yatay 896x512</option>
+                          <option value="704x544">Yatay 704x544</option>
+                        </select>
+                      </div>
+                      <div class="alan">
+                        <label class="alan-etiket" for="filmHiz">Kare hızı</label>
+                        <select class="secim" id="filmHiz">
+                          <option value="24">24 fps</option>
+                          <option value="30">30 fps</option>
+                          <option value="60">60 fps</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p class="alan-ipucu film-ayar-notu" id="filmBoyutNotu" hidden></p>
+                  </section>
+                  <section class="bolum" id="filmSurumler" hidden>
+                    <div class="bolum-bas"><h3 class="bolum-baslik">Sürümler</h3><button type="button" class="dugme dugme-sessiz dugme-dar" id="btnYenidenBirlestir" title="Sahneler yeniden çekilmez; ses eşitleme ve erime uygulanır.">Yeniden birleştir</button></div>
+                    <ol class="liste film-surumler" id="filmSurumListe"></ol>
+                  </section>
+                  <section class="bolum" id="filmSesRaporu" hidden>
+                    <details class="katlanir">
+                      <summary>Ses düzeyi <small id="filmSesOzet"></small></summary>
+                      <div id="filmSesTablo"></div>
+                    </details>
+                  </section>
+                </div>
+
+                <!-- Karar yeri: hazır sahnede yeniden çek, onay bekleyende onayla -->
+                <div class="bolme-ayak" id="filmSahneAyak" hidden>
+                  <div id="filmKapsamYeri" hidden>
+                    <div class="secenekler" role="radiogroup" aria-label="Neler yeniden çekilsin" id="filmKapsam">
+                      <label class="kutu"><input type="radio" name="filmKapsam" value="yalniz" checked><span>Yalnız bu sahne</span></label>
+                      <label class="kutu"><input type="radio" name="filmKapsam" value="bagli"><span>Bu sahne ve ona bağlı sahneler</span></label>
+                      <label class="kutu"><input type="radio" name="filmKapsam" value="uc_kilitli"><span>Sonunu sonraki sahneye bağla</span></label>
+                    </div>
+                    <p class="alan-ipucu" id="filmKapsamNotu"></p>
+                  </div>
+                  <div class="karar" id="filmKarar">
+                    <button type="button" class="dugme dugme-buyuk dugme-acik" id="btnApproveScene" hidden><span id="btnApproveSceneText">Onayla</span></button>
+                    <button type="button" class="dugme-ana dugme-buyuk" id="btnRetryScene"><svg class="ikon" aria-hidden="true"><use href="#ik-yeniden-cek"></use></svg><span id="btnRetrySceneText">Yeniden çek</span></button>
+                  </div>
+                  <div class="eylem-alt">
+                    <span id="filmYenidenNotu"></span>
+                    <button type="button" class="dugme dugme-sessiz dugme-dar" id="btnStitchEarly" hidden>Filmi burada bitir</button>
                   </div>
                 </div>
               </div>
             </div>
-
-            <!-- Detaylı Teşhis ve Hata Kartı (Hata Durumunda Görünür) -->
-            <div class="auto-film-error-card" id="autoFilmErrorCard" style="display: none;">
-              <div class="error-card-header">
-                <span class="error-icon">⚠️</span>
-                <strong id="autoFilmErrorTitle">Ekran Kartı Belleği (VRAM) Yetersizliği</strong>
-              </div>
-              <p class="error-desc" id="autoFilmErrorDesc">Açıklama yükleniyor...</p>
-              <div class="error-solution-box" id="autoFilmErrorSolution">
-                <strong class="solution-heading">💡 Çözüm ve Kurtarma:</strong>
-                <p class="solution-text" id="autoFilmErrorFix">Çözüm önerisi yükleniyor...</p>
-                <button type="button" class="btn-primary" id="btnAutoFilmRetry" style="display: none; margin-top: 10px;">🔄 Tekrar Üret ve Devam Et</button>
-              </div>
-            </div>
-
-            <!-- Canlı Log Terminali -->
-            <div class="film-log-section">
-              <div class="film-log-header">
-                <div class="film-log-title-wrap">
-                  <span class="film-log-icon">📟</span>
-                  <span class="film-log-title">Canlı Çıkarım Logları & Telemetri</span>
-                </div>
-                <button type="button" class="btn-tool" id="btnToggleFilmLogs">
-                  <span>Logları Gizle/Göster</span>
-                </button>
-              </div>
-              <div class="auto-film-terminal-box" id="autoFilmTerminalBox">
-                <pre class="auto-film-terminal-output" id="autoFilmTerminalOutput">Loglar bekleniyor...</pre>
-              </div>
-            </div>
           </div>
-
-          <!-- Sahne Kartları Listesi -->
-          <div class="auto-film-scenes-list" id="autoFilmScenesList">
-            <!-- JS ile dinamik üretilir -->
-          </div>
-        </div>

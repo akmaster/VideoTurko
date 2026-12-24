@@ -1,268 +1,91 @@
-/* VideoTurko Studio — Günlük kartı ve çift ilerleme çubuğu
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* Terminal Card (2026 Cyberpunk Live Monitor & Loader) */
-.terminal-card {
-  background: #040508;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-lg);
+/* VideoTurko Studio: günlük. Kapalı gelir; başlık satırında son cümle görünür. */
+
+.gunluk {
+  flex: none;
+  border-top: 1px solid var(--dikis);
+  background: var(--panel);
+}
+
+.gunluk > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--a-3);
+  min-height: 34px;
+  padding: 0 var(--a-3);
+  color: var(--yazi-2);
+  font: 500 var(--y-13);
+  list-style: none;
+}
+
+.gunluk > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gunluk > summary::before {
+  content: "";
+  flex: none;
+  border: 4px solid transparent;
+  border-right: 0;
+  border-left: 5px solid var(--yazi-3);
+  transition: rotate var(--sure) var(--egri);
+}
+
+.gunluk[open] > summary::before {
+  rotate: 90deg;
+}
+
+.gunluk > summary:hover {
+  color: var(--yazi);
+}
+
+.gunluk > summary small {
   overflow: hidden;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
-  position: relative;
-  transition: all 0.25s ease;
+  color: var(--yazi-3);
+  font: var(--y-12);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.terminal-card:hover {
-  border-color: rgba(255, 255, 255, 0.14);
+
+.gunluk[open] > summary small {
+  visibility: hidden;
 }
-.terminal-header {
+
+.gunluk-arac {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: rgba(255, 255, 255, 0.025);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-.terminal-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-}
-
-.terminal-caption {
-  color: var(--text-main);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.terminal-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.autoscroll-label {
-  font-size: 10px;
-  color: var(--text-dim);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  user-select: none;
-}
-.log-mode-group {
-  display: inline-flex;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  padding: 2px;
-  gap: 3px;
-  margin-right: 6px;
-}
-.btn-term {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
-  color: var(--text-muted);
-  font-size: 10px;
-  padding: 4px 9px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.btn-term:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.18);
-}
-.btn-term.active {
-  background: rgba(16, 185, 129, 0.16);
-  border-color: var(--accent-cyan);
-  color: var(--accent-cyan);
-  font-weight: 600;
-  box-shadow: none;
-}
-.btn-term-expand svg {
-  transition: transform 0.2s ease;
-}
-.btn-term-expand.expanded svg {
-  transform: rotate(180deg);
-}
-
-/* 2026 Modern Canlı Yükleme & Durum Göstergesi (Live Loader HUD) */
-/* Holografik Dönen Kuantum Reaktör Loader */
-
-/* 2026 Modern Çift İlerleme Çubuğu Kokpiti (Dual Progress Cockpit) */
-.dual-progress-cockpit {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  margin-top: 6px;
-  margin-bottom: 2px;
-}
-
-.dual-bar-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: rgba(15, 23, 42, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 8px;
-  padding: 9px 12px;
-  backdrop-filter: blur(8px);
-  transition: all 0.3s ease;
-}
-
-.dual-bar-item:hover {
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.dual-bar-item.dual-bar-overall {
-  border-left: 3px solid var(--accent-cyan);
-}
-
-.dual-bar-item.dual-bar-step {
-  border-left: 3px solid #cfd3da;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.dual-bar-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   flex-wrap: wrap;
-}
-
-.dual-bar-title-wrap {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: var(--a-1) var(--a-4);
+  padding: 0 var(--a-3) var(--a-2);
 }
 
-.dual-bar-tag {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  padding: 2px 7px;
-  border-radius: 4px;
-  text-transform: uppercase;
-  font-family: var(--font-mono, monospace);
+.gunluk-arac .dugme + .dugme {
+  margin-left: -12px;
 }
 
-.tag-overall {
-  background: rgba(16, 185, 129, 0.12);
-  color: var(--accent-cyan);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-}
-
-.tag-step {
-  background: rgba(255, 255, 255, 0.075);
-  color: #e8eaee;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.dual-bar-info {
-  font-size: 11px;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.dual-bar-metrics {
-  display: flex;
+.gunluk-arac .kutu {
   align-items: center;
-  gap: 8px;
+  color: var(--yazi-2);
 }
 
-.dual-bar-pct {
-  font-family: var(--font-mono, monospace);
-  font-size: 13px;
-  font-weight: 800;
-  color: #fff;
+.gunluk-arac .kutu > input {
+  margin-top: 0;
 }
 
-.dual-bar-pct.highlight-step {
-  color: #e8eaee;
-  text-shadow: none;
-}
-
-.dual-bar-eta, .dual-bar-speed {
-  font-size: 10px;
-  font-family: var(--font-mono, monospace);
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.dual-bar-eta {
-  color: var(--accent-cyan);
-}
-
-.dual-bar-speed {
-  color: #34d399;
-}
-
-/* Dual Tracks & Fills */
-.dual-bar-track {
-  width: 100%;
-  height: 7px;
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 4px;
-  overflow: hidden;
-  position: relative;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-}
-
-.dual-bar-fill {
-  height: 100%;
-  border-radius: 3px;
-  position: relative;
-  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.fill-overall {
-  background: #10b981;
-  box-shadow: none;
-}
-
-.fill-step {
-  background: #cfd3da;
-  box-shadow: none;
-}
-
-.terminal-body {
-  padding: 12px 16px;
-  font-family: "JetBrains Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
-  font-size: 11px;
-  line-height: 1.6;
-  color: #cfd3da;
-  max-height: 240px;
-  overflow-y: auto;
+.gunluk-govde {
+  height: 168px;
+  padding: 10px var(--a-3);
+  overflow: auto;
+  background: var(--oluk);
+  color: var(--yazi-2);
+  font-family: var(--aile-gunluk);
+  font-size: 12px;
+  line-height: 18px;
+  overscroll-behavior: contain;
   white-space: pre-wrap;
-  word-break: break-all;
-  background: #080a0e;
-  transition: max-height 0.3s ease;
+  overflow-wrap: anywhere;
 }
-.terminal-body.expanded {
-  max-height: 480px;
-}
-.terminal-body::-webkit-scrollbar {
-  width: 6px;
-}
-.terminal-body::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.3);
-}
-.terminal-body::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.2);
-  border-radius: 3px;
-}
-.terminal-body::-webkit-scrollbar-thumb:hover {
-  background: var(--accent-cyan);
-}
-.log-info { color: var(--accent-cyan); }
 
+.gunluk-govde.expanded {
+  height: 52vh;
+}

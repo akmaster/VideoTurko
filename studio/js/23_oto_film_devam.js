@@ -1,62 +1,105 @@
-// VideoTurko Studio — Otomatik Film "Tekrar Üret ve Devam Et" kurtarma butonu
-(() => {
-  'use strict';
+// VideoTurko Studio: 23j. Film açma (sayfa açılışı, son filmler, mini dizinin bölümü)
 
-  function getBtn() { return document.getElementById('btnAutoFilmRetry'); }
-
-  function bindFilmRetry() {
-    const btn = getBtn();
-    const card = document.getElementById('autoFilmErrorCard');
-    if (!btn || !card) return;
-
-    const syncVisibility = () => {
-      if (card.style.display !== 'none') btn.style.display = 'inline-flex';
+  // Sunucudaki filmin sahneleri ve ayarları masadaki taslak olur
+  function filmdenTaslak(cekimler) {
+    const a = cekimler.ayarlar || {};
+    return {
+      sahneler: cekimler.sahneler.map((x, i) => {
+        const s = filmSahneKur({ name: x.ad, frames: x.kare, baglanti: x.baglanti, prompt: x.istem }, i);
+        s.film_no = x.sahne;
+        if (x.ilk_kare) s.ilk_kare = { path: x.ilk_kare, url: x.ilk_kare_url };
+        return s;
+      }),
+      ayar: {
+        ad: cekimler.baslik || '',
+        en: a.genislik || FILM_AYAR_ILK.en,
+        boy: a.yukseklik || FILM_AYAR_ILK.boy,
+        fps: a.fps || FILM_FPS,
+        onay: !!a.onayli_mod,
+        ses: a.ses_esitle !== false,
+        onbellek: a.onbellek !== false,
+        tekAsama: a.tek_asama !== false,
+      },
     };
-    syncVisibility();
-    if (typeof MutationObserver === 'function') {
-      new MutationObserver(syncVisibility).observe(card, { attributes: true, attributeFilter: ['style'] });
-    }
-
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        let fid = (typeof state !== 'undefined' && state.activeFilmId) ? state.activeFilmId : '';
-        if (!fid) {
-          const stRes = await fetch('/api/film/status');
-          const st = await stRes.json();
-          if (st && st.film && st.film.film_id) fid = st.film.film_id;
-        }
-        if (!fid) {
-          alert('Devam ettirilecek film bulunamadı.');
-          return;
-        }
-        const res = await fetch('/api/film/resume', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ film_id: fid })
-        });
-        const data = await res.json();
-        if (data && data.success) {
-          card.style.display = 'none';
-          const startBtn = document.getElementById('btnAutoFilmStart');
-          const spinner = document.getElementById('autoFilmSpinner');
-          const cancelBtn = document.getElementById('btnAutoFilmCancel');
-          if (startBtn) startBtn.disabled = true;
-          if (spinner) spinner.style.display = 'inline-block';
-          if (cancelBtn) cancelBtn.style.display = 'inline-flex';
-          if (typeof state !== 'undefined') state.activeFilmId = fid;
-          if (typeof appendLog === 'function') appendLog(`[Film] ${data.message || 'Kaldığı yerden devam ediyor...'}`, 'info');
-          if (typeof startFilmPolling === 'function') startFilmPolling(fid);
-        } else {
-          alert((data && data.error) || 'Devam ettirilemedi.');
-        }
-      } catch (err) {
-        alert('Devam ettirme isteği başarısız: ' + err.message);
-      } finally {
-        btn.disabled = false;
-      }
-    });
   }
 
-  document.addEventListener('DOMContentLoaded', bindFilmRetry);
-})();
+  // sahneler, baslik: film sunucudan henüz okunamıyorsa (yeni başladı) gösterilecek hâl
+  async function filmAc(id, { sahneler = null, baslik = '' } = {}) {
+    const onceki = state.autoFilmScenes.length && filmMasa.id !== id && (!filmMasa.id || filmUretimGerekli()) ? filmTaslagiAl() : null;
+    const kimlik = encodeURIComponent(id);
+    let data = null;
+    let cekimler = null;
+    try {
+      [data, cekimler] = await Promise.all([filmIste(`/api/film/status?film_id=${kimlik}`), filmIste(`/api/film/takes?film_id=${kimlik}`)]);
+    } catch (e) {
+      if (!sahneler) { vtBildir(e.message, 'dikkat'); return; }
+    }
+    const taslak = cekimler ? filmdenTaslak(cekimler) : {
+      sahneler: sahneler.map((s, i) => Object.assign(filmSahneKur({ ...s, frames: s.frames || 192, baglanti: s.baglanti || 'kesme' }, i), { film_no: i + 1 })),
+      ayar: { ad: baslik },
+    };
+    filmTaslagiKoy({ ...taslak, not: el.autoFilmCharacterNote ? el.autoFilmCharacterNote.value : '', id });
+    Object.assign(filmMasa, { film: data && data.film, etkin: !!(data && data.is_active), cekimler, sekme: 'sahne' });
+    if (!data || data.is_active) {
+      filmCalisan.takip = true;
+      await filmIzlemeyeBasla(id);
+    } else {
+      filmAcilaniGoster(data.film);
+    }
+    filmEkraniYaz();
+    if (onceki) vtBildir('Masadaki taslak saklandı.', 'bilgi', { sure: 12000, eylem: { metin: 'Önceki taslağa dön', calistir: () => filmTaslagaDon(onceki) } });
+  }
+
+  // Açılan filmde ilk görünen: karar bekleyen sonuç, hatalı sahne, yoksa filmin kendisi
+  function filmAcilaniGoster(film) {
+    if (!film) return;
+    filmTamamlanmayiBekle(film);
+    const r = film.son_islem;
+    const hatali = (film.sahneler || []).find(x => x.durum === 'hata');
+    if (r && r.sahne && ['korundu', 'hata', 'yarida_kaldi'].includes(r.sonuc) && r.tarih !== filmKapananSonuc()) {
+      filmSahneyeGec(filmSirasi(r.sahne), r.sonuc === 'korundu' ? (r.cekimler || {})[String(r.sahne)] || null : null);
+    } else if (hatali) {
+      filmSahneyeGec(filmSirasi(hatali.sahne));
+    } else if (film.video_url || film.durum === 'kismen_tamamlandi') {
+      filmMasa.izle = 'film';
+    }
+  }
+
+  // Masadaki filmin durumunu ve çekimlerini yeniden okur. Film silinmişse taslak filmsiz kalır.
+  async function filmiTazele() {
+    const id = filmMasa.id;
+    if (!id) return;
+    try {
+      const data = await filmIste(`/api/film/status?film_id=${encodeURIComponent(id)}`);
+      if (id !== filmMasa.id || !data.film) return;
+      Object.assign(filmMasa, { film: data.film, etkin: !!data.is_active });
+      await filmCekimleriAl();
+      if (data.is_active) {
+        filmCalisan.takip = true;
+        await filmIzlemeyeBasla(id);
+      } else {
+        filmAcilaniGoster(data.film);
+      }
+    } catch (e) {
+      if (e.kod === 404 && id === filmMasa.id) filmBagla(null);
+    }
+  }
+
+  // Sunucuda süren film varsa izlemeye başlar (başka sekmeden ya da mini diziden başlatılmış olabilir)
+  async function filmSureniBul() {
+    if (filmCalisan.id) return;
+    try {
+      const data = await filmIste('/api/film/status');
+      if (!data.is_active || !data.film || filmCalisan.id) return;
+      if (!state.autoFilmScenes.length) await filmAc(data.film.film_id);
+      else await filmIzlemeyeBasla(data.film.film_id);
+    } catch (e) { /* film yok */ }
+  }
+
+  async function filmAcilis() {
+    if (filmMasa.id) await filmiTazele();
+    await filmSureniBul();
+    if (!state.autoFilmScenes.length) filmSonlariAl();
+    filmEkraniYaz();
+    filmPlaniIste();
+  }

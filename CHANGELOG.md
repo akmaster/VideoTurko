@@ -2,6 +2,124 @@
 
 ## v0.1.4 (2026-11-29)
 
+### [v0.1.4] - CHG-144 | 2026-12-24 12:50 | [FEAT/FIX] Karakterin Giysisi Kıyafet Sayfasından, Doldurmada Nota Sadakat
+- **Tek kıyafet seçimi (`studio/sunucu/kutuphane_giyim.py`, `studio/js/31_kutuphane_giyim.js`):** İnsan karakterde giysi alanları kalktı. Karakter sade temel kıyafetle (gri tişört, gri pantolon, beyaz ayakkabı) çekilir ya da Kıyafet sayfasındaki kayıtlardan biri seçilir. Eski karakterlerin yazılmış giysileri "Önceden yazılmış giysiler" seçeneğiyle durur.
+- **Nottaki giysi:** Notta giysi geçiyorsa düğmesi görünür; giysi Kıyafet sayfasına kaydedilir ve karaktere seçilir. Eksik parçalar sade kıyafetten tamamlanır. Mini diziye karakterin seçili kıyafeti gider (`POST /api/library/outfit_from_note`).
+- **Kurallar ayrı dosyada (`studio/sunucu/kutuphane_uyum.py`):** `kutuphane_doldur.py` bölündü. Yeni genel kurallar: ülke belirtilmemişse köken Türk olur ve ad kökene göre en son sorulur; notta yoksa yara izi, 65 yaş üstünde boyalı saç, üniformaya mont, spor kıyafetine ipek, kazak ve fular eklenmez; ana ve ikinci renk parçalardan alınır; kışlık giyside kol uzundur.
+- **Nesne ve mekân:** Notun kendisi nesnenin tarifine girer ("çocuk" bisikleti yetişkin bisikleti çıkıyordu). Sözlükteki nesne kendi türü olur (cezve çaydanlık sayılıyordu). Doğa yerlerine notta olmayan yapı, eşya ve ikinci renk yazılmaz.
+- **Çekim stili örneği:** Gergin, gizemli ya da koyu stillerde örnek sahne gece sokağıdır; oyuncu uzaktan, başı görünecek biçimde istenir.
+- **Giydirilen fotoğraf kolay bulunur:** Kıyafet sayfası o kıyafeti giyen karakterlerin fotoğraflarını gösterir, tıklanınca karakter açılır. Giydirme bitince bildirimde "Fotoğrafı göster" düğmesi çıkar.
+- **"Crop" tanınır (`studio/kutuphane/sozcuk.txt`):** Normal atlet olarak yazılıyordu. 18 yaş altında tişörte döner.
+- **Listede olmayan giysi (`studio/sunucu/kutuphane_tek.py` `nottaki_yeniler`):** Sorulardan önce modele notta adı geçen parçalar bir kez sorulur. Listede yoksa en yakın sözcük seçilmez, notun kendi sözcüğü yazılır; notta geçmeyen ya da iç giyim olan yanıt sayılmaz.
+- **"Bütün üretimleri sil" eksik siliyordu (`studio/series_routes.py`, `series_cleanup.py`, `studio/sunucu/rota_galeri.py` `tek_uretimler`):** Doğrudan `runs/` altındaki videolar galeride kalıyor, dudak senkronu klasörü silinmiyordu. Artık onlar da silinir; `runs/yedek` durur. Açık dosya silmeyi yarıda kesmez, kaç üretimin kaldığı söylenir. Silinecek bir şey yoksa bu yazılır.
+- **Açılar teker teker çekilir (`studio/js/31_kutuphane_foto.js`, `studio/partials/karakter.html`):** Ana düğme yalnız seçili açıyı çeker. "Eksik açıları çek" ve "birden çek" ayrı düğmelerdir. Ana fotoğraf varsa öteki açılar ona bakılarak çekilir.
+- **Birebir çeviri (`studio/ceviri.py`):** "İngilizceye çevir" varsayılan olarak metni baştan yazıyordu. Artık "Birebir" ile başlar: yalnız Türkçe bölümler modele gider, İngilizce tarif, kayıt etiketi ve tırnaklı konuşma değişmez. Türkçe kalan yanıt yeniden sorulur.
+- **Manken giysi sayılmaz (`studio/sunucu/kutuphane_foto.py`):** Giydirmede mankenin beyaz yüzeyi kazak ve tayt gibi çıkıyordu. Kumaş yakın çekiminde manken istenmez; giydirme yalnız önden fotoğrafı örnek alır; mini dizide kıyafet fotoğrafının mankeni sahneye alınmaz.
+- **Testler:** `tests/test_kutuphane.py` 60, `tests/test_series_backend.py` 9 test, Windows'ta geçti. `tests/test_index_partials.py` içinde bir test, artık kullanılmayan `studio/partials/modal_karakter.html` durduğu için geçmiyor.
+- **Gerçek kartta denendi (RTX 3070 Ti, 8 GB):** 13 notun ilk turda 7'si, düzeltmelerden sonra 13'ü de nota uygun çıktı. Karaktere kayıtlı takım elbise giydirildi (386 sn): yüz aynı kaldı, ama duruş ve kadraj değişti, siyah ayakkabı kahverengi çıktı.
+- **Bilinen eksikler:** 45 yaşındaki karakter daha genç görünüyor. "Hızlı" yolda arkadan açı eksik kaldı ve "çapraz" yandan çıktı. Düzeltmeler aynı notlarla denendi, yeni notlarda ilk denemede başarı oranı ölçülmedi.
+
+### [v0.1.4] - CHG-143 | 2026-12-24 04:15 | [FEAT/UI] Karakter Alanı: Karakter, Kıyafet, Mekân, Nesne, Çekim Stili ve Karakter Sesi
+- **Yeni çalışma alanı (`studio/partials/karakter.html`, `studio/css/30_kutuphane.css`, `studio/js/31_kutuphane*.js`):** Üst çubukta "Karakter" (Alt+4; Montaj Alt+5, Galeri Alt+6). Önce tür ağacı seçilir (insan ya da hayvan, yaş grubu, cinsiyet; hayvanda cins), sonra o türe uyan alanlar açılır. Çocukta makyaj, sakal ve dövme alanı yoktur. Eski "yeni karakter" penceresinin yerini alır, eski karakterler listede durur.
+- **Alan listeleri (`studio/kutuphane/*.txt`):** Karakterde 111, kıyafette 29, mekânda 30, nesnede 15, çekim stilinde 16 alan. Seçenekler ve İngilizce karşılıkları metin dosyasından okunur.
+- **Kısa açıklamadan doldurma (`studio/sunucu/kutuphane_doldur.py`):** Bilgisayardaki dil modeli (`llama-server`) türü ve alanları doldurur. Kıyafet, renk, köken, duvar ve ses gibi yazılar `sozcuk.txt` listesinden kurulur, çelişen seçimler düzeltilir. Elle girilen alan kilitlenir, yeniden doldurunca değişmez.
+- **Tek düğmeyle fotoğraf (`studio/sunucu/kutuphane_foto.py`):** Karakterde beş, kıyafette üç, mekânda ve nesnede dört açı. "Hızlı" karakterin açılarını tek karede çekip ayırır, "Aynı kalsın" her açıyı ilk fotoğrafa bakarak çeker. Durdurulabilir, eksik açılar sonradan çekilir, tek açı yenilenir, kendi fotoğrafınız dosyadan, Ctrl+V ile ya da sürüklenerek konur.
+- **Kıyafet giydirme ve aktarma:** Kıyafet karaktere giydirilir. Kayıtlar Üret'e, filme (çekim stili, geri alınabilir) ve mini diziye (ses ve kıyafetiyle) aktarılır.
+- **Rotalar (`/api/library/*`):** `studio/sunucu/kutuphane.py`, `kutuphane_is.py`. Doldurma ve fotoğraf işi ekran kartı kilidine bağlıdır, "Hepsini durdur" kapsar. Kayıtlar `girdi/karakterler.json` ve `girdi/kutuphane.json` dosyalarındadır.
+- **Testler:** `tests/test_kutuphane.py` (45 test, sahte modelle).
+- **Gerçek kartta denendi (RTX 3070 Ti, 8 GB):** Doldurma insanda 21 sn, diğerlerinde 7-11 sn. "Hızlı" fotoğraf: insan 34 sn (dört açı), kedi 62 sn (dört açı), kıyafet 56 sn (üç açı), mekân 68 sn (dört açı). Tek karede bazen bir açı eksik kalır, o açı ayrıca çekilir.
+- **Giydirme düzeltildi ve gerçek kartta denendi:** İlk iki denemede yüz bozuldu ya da değişti. Artık modele kıyafetin yalnız üst kısmı verilir. Üçüncü denemede kişi ve yüz korundu, yağmurluk doğru giydirildi (yaklaşık 400 sn). "Aynı kalsın" ile arkadan ve tam boy da denendi, kişi ve kıyafet korundu; mekânın gece görünüşü aynı yeri gösterdi.
+- **Doldurma:** Uzun pantolona "diz" boyu, kazağa "kolsuz" yazılması düzeltildi (giydirmede kot pantolon şort çıkıyordu).
+- **Mekânda stadyum ve bakış açısı:** "Tribünden sahaya bakış, sahada futbolcular var" notu iç mekân ve tarihî yapı sayılıyordu, sahadaki oyuncular ile bakış açısı hiçbir alana yazılmıyordu. Tür listesine "Spor alanı" (stadyum, tribün, olimpik stadyum) ve "Spor salonu" eklendi. Yeni "Bakış ve kişiler" alanı notu olduğu gibi tarife koyar. Uygun nesne yoksa "Yok" yazılabilir. Gece görünüşünde gündüz ışığı, karşı ve ayrıntı görünüşünde ana bakış açısı artık tarife girmez.
+- **Tür nottan bulunur, yoksa eklenir (`studio/sunucu/kutuphane_tur.py`):** Mekân ve nesnede dil modeli önce yerin ya da nesnenin adını söyler, sonra bütün türlere birden bakar. Listede yoksa yeni tür uygun grubun altına eklenir, kayıt kaydedilince seçim listesinde çıkar ve sonraki notlarda tanınır. Nottaki sözcüklerin İngilizcesi hazır listelerden verilir ("pirinç pusula" buğday sanılıyordu). Yeni gruplar: Eğlence, Kamu ve tören, Bilim ve uzay, Eğlence alanı, Yapı alanı.
+- **Alanlar tek tek sorulur (`studio/sunucu/kutuphane_tek.py`):** Dil modeline her alan ayrı sorulur, her soru önceki yanıtları görür. Model olarak Z-Image ile gelen Qwen3-4B kullanılır, yoksa Qwen2.5-7B. Gerçek kartta aynı notlarla karşılaştırıldı: itfaiyeciye ipek fular ve kolye yerine kask ve iş eldiveni geldi. Süre değişmedi: mekân, kıyafet ve nesne 9-13 sn, insan 25 sn.
+- **Denenmedi:** Gerçek kartta kayıtlarla çok sahneli film.
+
+### [v0.1.4] - CHG-142 | 2026-12-24 02:44 | [FIX] Windows Denemesinde Çıkan Hatalar
+- **"Erime" geçişli film birleşmiyordu (`scripts/film_birlestir.py`):** FFmpeg'in 7.1 geliştirme sürümü (N-117714) `setpts` çıktısını değişken kare hızlı sayıyor, `xfade` de bunu reddediyordu. Her erime girdisi artık `fps` süzgeciyle bitiyor; aynı sürüm kaynağından derlenip denendi, FFmpeg 6.1 ve 9.0 ile de çalışıyor.
+- **FFmpeg hatasının nedeni gösterilir (`scripts/film_ses.py` `hata_ozeti`):** İleti eskiden çıktının son satırlarını (sonucu) gösteriyordu, artık ilk hata satırını (nedeni) gösterir.
+- **Dudak senkronunu durdurma (`mcp/musetalk_runner.py`):** İşi iptal eden ve bittiğini yazan iş parçacıkları aynı geçici dosyaya yazıyordu; bölüm "durduruldu" yerine "hata" görünebiliyordu. Geçici ad her yazımda farklı, `meta.json` değişikliği tek kilit altında.
+- **Kayıt sürerken "Dizi bulunamadı" (`studio/series_manager.py`, `series_cleanup.py`, `studio/sunucu/surec.py`):** Windows, dosya değiştirilirken gelen okumayı reddeder; okuma artık kısa süre bekleyip yineler (`sahne_onbellek.json_oku`).
+- **"İngilizceye çevir" 3 dakika asılı kalıp hata veriyordu (`studio/llm_bridge.py`):** Güncel llama-cli (b12716) yanıttan sonra klavyeden yeni soru bekliyor; Studio konsoldan açıldıysa bu bekleyiş 180 sn sonra hatayla bitiyordu. Artık tek yanıttan sonra kapanır (`-st`, kapalı stdin): RTX 3070 Ti'de çeviri 3-6 sn, üç sahnelik senaryo 6 sn.
+- **Çevrilen isteme açılış yazısı karışıyordu (`studio/llm_bridge.py` `_clean_llama_output`):** "Loading model...", komut listesi ve sistem isteminin başı çevirinin önüne eklenip video modeline gidiyordu (2026-12-23 18:24 filminin 1, 4 ve 5. sahneleri). Yalnız modelin yanıtı alınır; mini dizi çevirisinde kalan `[camera move]` yer tutucusu da silinir.
+- **Sığan replik için "sahneye sığmıyor" uyarısı (`studio/series_voice_state.py`, `series_voice_audio.py`):** Sayfa, üretilmiş satıra sabit bir pay ekliyor, seslendirme işi gerçek uzunluğu ölçüyordu; iş satırı sığdırsa da uyarı kalıyordu. İkisi artık aynı ölçüyü kullanır.
+- **Dosyası silinmiş görsel (`studio/js/00_arayuz.js`):** Listelerdeki küçük resmin yerinde kırık resim simgesi yerine boş kutu durur. Kapağı açılmayan video boş görünüyordu, artık ilk karesi görünür (`vtKapak`).
+- **Testler:** Dokuz yeni test. Tüm testler gerçek Windows'ta da çalıştırıldı (Python 3.13, PowerShell 5.1).
+- **Gerçek kartta denendi (RTX 3070 Ti, 8 GB):** Chatterbox sesi ve MuseTalk dudak senkronuyla 2 x 5 sn'lik bölüm 126 sn'de seslendirildi (-16,1 LUFS, tepe -2,3 dBFS, 240 kare).
+
+### [v0.1.4] - CHG-141 | 2026-12-24 02:20 | [FEAT/UI/FIX] Studio Baştan Tasarlandı, Altı Yeni Özellik ve Arka Uç Düzeltmeleri
+- **Yeni arayüz (`studio/index.html`, `studio/partials/`, `studio/css/`, `studio/js/`, `studio/series*.js`, `studio/series.css`):** Beş çalışma alanı (Üret, Film, Montaj, Galeri, Mini dizi) solda ayarlar, ortada görüntü, altta şerit düzenine geçti. Yazı tipi Radio Canada (`studio/yazi/`, OFL, ağ isteği yok); emoji yerine tek çizgi simge takımı; hata iletileri "ne oldu, ne yapmalı" biçiminde. 390-1920 px genişlik ve klavye desteklenir (Alt+1-5 alanlar, Esc pencere, oklar şerit).
+- **Tek sahneyi yeniden çekme (`scripts/film_*.py`, `scripts/sahne_*.py`, `studio/sunucu/film_yeniden.py`, `film_bilgi.py`, `film_durumu.py`):** Biten filmde bir sahne yeni, aynı ya da elle girilen tohumla yeniden çekilir (yalnız o sahne, ona bağlı sahnelerle ya da son karesi sonraki sahneye kilitli). Eski çekimler ve film sürümleri saklanır, istenen çekime ya da sürüme dönülür. Yarıda kesilen değişiklik kendiliğinden tamamlanır.
+- **Değişmeyen sahne yeniden üretilmez (`scripts/sahne_onbellek.py`):** İstem, tohum, kare sayısı, boyut, ilk ve son kare, motor ve model aynıysa hazır klip kullanılır; ekran üretimden önce kaç sahnenin çekileceğini söyler.
+- **Ses eşitleme ve gerçek erime (`scripts/film_birlestir.py`, `scripts/film_ses.py`):** Sahne sesleri -16 LUFS hedefine getirilir (tepe -1,5 dBTP), "erime" artık 0,75 sn'lik gerçek geçiştir, uzun filmde sesin görüntüden kayması giderildi. Montaj alanı da aynı çekirdeği kullanır.
+- **Karta göre hız ayarı (`scripts/hiz_olc.py`, `scripts/hiz_ayari.py`, `scripts/kart.ps1`, `scripts/uret.ps1`, `scripts/uret.sh`, `studio/sunucu/hiz_olcumu.py`):** "Kartı ölç" 192 karede varsayılanı ve adayları dener, görüntüyü kare kare karşılaştırır, seçimi kullanıcıya bırakır. Kalite ayarlarına (adım, cfg, çözünürlük, parçasız VAE) dokunmaz; ölçüm yapılmadıkça motor komutu bayt bayt eskisidir.
+- **Süre tahmini kendi kayıtlarından (`studio/sunucu/sure_*.py`, `GET /api/estimate*`):** Sabit dakikalar yerine bu bilgisayarda biten üretimler kullanılır; süren işte ve filmde kalan süre gösterilir.
+- **Mini dizide sabit ses ve dudak senkronu (`studio/series_voice*.py`, `series_speech.py`, `series_scenes.py`, `studio/sunucu/dizi_ses.py`, `scripts/ses_uret.py`, `mcp/musetalk_runner.py`):** Karaktere ses verilir, sahneye replik yazılır (sığıp sığmadığı görünür), bölüm seslendirilir; asıl görüntü ve ses saklanır. Chatterbox/MMS ve MuseTalk kuruluysa çalışır.
+- **Mini dizi düzeltmeleri:** "Hikâyeden dizi kur" çalışmıyordu (`story_tr`/`story`); istemi çevrilen bölüm filmine bağlanmıyordu; onayda beğenilen çekim bölüm yeniden üretilince kayboluyordu (`secilen_cekimleri_tasi`); İngilizce istemdeki Türkçe konuşma satırı çeviride siliniyordu; portre ve ilk kareler başka karakterin ya da bölümün dosyasının üstüne yazılabiliyordu; adı yalnız Türkçe harfte ayrılan karakterler (Gül, Göl) karışıyordu.
+- **Kuyruk, film ve kart (`studio/sunucu/mesgul.py`, `kuyruk.py`, `surec.py`):** Film sahneleri arasında kuyruktan ikinci iş başlamaz; ekran kartını kullanan her iş (video, film, görsel, ses, dil modeli, ölçüm) aynı kilide bağlıdır. "Hepsini durdur" hepsini kapsar. Okunamayan `queue.json`, `karakterler.json`, `sablonlar.json` artık boş listeyle ezilmez, kopyası saklanır.
+- **Arka plan yükü:** Boştaki sayfa dakikada 24 yerine 11, gizli sekme 2 istek atar; `/api/status` her soruda `nvidia-smi` ve Python açmaz (2 sn ve 10 dk saklanır).
+- **MCP (`mcp/videoturko_studio_mcp.py`):** 69 araç; yeni `film_takes`, `film_retake`, `film_take_select`. Studio kartı kullanırken MCP dudak senkronu başlamaz.
+- **Testler:** 15 yeni test dosyası (sahte motor, gerçek HTTP; GPU, model ve internet gerekmez), dosya haritası `studio/MODULLER.md`.
+- **Denenmedi:** Gerçek ekran kartında film üretimi, "Kartı ölç" ve gerçek MMS sesi. Bunlar yalnız sahte motor ve sahte modellerle denendi. (Tek video üretimi gerçek kartta çalıştı: 192 kare, 291 sn. Chatterbox ve MuseTalk denemesi CHG-142'de.)
+
+### [v0.1.4] - CHG-140 | 2026-12-23 08:40 | [FEAT/PROMPT] Mini Dizi Ajan Promptu Görsel Çapa ve Sıralama Kuralları
+- **Ajan Promptu (`studio/series_agent_prompt.js`, `docs/MINI_DIZI_AJAN_PROMPTU.md`):**
+  - Bölüm 4 `cast[].identity_en` içine hikâyeye uygun en az bir ayırt edici görsel çapa zorunluluğu ve `<=800` karakter sınırı notu eklendi.
+  - Bölüm 3 ve Bölüm 4'te `hero_prompt` / `end_prompt` için `[Kamera] -> [char_* verbatim identity_en + poz/eylem] -> [loc_*/prop_* verbatim identity_en + ışık/atmosfer]` sıralama kuralı ve `<=4000` karakter sınırı eklendi.
+  - Bölüm 7 JSON şeması örnek yer tutucuları yeni kurallarla hizalandı; yerel sansürsüz kullanım nedeniyle `ham / sansürsüz` seçeneği korundu.
+- **Önbellek (`studio/index.html`):** `series_agent_prompt.js` sürüm etiketi `20261223_0840` olarak güncellendi.
+
+### [v0.1.4] - CHG-139 | 2026-12-22 02:15 | [FEAT/PROMPT] Mini Dizi Ajan Promptu Tutarlılık, Diyalog ve Uzun Çıktı Kuralları
+- **Ajan Promptu (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
+  - 3. tura `Qwen-Image-Edit 2511` + kadro portresi hatırlatması, kart varsayımı (belirtilmezse 8 GB) ve uzun hikâyeyi bölümlere ayırma önerisi eklendi.
+  - Türkçe diyalog biçimi, art arda en fazla 2 `"zincir"` klip, klipler arası süreklilik ve çıktı öncesi sessiz kontrol kuralları eklendi.
+  - `"metin"` kliplerinde başlangıç karesi ifadesi yasaklandı; `baglanti` / `transition_note_tr` yönü ve son klip notu netleştirildi.
+- **Önbellek (`studio/index.html`):** `series_agent_prompt.js` sürüm etiketi yükseltildi.
+
+### [v0.1.4] - CHG-138 | 2026-12-21 13:29 | [FEAT/SERIES] Tam Dizi Temizleme, Güvenli Hard Reset ve CPU MP4 Önizleme
+- **Tam Dizi Silme (`studio/series_cleanup.py`, `studio/series_manager.py`, `studio/series_routes.py`, `studio/series.js`):** Bir mini dizi silindiğinde `runs/series/<series_id>/` ile birlikte bölümlere bağlı tüm `runs/film_jobs/<film_id>/` klasörleri (`film_id` + `film_ids`) silinir ve kaç film klasörü / kaç MB boşaltıldığı bildirilir.
+- **Güvenli Hard Reset (`POST /api/series/hard_reset`, `studio/series_scene_tools.js`):** Üst çubuğa **`🧹 Hard Reset`** butonu eklendi (`confirm` + `SIL` yazma onayı + aktif GPU işi engeli `409`). Yalnızca `runs/` altındaki üretilmiş dizi, film, klip, montaj ve önbellek dosyalarını temizler (`model/`, `engine/`, `girdi/` korunur).
+- **Canlı MP4 Önizleme (`GET /api/film/preview`, `studio/sunucu/rota_film.py`, `studio/js/23_oto_film_serit.js`):** Ham `.avi` (`mjpeg`+`pcm_s16le`) Chrome'da oynatılmadığı için ilk tıklamada CPU ile (~0.4 sn) `preview.mp4` üretip önbellekleyen uç nokta ve modal başlık/navigasyon sıralama düzeltmesi eklendi.
+- **Modülerlik & Test:** `series_cleanup.py` ayrılarak `series_manager.py` 700 satır sınırının altında tutuldu; `test_09_series_delete_cleans_film_jobs_and_hard_reset` dahil 31 test geçti (`OK`).
+
+### [v0.1.4] - CHG-137 | 2026-12-21 13:18 | [FEAT/UI] Canlı Film Şeridi (Live Dailies Strip) ve Ajan Denetim Düzeltmeleri
+- **Canlı Önizleme Backend (`studio/sunucu/rota_film.py`):**
+  - `_collect_completed_clips()` ile `GET /api/film/status` yanıtına `completed_clips` (`scene_no`, `video_url`, `thumb_url`, `size_mb`) eklendi. GPU kullanmaz.
+  - Ajan denetimi düzeltmeleri: `handle_get_film_status` içinde `_FILM_ID_RE` + `is_safe_subpath` path traversal koruması `film_durum.json` okuma/yazmadan **önce** alındı; göreli yollar `RUNS_DIR` üzerinden `urllib.parse.quote` ve `?v=<mtime_ns>_<size>` önbellek kırıcı ile üretildi.
+- **Canlı Önizleme Arayüzü (`studio/js/23_oto_film_serit.js`, `studio/css/28_film_serit.css`, `studio/js/23_oto_film.js`, `studio/style.css`, `studio/index.html`):**
+  - Üretim sürerken biten klipler için yatay kaydırılabilir sahne şeridi, `▶ Tümünü Sırayla Oynat` playlist modu ve kompakt video önizleme modalı (`◀ Önceki` / `Sonraki ▶` / klavye desteği) eklendi.
+  - Ajan denetimi düzeltmeleri: `23_oto_film.js` satır sınırı korundu (`1514` satır); `checkExistingFilmStatus()` içinde şerit yenileniyor; `scrollLeft` korunuyor; açık modal canlı poll/yeniden çekimde senkronlanıyor; `ArrowLeft`/`ArrowRight` `<video>` ve form alanlarında devre dışı bırakılıyor; tema uyumlu `var(--accent-emerald)` / `var(--bg-card)` değişkenleri kullanıldı.
+- **Mini Dizi Resume Sertleştirme (`studio/sunucu/surec.py`, `studio/series_manager.py`, `studio/series_routes.py`, `studio/series_scene_tools.js`, `scripts/otomatik_film.py`):**
+  - `_launch_film_job` içinde `film_id` doğrulaması ve eski `DUR`/signal temizliği; `durum_guncelle` içinde atomik `os.replace` yazma; `get_episode_render_progress` içinde aktif iş/sınır koruması; tüm `/api/series/*` dönüşlerinde `render_progress` korunumu; `runEpisodeRenderResume` sırasında iki render butonunun birlikte kilitlenmesi eklendi.
+- **Doğrulama:** `node -c` ve 42 test (`test_index_partials`, `test_otomatik_film`, `test_series_manager`, `test_series_backend`) geçti (`OK`).
+
+### [v0.1.4] - CHG-136 | 2026-12-21 12:40 | [FEAT/SERIES] Mini Dizi Kaldığı Yerden Devam Etme (Resume) Desteği
+- **Backend (`studio/series_manager.py`, `studio/series_routes.py`, `studio/sunucu/surec.py`):**
+  - `get_episode_render_progress()` ile her bölümün bağlı `runs/film_jobs/<film_id>/sahne_*/video.avi` klipleri diskten taze olarak taranır; `GET /api/series` ve `GET /api/series/<id>` yanıtlarına `render_progress` (`done_count`, `total_count`, `next_scene`, `can_resume`) eklenir.
+  - `_launch_film_job(senaryo, film_id=...)` artık mevcut `film_id` klasörünü yeniden kullanabiliyor.
+  - `POST /api/series/episode/render` isteği `resume: true` aldığında yeni klasör açmak yerine mevcut `film_id` üzerinden devam eder ve GPU meşgulse `409` döner.
+- **Film Motoru (`scripts/otomatik_film.py`):** Onaylı mod (`onayli_mod=True`) aktifken diskte hazır bulunup atlanan (`zaten_hazir`) klipler tekrar kullanıcı onayı beklemez; doğrudan sıradaki eksik klipten sürdürülür.
+- **Arayüz (`studio/series_scene_tools.js`, `studio/series.js`):** Bölümde yarım kalmış klipler varsa `Storyboard'dan Bölümü Canlandır` butonunun hemen yanında **`▶ Devam Et (X/Y)`** butonu görünür. Ana buton tıklandığında yanlışlıkla sıfırdan başlatmayı önleyen bir onay sorusu çıkar (`series.js` 483 satır, 500 sınırının altında).
+- **Testler (`tests/test_otomatik_film.py`, `tests/test_series_backend.py`):** Onaylı modda resume atlaması ve `/api/series/episode/render` (`resume: true`) akışı için yeni testler eklendi; `node -c` ve 26 test geçti.
+
+### [v0.1.4] - CHG-135 | 2026-12-20 20:55 | [FEAT/WORKFLOW] Hızlı Studio Sunucu Başlatma Betiği ve `sunucu-baslat` Becerisi
+- **Betik (`scripts/sunucu_baslat.ps1`):** `http://127.0.0.1:7860/api/status` ucunu 400 ms zaman aşımı ve proxy kapalı (`HttpWebRequest`) ile kontrol eder; açıksa `HAZIR http://127.0.0.1:7860 (zaten acik)` ile hemen `exit 0` döner. Kapalıysa `.venv\Scripts\python.exe` → `VT_PYTHON` → `python` sırasıyla Python'u bulup `studio\server.py` sürecini penceresiz (`-WindowStyle Hidden`) başlatır ve 120 ms aralıklarla en fazla 6 sn yoklar (`studio.cmd`, PATH ve kayıt defterine dokunulmaz).
+- **Beceri (`.agents/skills/sunucu-baslat/SKILL.md`):** `"sunucu başlat"`, `"studio başlat"`, `"sunucuyu aç"` isteklerinde tek komutla `scripts\sunucu_baslat.ps1` çalıştıran (veya MCP `studio_status` ile doğrulayan) hızlı workflow becerisi eklendi.
+
+### [v0.1.4] - CHG-134 | 2026-12-20 12:15 | [FEAT/PROMPT] Mini Dizi Ajan Promptu Eksiksiz JSON Şeması & Çoklu Referans Kilit Güncellemesi
+- **Ajan Promptu (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):**
+  - 2. turda unutulan `max 12 clips / ~96–104s` ifadesi kaldırıldı.
+  - `episode_title`, `premise_tr` ve örnek `loc_mekan` girişi JSON şemasına eklendi; sıfır placeholder (`...`/`TBD`/`TODO`) kuralı zorunlu kılındı.
+  - Eski `(-i <ref_img> --strength 0.65)` notu güncel `Qwen-Image-Edit 2511` çoklu referans (`-r`, 4 görsele kadar) kuralıyla güncellendi; aynı mekân devamında `"zincir"` önceliği ve tam kıyafet/mekân detay standardı netleştirildi.
+
+### [v0.1.4] - CHG-133 | 2026-12-20 11:54 | [FEAT/SERIES] Mini Dizi Bölüm Başına 12 Klip Sınırı Kaldırıldı
+- **Ajan Promptu (`docs/MINI_DIZI_AJAN_PROMPTU.md`, `studio/series_agent_prompt.js`):** `"Max 12 clips per episode JSON."` kuralı kaldırılıp hikâyenin gerektirdiği kadar klip üretilmesine izin verildi.
+- **İçe Aktarma & Kayıt (`studio/series_import.js`, `studio/series_manager.py`):** `MAX_SCENES = 12` kesmesi ve `scenes[:12]` dilimlemesi kaldırıldı; artık 12'den fazla klip kayıpsız içe aktarılıp kaydediliyor.
+
+### [v0.1.4] - CHG-132 | 2026-12-20 10:24 | [FEAT/UI] Mini Dizi `zincir` Kartlarında Önceki Sahnenin Son Karesi (Devir Karesi) Önizlemesi
+- **Frontend (`studio/series_scene_tools.js`, `studio/series.js`, `studio/series.css`):** `hero_url` boş ve bağlantı `zincir` olduğunda kart görsel alanında artık `"🔗 Sahne N son karesi otomatik ilk kare (-InitImg) olacak"` bilgisi gösteriliyor; bölüm render sırasında ve sonrasında `devir_kare_<N>.png` oluştuğunda gerçek kare otomatik olarak `"🔗 Sahne N son karesi"` rozetiyle (tıklayınca büyütülebilir) yükleniyor. Bağlantı dropdown değiştiğinde alan anında güncelleniyor.
+- **Backend (`studio/series_routes.py`):** `/api/series/episode/render` içinde başlatılan `film_id` bölümün `series.json` kaydına yazıldı (`ep["film_id"] = film_id`).
+
 ### [v0.1.4] - CHG-131 | 2026-12-20 06:17 | [REFACTOR/UI] Mini Dizi Sahne Kartından İşlevsiz Kamera Hareketi Dropdown'ı Kaldırıldı
 - **Frontend (`studio/series.js`):** Render istemine bağlanmamış (`CAMERA_MOVE_DIRECTIVES` ölü kod; kamera hareketi zaten doğrudan `prompt` içinden geliyor) `🎥 Oto Kamera` / `Dolly In` / `Tracking` / `Pan` / `Sabit` / `El Kamerası` / `Orbit` `<select>` alanı arayüzden kaldırıldı. Backend/JSON uyumluluğu için `camera_move` alanı korundu.
 

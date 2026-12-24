@@ -1,100 +1,16 @@
-      <div class="card" id="cardResolution">
-        <div class="card-header-compact">
-          <span class="section-title" id="sizeCardTitle">Boyut</span>
-          <span class="badge badge-success" id="resValidBadge">32 Katı Doğrulandı</span>
-        </div>
-
-        <div id="videoProfileRow" class="profile-row" style="display: none;">
-          <label class="sub-label" for="videoProfileSelect">Hız profili</label>
-          <select id="videoProfileSelect" class="studio-select">
-            <option value="">Yok — standart ayarlar</option>
-          </select>
-          <p class="card-hint" id="videoProfileHint" style="display: none;"></p>
-        </div>
-        <p class="card-hint card-hint-muted" id="videoProfileUnavailable" style="display: none;"></p>
-
-        <div class="res-preset-group" id="resPresetGroup">
-          <button type="button" class="btn-res res-video-only active" data-w="640" data-h="384">
-            <span class="res-name">16:9 Yatay</span>
-            <span class="res-val">640 × 384</span>
-            <small class="res-desc">Standart, kalibre</small>
-          </button>
-          <button type="button" class="btn-res res-video-only" data-w="384" data-h="640">
-            <span class="res-name">9:16 Dikey</span>
-            <span class="res-val">384 × 640</span>
-            <small class="res-desc">Shorts / Reels</small>
-          </button>
-          <button type="button" class="btn-res res-video-only" data-w="832" data-h="480">
-            <span class="res-name">16:9 HD</span>
-            <span class="res-val">832 × 480</span>
-            <small class="res-desc">Yüksek detay</small>
-          </button>
-          <button type="button" class="btn-res res-video-only" data-w="896" data-h="512">
-            <span class="res-name">16:9 HD+</span>
-            <span class="res-val">896 × 512</span>
-            <small class="res-desc">En net</small>
-          </button>
-
-          <!-- Z-Image-Turbo / Qwen-Image-Edit -->
-          <button type="button" class="btn-res res-photo-only" data-engines="z_image_turbo qwen_edit qwen_edit_2511" data-w="768" data-h="1344" style="display: none;">
-            <span class="res-name">9:16 Portre</span>
-            <span class="res-val">768 × 1344</span>
-            <small class="res-desc">Dikey</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="z_image_turbo qwen_edit qwen_edit_2511" data-w="1344" data-h="768" style="display: none;">
-            <span class="res-name">16:9 Yatay</span>
-            <span class="res-val">1344 × 768</span>
-            <small class="res-desc">Sinema</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="z_image_turbo qwen_edit qwen_edit_2511" data-w="1024" data-h="1024" style="display: none;">
-            <span class="res-name">1:1 Kare</span>
-            <span class="res-val">1024 × 1024</span>
-            <small class="res-desc">HD</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="z_image_turbo qwen_edit qwen_edit_2511" data-w="512" data-h="512" style="display: none;">
-            <span class="res-name">1:1 Önizleme</span>
-            <span class="res-val">512 × 512</span>
-            <small class="res-desc">Hızlı deneme</small>
-          </button>
-
-          <!-- RealVisXL (SDXL buckets) -->
-          <button type="button" class="btn-res res-photo-only" data-engines="realvis_xl" data-w="1024" data-h="1024" style="display: none;">
-            <span class="res-name">1:1 Kare</span>
-            <span class="res-val">1024 × 1024</span>
-            <small class="res-desc">SDXL kovası</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="realvis_xl" data-w="1152" data-h="896" style="display: none;">
-            <span class="res-name">9:7 Yatay</span>
-            <span class="res-val">1152 × 896</span>
-            <small class="res-desc">SDXL kovası</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="realvis_xl" data-w="896" data-h="1152" style="display: none;">
-            <span class="res-name">7:9 Dikey</span>
-            <span class="res-val">896 × 1152</span>
-            <small class="res-desc">SDXL kovası</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="realvis_xl" data-w="1344" data-h="768" style="display: none;">
-            <span class="res-name">16:9 Yatay</span>
-            <span class="res-val">1344 × 768</span>
-            <small class="res-desc">SDXL kovası</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="realvis_xl" data-w="768" data-h="1344" style="display: none;">
-            <span class="res-name">9:16 Portre</span>
-            <span class="res-val">768 × 1344</span>
-            <small class="res-desc">SDXL kovası</small>
-          </button>
-
-          <!-- MiniMax H3 photo: fixed 56 frames, only the orientation is chosen -->
-          <button type="button" class="btn-res res-photo-only" data-engines="minimax_h3" data-w="640" data-h="384" style="display: none;">
-            <span class="res-name">Yatay</span>
-            <span class="res-val">640 × 384</span>
-            <small class="res-desc">Sabit boyut</small>
-          </button>
-          <button type="button" class="btn-res res-photo-only" data-engines="minimax_h3" data-w="384" data-h="640" style="display: none;">
-            <span class="res-name">Dikey</span>
-            <span class="res-val">384 × 640</span>
-            <small class="res-desc">Sabit boyut</small>
-          </button>
-        </div>
-        <p class="card-hint" id="resEngineHint" style="display: none;"></p>
-      </div>
+<!-- Üret: boyut. Seçenekler türe ve modele göre js/11'deki BOYUTLAR tablosundan yazılır. -->
+<div class="bolum" id="cardResolution">
+  <div class="ayar">
+    <label class="ayar-ad" for="boyutSecimi">Boyut</label>
+    <select id="boyutSecimi" class="secim"></select>
+  </div>
+  <div class="ayar" id="customResInputs" hidden>
+    <span class="ayar-ad">Özel boyut</span>
+    <div class="girdi-grup ozel-boyut">
+      <input type="number" id="inputCustomW" class="girdi" value="640" step="32" min="256" max="2048" aria-label="Genişlik, piksel">
+      <span aria-hidden="true">x</span>
+      <input type="number" id="inputCustomH" class="girdi" value="384" step="32" min="256" max="2048" aria-label="Yükseklik, piksel">
+    </div>
+  </div>
+  <p class="alan-ipucu ayar-ipucu" id="resEngineHint" hidden></p>
+</div>

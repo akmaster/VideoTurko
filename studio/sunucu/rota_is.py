@@ -105,7 +105,7 @@ class JobRoutesMixin:
 
         # Auto-convert to MP4 when job finishes (done or rejected) and MP4 is not yet present
         if video_path.exists() and state in ("done", "rejected") and not mp4_path.exists():
-            job_fps = int(meta.get("fps", 24)) if meta else 24
+            job_fps = int(meta.get("fps") or 24)
             srv.convert_avi_to_mp4(video_path, mp4_path, target_fps=job_fps)
 
         mp4_url = f"/media/runs/{rel_job_base}/{jid}/video.mp4" if mp4_path.exists() else None
@@ -133,7 +133,7 @@ class JobRoutesMixin:
             except Exception:
                 pass
 
-        total_frames = meta.get("frames", 209)
+        total_frames = meta.get("frames") or 209
         step = progress["step"]
         stage = progress["stage"]
         segment = progress.get("segment", 0)
@@ -201,18 +201,14 @@ class JobRoutesMixin:
 
             remaining_frames = max(0, total_frames - processed_frames)
 
-            # ETA calculation
-            if progress.get("eta_str"):
-                eta_str = progress["eta_str"]
+            # Kalan süre: bu bilgisayarda ölçülmüş üretimlerden, /api/estimate/job ile aynı sayı
+            try:
+                kalan = srv.sure_tahmini.is_tahmini(meta, job_dir)
+                eta_sec = kalan["kalan_sn"]
+                eta_str = progress.get("eta_str") or kalan["yazi"]
+            except Exception:
                 eta_sec = None
-            elif elapsed_sec > 6 and progress_pct > 6:
-                est_total = elapsed_sec / (progress_pct / 100.0)
-                eta_sec = max(0, int(est_total - elapsed_sec))
-                m, s = divmod(eta_sec, 60)
-                eta_str = f"{m:02d}:{s:02d}"
-            else:
-                eta_sec = None
-                eta_str = "Hesaplanıyor..."
+                eta_str = progress.get("eta_str") or ""
 
         telemetry = srv.get_system_telemetry()
 

@@ -20,13 +20,14 @@ import threading
 import urllib.request
 import urllib.error
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import sys
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from studio import llm_bridge
 from studio.server import (
     HOST,
     STUDIO_DIR,
@@ -146,6 +147,36 @@ class TestPromptEnhanceAPI(unittest.TestCase):
                     self.assertIn("audio:", data["enhanced_prompt"])
                     self.assertEqual(data["enhanced_prompt"], mock_output)
 
+    def test_06b_only_the_answer_of_llama_cli_is_kept(self):
+        """llama-cli b12716'nın gerçek çıktısı: açılış yazısı ve istemin yankısı istemin içine karışıyordu."""
+        acilis = (
+            "Loading model... \n\n▄▄ ▄▄\n██ ██\n██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄\n\nbuild      : b12716-bb692efaa\n"
+            "model      : C:\\vt\\model\\llm\\Qwen2.5-7B-Instruct-Q4_K_M.gguf\nftype      : Q4_K - Medium\nmodalities : text\n\n"
+            "available commands:\n  /exit or Ctrl+C     stop or exit\n  /regen              regenerate the last response\n"
+            "  /read <file>        add a text file\n\n\n"
+        )
+        yanit = "One continuous shot, a white horse gallops along the shore.\n\n[0 to 2.0 s]: Waves roll in.\n\naudio: hooves, surf"
+        kapanis = "\n\n[ Prompt: 612,4 t/s | Generation: 61,0 t/s ]\n\n> "
+        uzun = "> <|im_start|>system\nYou are a prompt translator. Output ONLY the prompt.\nVisual look MUST emulate 35mm ... (truncated)\n\n"
+        kisa = "> <|im_start|>system\nTranslate.<|im_end|>\n<|im_start|>user\nBeyaz at<|im_end|>\n<|im_start|>assistant\n\n"
+        for ad, ham in {
+            "uzun istemin yankisi": acilis + uzun + yanit + kapanis,
+            "kisa istemin yankisi": acilis + kisa + yanit + kapanis + "\n\nExiting...\n",
+            "Windows satir sonu": (acilis + uzun + yanit + kapanis).replace("\n", "\r\n"),
+            "yankisiz": acilis + yanit + kapanis,
+            "eski llama-cli": yanit + " [end of text]\n\n",
+        }.items():
+            with self.subTest(ad):
+                self.assertEqual(llm_bridge._clean_llama_output(ham), yanit)
+
+    def test_06c_llama_cli_does_not_wait_for_a_second_question(self):
+        """Studio konsoldan açıldığında llama-cli yanıttan sonra klavyeyi bekliyor, çeviri 180 sn sonra hata veriyordu."""
+        calistir = MagicMock()
+        calistir.return_value = MagicMock(returncode=0, stdout="A white horse.", stderr="")
+        self.assertEqual(llm_bridge.run_qwen_cli("sistem", "Beyaz at", subprocess_run=calistir)["text"], "A white horse.")
+        self.assertIn("-st", calistir.call_args.args[0])
+        self.assertEqual(calistir.call_args.kwargs["stdin"], subprocess.DEVNULL)
+
     def test_07_build_qwen_system_prompt_modes(self):
         """Tüm mod, referans kare ve sıfır efekt kuralları doğru sistem istemi üretmelidir."""
         sp_slices = build_qwen_system_prompt(mode="slices", frames=209, include_audio=True)
@@ -257,6 +288,39 @@ if (stubDoc.getElementById('aiPromptModal').style.display !== 'flex') throw new 
 """
             proc = subprocess.run([node_bin, "-e", kaynak.node_betigi(smoke_script)], cwd=str(ROOT_DIR), capture_output=True, text=True, timeout=10)
             self.assertEqual(proc.returncode, 0, f"Node DOM smoke test hatasi:\n{proc.stderr}")
+
+
+
+class TestBirebir(unittest.TestCase):
+    """Only the Turkish parts go to the model."""
+
+    def cevir(self, metin, *yanitlar):
+        from studio import ceviri
+        self.sorular, sira = [], iter(yanitlar)
+
+        def model(sistem, soru, **_):
+            self.sorular.append(soru)
+            return {"success": True, "text": next(sira)}
+        return ceviri.birebir(metin, model)
+
+    def test_ingilizce_kisim_etiket_ve_replik_degismez(self):
+        tarif = "[Karakter: Begüm] a middle-aged woman, light tan skin, with red hair"
+        r = self.cevir(f"Begüm durur ve 'Merhaba. Nasılsın?' der.\n{tarif}", '1) Begüm stops and says "Q1".')
+        self.assertEqual(r["text"], f"Begüm stops and says 'Merhaba. Nasılsın?'.\n{tarif}")
+        self.assertNotIn("middle-aged", self.sorular[0])
+
+    def test_dusen_replik_geri_konur_ve_ses_etiketi_audio_olur(self):
+        r = self.cevir('Adam "Dur!" der. ses: yağmur', "1) The man speaks. Sound: rain")
+        self.assertEqual(r["text"], 'The man speaks. audio: rain Spoken line in Turkish: "Dur!"')
+
+    def test_turkce_kalan_yanit_yeniden_sorulur(self):
+        soru = "Kadın sahilde yavaşça koşuyor."
+        self.assertEqual(self.cevir(soru, f"1) {soru}", "1) The woman jogs on the beach.")["text"], "The woman jogs on the beach.")
+        self.assertFalse(self.cevir(soru, f"1) {soru}", f"1) {soru}")["success"])
+
+    def test_ingilizce_istem_modele_gitmez(self):
+        self.assertEqual(self.cevir("The woman walks in the rain.")["text"], "The woman walks in the rain.")
+        self.assertEqual(self.sorular, [])
 
 
 if __name__ == "__main__":

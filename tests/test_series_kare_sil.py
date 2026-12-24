@@ -39,8 +39,9 @@ class TestSeriesKareSil(unittest.TestCase):
         self.ep_dir = self.root / self.sid / "ep_1"
         self.ep_dir.mkdir(parents=True, exist_ok=True)
         self.srv = SimpleNamespace(
-            SERIES_DIR=self.root, RUNS_DIR=self.runs, GIRDI_DIR=self.tmp / "girdi",
+            SERIES_DIR=self.root, RUNS_DIR=self.runs, GIRDI_DIR=self.tmp / "girdi", FILM_JOBS_DIR=self.runs / "film_jobs",
             ROOT=self.tmp, resolve_media_path=lambda *a, **k: None,
+            surec=SimpleNamespace(mesgul_al=lambda *a, **k: True, mesgul_birak=lambda kimlik: None, mesgul_mesaji=lambda *a: "Ekran kartı meşgul."),
         )
         series_routes._ACTIVE_SB.clear()
 
@@ -199,8 +200,9 @@ class TestSeriesKareSil(unittest.TestCase):
         self.ep_dir = self.root / self.sid / "ep_1"
         self.ep_dir.mkdir(parents=True, exist_ok=True)
         self.srv = SimpleNamespace(
-            SERIES_DIR=self.root, RUNS_DIR=self.runs, GIRDI_DIR=self.tmp / "girdi",
+            SERIES_DIR=self.root, RUNS_DIR=self.runs, GIRDI_DIR=self.tmp / "girdi", FILM_JOBS_DIR=self.runs / "film_jobs",
             ROOT=self.tmp, resolve_media_path=lambda *a, **k: None,
+            surec=SimpleNamespace(mesgul_al=lambda *a, **k: True, mesgul_birak=lambda kimlik: None, mesgul_mesaji=lambda *a: "Ekran kartı meşgul."),
         )
         series_routes._ACTIVE_SB.clear()
 

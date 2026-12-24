@@ -17,7 +17,21 @@ import uuid
 srv = None  # bound by studio/server.py at import time
 
 
-def start_generation_job(
+def start_generation_job(*args, **kwargs) -> tuple[bool, dict | None, str | None]:
+    """Starts one render; parameters and result as in _start_generation_job.
+
+    The card stays reserved from the busy check until job.json is on disk. After that
+    get_active_job() sees the process, so two simultaneous requests cannot both start.
+    """
+    kimlik = "tekil-" + uuid.uuid4().hex[:8]
+    try:
+        return _start_generation_job(kimlik, *args, **kwargs)
+    finally:
+        srv.surec.mesgul_birak(kimlik)
+
+
+def _start_generation_job(
+    kimlik: str,
     prompt: str,
     frames: int = 209,
     seed: int = 42,
@@ -39,8 +53,6 @@ def start_generation_job(
 ) -> tuple[bool, dict | None, str | None]:
     """Validates parameters, checks GPU availability, launches generation job, and returns (success, meta_dict, error_msg).
     profile: istege bagli video hiz profili (VIDEO_PROFILES; bos = varsayilan, davranis degismez). Fotograf modunda yok sayilir."""
-    # 0. Clean internal RAM, VRAM cache and working set before starting
-    srv.clean_system_memory()
     prompt = str(prompt or "").strip()
     if not prompt:
         return False, None, "İstem (prompt) boş olamaz"
@@ -113,7 +125,7 @@ def start_generation_job(
     if init_img and str(init_img).strip().lower() not in ("none", "null", ""):
         gpu_info = srv.get_gpu_info()
         vram = gpu_info.get("vram_total_mb") or gpu_info.get("vram_total") or 4096
-        init_cap = 209 if vram >= 8000 else 192
+        init_cap = srv.profiller.kare_sinirlari(vram)["ilk"]
         if not is_photo_mode and frames > init_cap:
             return False, None, f"İlk kare (-InitImg) referansında {vram}MB GPU için en fazla {init_cap} kare üretilebilir"
         cand_p = (srv.ROOT / init_img) if not Path(init_img).is_absolute() else Path(init_img)
@@ -133,8 +145,8 @@ def start_generation_job(
     resolved_end = None
     if end_img and str(end_img).strip().lower() not in ("none", "null", ""):
         gpu_info = srv.get_gpu_info()
-        vram = gpu_info.get("vram_total", 4096)
-        cap = 175 if vram < 8192 else 192
+        vram = gpu_info.get("vram_total_mb") or gpu_info.get("vram_total") or 4096
+        cap = srv.profiller.kare_sinirlari(vram)["son"]
         if frames > cap:
             return False, None, f"Son kare (-EndImg) referansında {vram}MB GPU için tavan {cap} karedir"
         cand_p = (srv.ROOT / end_img) if not Path(end_img).is_absolute() else Path(end_img)
@@ -151,11 +163,12 @@ def start_generation_job(
             return False, None, f"Son kare görseli bulunamadı veya geçersiz: {end_img}"
         resolved_end = str(cand_p.resolve())
 
-    active = srv.get_active_job()
-    if active:
-        return False, None, f"GPU meşgul: Aktif bir üretim görevi çalışıyor (İş: {active['job_id']})"
-    if srv.DUR_FILE.exists():
-        return False, None, "ROOT/DUR dosyası mevcut. Önceki durdurma dosyasını kaldırıp tekrar deneyin."
+    if not srv.surec.mesgul_al("tekil", prompt, kimlik):
+        return False, None, srv.surec.mesgul_mesaji()
+    if srv.surec.dur_engeli():
+        return False, None, srv.surec.DUR_VAR
+    # Only after the card is ours: it ends stray sd-cli processes, which until then could belong to other work.
+    srv.clean_system_memory()
 
     jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     job_dir = srv.JOBS_DIR / jid

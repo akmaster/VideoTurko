@@ -1,5 +1,5 @@
-// VideoTurko Studio — 2. Uygulama durumu (state)
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 2. Uygulama durumu (state)
+// Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
   // =========================================================================
   // 2. STATE
   // =========================================================================
@@ -11,22 +11,19 @@
     seed: null,
     isSeedLocked: false,
     currentSeed: null,
-    initImgPath: null,
+    initImgPath: null,         // yüklenen karenin sunucudaki yolu
     endImgPath: null,
+    initImgUrl: null,          // önizleme adresi; sayfa yenilenince kare geri gelsin
+    endImgUrl: null,
     audioEnabled: true,
+    seslendirmeSuruyor: false,
     activeJobId: null,
     isGenerating: false,
     pollTimer: null,
-    elapsedTimer: null,
-    startTime: null,
     logOffset: 0,
     friendlyLogMode: true,
     rawLogLines: [],
     friendlyLogLines: [],
-    currentSegment: 0,
-    totalSegments: 52,
-    currentBlockName: '',
-    currentStepRate: '',
     mode: 'video',
     savedVideoFrames: 209,
     lastLoadedJobId: null,
@@ -39,14 +36,10 @@
     storyboardClips: [],
     allRuns: [],
     sbPickerSelectedIds: new Set(),
-    sbDragIdx: null,
-    selectedEnhanceScale: '1080p',
-    selectedEnhanceFps: 60,
-    selectedEnhanceMiMode: 'mci',
-    selectedEnhanceCrf: 17,
     strength: 0.60,
     photoEngine: 'z_image_turbo',
     qwenRefImages: ['', '', '', ''],
+    qwenRefUrls: ['', '', '', ''],
     zImageBatchCount: 1,
     zImageVaeTiling: false,
     zImageVramMode: 'offload',
@@ -62,17 +55,15 @@
     collageFit: 'cover',
     presets: [],
     autoFilmScenes: [],
-    activeFilmId: null,
     isFilmGenerating: false,
     filmPollInterval: null,
     aiModelVariant: 'censored',
-    aiPromptMode: 'cinematic',
+    aiPromptMode: 'translate_only',
     aiPromptFrameRef: 'none',
     aiPromptStyle: 'auto',
     aiPromptIncludeAudio: true,
     aiPromptTarget: null,
     aiFilmModelVariant: 'censored',
-    approvalWaitingScene: null,
     // Overhaul additions
     persistReady: false,
     statusData: null,

@@ -1,413 +1,236 @@
-/* VideoTurko Mini Dizi Stüdyosu — JSON'dan Toplu Klip İçe Aktarma Modülü */
+// VideoTurko Studio: Mini dizi, "Senaryo yapıştır"
+// Başka bir yapay zekânın verdiği metni bölümün sahnelerine çevirir: JSON (kod bloğu içinde ya da açıklamanın ortasında)
+// ya da "Sahne 1: ..." diye yazılmış düz metin (js/23_film_ayristir.js). Dizi yoksa yeni dizi eklenir.
+
 (() => {
   'use strict';
 
-  const VALID_FRAMES = [56, 73, 90, 107, 124, 141, 158, 175, 192, 209];
-  const VALID_LINKS = new Set(['metin', 'zincir', 'kesme', 'erime']);
-  const VALID_CAMS = new Set(['auto', 'dolly_in', 'tracking', 'pan', 'static', 'handheld', 'orbit']);
-  const VALID_STYLES = new Set(['cinema_35mm', 'zero_fx', 'cyberpunk', 'animation_3d', 'documentary', 'auto']);
-  const VALID_ASPECTS = new Set(['landscape', 'portrait']);
-  const VALID_CAST_KINDS = new Set(['character', 'location', 'prop']);
-  const MAX_SCENES = 12;
+  const GECISLER = { metin: 'metin', zincir: 'zincir', kesme: 'kesme', erime: 'erime', chain: 'zincir', continue: 'zincir', devam: 'zincir', cut: 'kesme', hero: 'kesme', text: 'metin', t2v: 'metin', fade: 'erime', dissolve: 'erime' };
+  const KAMERALAR = ['auto', 'dolly_in', 'tracking', 'pan', 'static', 'handheld', 'orbit'];
+  const KAYIT_TURLERI = ['character', 'location', 'prop'];
+  const OKUNAMADI = 'Metin okunamadı. Kopyalarken bir bölümü eksik kalmış olabilir.';
 
-  const getBridge = () => window.vtSeriesBridge || null;
+  const metinAl = (o, ...adlar) => { const a = adlar.find(x => o[x] !== undefined && o[x] !== null && o[x] !== ''); return a ? String(o[a]).trim() : ''; };
+  const secenekAl = (deger, liste) => { const v = String(deger || '').trim().toLowerCase(); return liste.includes(v) ? v : ''; };
+  const secenekler = (ad) => DIZI_SECENEKLERI[ad].map(x => x[0]);
 
-  function stripCodeFences(raw) {
-    let s = String(raw || '').trim();
-    const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (fence && fence[1]) s = fence[1].trim();
-    return s;
+  // =========================================================================
+  // AYRIŞTIRMA
+  // =========================================================================
+  function jsonBul(metin) {
+    const adaylar = [metin];
+    const kod = metin.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (kod) adaylar.unshift(kod[1]);
+    const bas = metin.search(/[{[]/);
+    const son = Math.max(metin.lastIndexOf('}'), metin.lastIndexOf(']'));
+    if (bas !== -1 && son > bas) adaylar.push(metin.slice(bas, son + 1));
+    for (const a of adaylar) {
+      try { const v = JSON.parse(a.trim()); if (v && typeof v === 'object') return v; } catch (e) { /* sıradaki aday denenir */ }
+    }
+    return null;
   }
 
-  function snapFrames(rawVal, baglanti, hasStartOrEnd) {
-    const isI2V = baglanti === 'zincir' || hasStartOrEnd;
-    const cap = isI2V ? 192 : 209;
-    const fallback = isI2V ? 192 : 209;
-    let n = Number(rawVal);
-    if (!Number.isFinite(n) || n <= 0) return fallback;
+  // Kare sayısı motorun kabul ettiği en yakın değere (17k + 5) iner; 15 ve altı saniye sayılır
+  function kareSayisi(ham, sinir) {
+    let n = Number(ham);
+    if (!Number.isFinite(n) || n <= 0) return sinir;
     if (n <= 15) n = Math.round(n * 24);
-    let best = VALID_FRAMES[0];
-    let bestDiff = Math.abs(n - best);
-    for (const v of VALID_FRAMES) {
-      if (v > cap) break;
-      const d = Math.abs(n - v);
-      if (d < bestDiff) { best = v; bestDiff = d; }
-    }
-    return best;
+    return FRAME_SEQUENCE.filter(k => k <= sinir).reduce((en, k) => (Math.abs(k - n) < Math.abs(en - n) ? k : en));
   }
 
-  function normalizeLink(rawVal, idx) {
-    const s = String(rawVal || '').trim().toLowerCase();
-    if (VALID_LINKS.has(s)) return s;
-    if (s === 'chain' || s === 'continue' || s === 'devam') return 'zincir';
-    if (s === 'cut' || s === 'hero') return 'kesme';
-    if (s === 'text' || s === 't2v') return 'metin';
-    if (s === 'fade' || s === 'dissolve') return 'erime';
-    return idx === 0 ? 'kesme' : 'zincir';
-  }
-
-  function normalizeCam(rawVal) {
-    const s = String(rawVal || '').trim().toLowerCase();
-    return VALID_CAMS.has(s) ? s : 'auto';
-  }
-
-  function parseBulkClipsJson(rawText) {
-    const cleaned = stripCodeFences(rawText);
-    if (!cleaned) return { ok: false, error: 'JSON metni boş.' };
-    let data;
-    try {
-      data = JSON.parse(cleaned);
-    } catch (err) {
-      return { ok: false, error: `Geçersiz JSON sözdizimi: ${err.message}` };
-    }
-
-    let rawList = null;
-    let metaTitle = '';
-    let metaLogline = '';
-    let metaAspect = '';
-    let metaStyle = '';
-    let metaTitleCard = null;
-    let castList = [];
-    let epTitle = '';
-    let epPremise = '';
-
-    if (Array.isArray(data)) {
-      rawList = data;
-    } else if (data && typeof data === 'object') {
-      metaTitle = String(data.title || data.baslik || '').trim();
-      metaLogline = String(data.logline || data.ozet || '').trim();
-      const rawAsp = String(data.aspect || '').trim().toLowerCase();
-      if (VALID_ASPECTS.has(rawAsp)) metaAspect = rawAsp;
-      const rawStyle = String(data.visual_style || data.stil || '').trim().toLowerCase();
-      if (VALID_STYLES.has(rawStyle)) metaStyle = rawStyle;
-      if (typeof data.include_title_card === 'boolean') metaTitleCard = data.include_title_card;
-      if (Array.isArray(data.cast)) {
-        castList = data.cast.filter((c) => c && typeof c === 'object' && String(c.name || '').trim()).map((c) => ({
-          id: String(c.id || c.asset_id || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 48),
-          kind: VALID_CAST_KINDS.has(String(c.kind || '').toLowerCase()) ? String(c.kind).toLowerCase() : 'character',
-          name: String(c.name || '').trim().slice(0, 80),
-          description_tr: String(c.description_tr || '').trim().slice(0, 400),
-          identity_en: String(c.identity_en || c.description_tr || c.name || '').trim().slice(0, 800),
-        })).slice(0, 12);
-      }
-      epTitle = String(data.episode_title || data.bolum_baslik || metaTitle || '').trim();
-      epPremise = String(data.premise_tr || data.hikaye || metaLogline || '').trim();
-      rawList = data.scenes || data.sahneler || data.clips || data.klipler || null;
-      if (!Array.isArray(rawList) && Array.isArray(data.episodes) && data.episodes[0]) {
-        const ep0 = data.episodes[0];
-        epTitle = epTitle || String(ep0.title || '').trim();
-        epPremise = epPremise || String(ep0.premise_tr || '').trim();
-        rawList = ep0.scenes || ep0.sahneler || ep0.clips || null;
-      }
-    }
-
-    if (!Array.isArray(rawList) || rawList.length === 0) {
-      return { ok: false, error: 'JSON içinde "scenes" / "sahneler" / "clips" dizisi bulunamadı veya boş.' };
-    }
-
-    const warnings = [];
-    if (rawList.length > MAX_SCENES) {
-      warnings.push(`${rawList.length} klip bulundu; bölüm sınırı gereği ilk ${MAX_SCENES} klip alınacak.`);
-    }
-
-    const scenes = [];
-    for (let i = 0; i < Math.min(rawList.length, MAX_SCENES); i++) {
-      const item = rawList[i];
-      if (!item || typeof item !== 'object') {
-        return { ok: false, error: `${i + 1}. klip geçerli bir nesne değil.` };
-      }
-      const prompt = String(item.prompt || item.istem || item.video_prompt || '').trim();
-      if (!prompt) {
-        return { ok: false, error: `${i + 1}. klipte "prompt" / "istem" alanı boş.` };
-      }
-      const heroPrompt = String(item.hero_prompt || item.ilk_kare_istem || item.start_frame_prompt || '').trim();
-      const endPrompt = String(item.end_prompt || item.son_kare_istem || item.last_frame_prompt || '').trim();
-      const useFlf = Boolean(item.use_flf || endPrompt);
-      const transitionNoteTr = String(item.transition_note_tr || item.gecis_notu || '').trim().slice(0, 400);
-      const baglanti = normalizeLink(item.baglanti || item.link || item.transition, i);
-      const rawFrames = item.frames ?? item.kare ?? item.duration ?? item.sure ?? null;
-      const frames = snapFrames(rawFrames, baglanti, Boolean(heroPrompt || useFlf));
-      const name = String(item.name || item.ad || item.title || `Klip ${i + 1}`).trim().slice(0, 80);
-      const cameraMove = normalizeCam(item.camera_move || item.kamera || item.camera);
-      let anlatim = item.anlatim_tr;
-      if (typeof anlatim === 'string') {
-        anlatim = { ozet: anlatim.trim(), dilimler: [], sesler: '' };
-      } else if (!anlatim || typeof anlatim !== 'object') {
-        const oz = String(item.ozet || item.summary_tr || item.description_tr || name).trim();
-        const ses = String(item.sesler || item.audio || '').trim();
-        anlatim = { ozet: oz, dilimler: [], sesler: ses };
-      }
-      scenes.push({
-        scene_no: i + 1,
-        name,
-        baglanti,
-        transition_note_tr: transitionNoteTr,
-        frames,
-        camera_move: cameraMove,
-        use_flf: useFlf,
-        cast_ids: Array.isArray(item.cast_ids) ? item.cast_ids.map(String).filter(Boolean).slice(0, 8) : [],
-        hero_prompt: heroPrompt.slice(0, 4000),
-        hero_image: '',
-        end_prompt: endPrompt.slice(0, 4000),
-        end_image: '',
-        prompt: prompt.slice(0, 10000),
-        anlatim_tr: anlatim,
-      });
-    }
-
-    const totalSec = scenes.reduce((acc, s) => acc + (s.frames / 24), 0);
+  function sahneKur(ham, i) {
+    const s = ham && typeof ham === 'object' ? ham : {};
+    const ilk = metinAl(s, 'hero_prompt', 'ilk_kare_istem', 'start_frame_prompt');
+    const son = metinAl(s, 'end_prompt', 'son_kare_istem', 'last_frame_prompt');
+    const gecis = GECISLER[metinAl(s, 'baglanti', 'link', 'transition').toLowerCase()] || (i === 0 ? 'kesme' : 'zincir');
+    const ad = metinAl(s, 'name', 'ad', 'title') || `Sahne ${i + 1}`;
+    let anlatim = s.anlatim_tr;
+    if (typeof anlatim === 'string') anlatim = { ozet: anlatim.trim(), dilimler: [], sesler: '' };
+    else if (!anlatim || typeof anlatim !== 'object') anlatim = { ozet: metinAl(s, 'ozet', 'summary_tr', 'description_tr') || ad, dilimler: [], sesler: metinAl(s, 'sesler', 'audio') };
+    const sonKareli = !!(s.use_flf || son);
     return {
-      ok: true,
-      metaTitle,
-      metaLogline,
-      metaAspect,
-      metaStyle,
-      metaTitleCard,
-      castList,
-      epTitle,
-      epPremise,
-      scenes,
-      totalSec,
-      warnings,
+      scene_no: i + 1,
+      name: ad.slice(0, 80),
+      baglanti: gecis,
+      transition_note_tr: metinAl(s, 'transition_note_tr', 'gecis_notu').slice(0, 400),
+      frames: kareSayisi([s.frames, s.kare, s.duration, s.sure].find(x => x !== undefined && x !== null), gecis === 'zincir' || ilk || sonKareli ? 192 : 209),
+      camera_move: secenekAl(s.camera_move || s.kamera || s.camera, KAMERALAR) || 'auto',
+      use_flf: sonKareli,
+      cast_ids: Array.isArray(s.cast_ids) ? s.cast_ids.map(String).filter(Boolean).slice(0, 8) : [],
+      hero_prompt: ilk.slice(0, 4000),
+      hero_image: '',
+      end_prompt: son.slice(0, 4000),
+      end_image: '',
+      prompt: metinAl(s, 'prompt', 'istem', 'video_prompt').slice(0, 10000),
+      anlatim_tr: anlatim,
     };
   }
 
-  function renderPreview(parsed, mode) {
-    const box = document.getElementById('seriesJsonPreview');
-    if (!box) return;
-    box.style.display = 'block';
-    box.textContent = '';
+  function kadroAl(liste) {
+    if (!Array.isArray(liste)) return [];
+    return liste.filter(k => k && typeof k === 'object' && metinAl(k, 'name')).slice(0, 12).map(k => ({
+      id: metinAl(k, 'id', 'asset_id').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 48),
+      kind: secenekAl(k.kind, KAYIT_TURLERI) || 'character',
+      name: metinAl(k, 'name').slice(0, 80),
+      description_tr: metinAl(k, 'description_tr').slice(0, 400),
+      identity_en: metinAl(k, 'identity_en', 'description_tr', 'name').slice(0, 800),
+    }));
+  }
 
-    const line = (txt, color = '') => {
-      const div = document.createElement('div');
-      if (color) div.style.color = color;
-      div.textContent = txt;
-      box.appendChild(div);
-    };
-
-    if (!parsed.ok) {
-      line(`❌ ${parsed.error}`, '#f87171');
-      return;
+  // { hata } ya da { sahneler, kadro, diziAdi, konu, stil, bicim, baslikKarti, bolumAdi, ozet }
+  function senaryoyuOku(ham) {
+    const metin = String(ham || '').trim();
+    const veri = jsonBul(metin);
+    if (!veri) {
+      if (/"\s*(scenes|sahneler|clips|klipler|prompt|istem)\s*"\s*:/.test(metin)) return { hata: OKUNAMADI };      // yarım kopyalanmış JSON
+      const f = filmSenaryoAyristir(metin);
+      if (!f.sahneler.length) return { hata: OKUNAMADI };
+      const sahneler = f.sahneler.map((s, i) => sahneKur({ ...s, baglanti: i === 0 ? 'kesme' : s.baglanti }, i));
+      return bosIstemDenetle({ sahneler, kadro: [], diziAdi: f.baslik, konu: f.aciklama, stil: '', bicim: f.boy > f.en ? 'portrait' : '', baslikKarti: null, bolumAdi: f.baslik, ozet: f.aciklama });
     }
-
-    const modeTxt = mode === 'append' ? 'Mevcut sahnelerin sonuna eklenecek' : 'Bölüm sahnelerini değiştirecek';
-    line(`✅ ${parsed.scenes.length} klip hazır • Toplam ~${parsed.totalSec.toFixed(1)} saniye (24 fps) • ${modeTxt}`, '#34d399');
-    if (parsed.epTitle) line(`Başlık: ${parsed.epTitle}`, '#cbd5e1');
-    if (parsed.castList.length) line(`Cast/Mekân: ${parsed.castList.length} varlık kasaya aktarılacak`, '#a5b4fc');
-    parsed.warnings.forEach((w) => line(`⚠️ ${w}`, '#fbbf24'));
-
-    const list = document.createElement('div');
-    list.style.marginTop = '0.35rem';
-    list.style.color = '#94a3b8';
-    parsed.scenes.forEach((s) => {
-      const row = document.createElement('div');
-      const tags = `${s.hero_prompt ? ' + Hero' : ''}${s.use_flf ? ' + FLF' : ''}`;
-      row.textContent = `• ${s.scene_no}. ${s.name} — ${s.frames}f (${(s.frames / 24).toFixed(1)}s, ${s.baglanti})${tags}`;
-      list.appendChild(row);
+    const d = Array.isArray(veri) ? {} : veri;
+    const bolum = (Array.isArray(d.episodes) && d.episodes[0]) || {};
+    const liste = Array.isArray(veri) ? veri : [d.scenes, d.sahneler, d.clips, d.klipler, bolum.scenes, bolum.sahneler, bolum.clips].find(x => Array.isArray(x) && x.length);
+    if (!liste || !liste.length) return { hata: OKUNAMADI };
+    const diziAdi = metinAl(d, 'title', 'baslik');
+    const konu = metinAl(d, 'logline', 'ozet');
+    return bosIstemDenetle({
+      sahneler: liste.map(sahneKur),
+      kadro: kadroAl(d.cast),
+      diziAdi,
+      konu,
+      stil: secenekAl(d.visual_style || d.stil, secenekler('stil')),
+      bicim: secenekAl(d.aspect, secenekler('bicim')),
+      baslikKarti: typeof d.include_title_card === 'boolean' ? d.include_title_card : null,
+      bolumAdi: metinAl(d, 'episode_title', 'bolum_baslik') || diziAdi || metinAl(bolum, 'title'),
+      ozet: metinAl(d, 'premise_tr', 'hikaye') || konu || metinAl(bolum, 'premise_tr'),
     });
-    box.appendChild(list);
   }
 
-  function wireJsonImportModal() {
-    const b = getBridge();
-    if (!b) return;
-    const { getEl, activeSeries, activeEpisode, postJson, withBusy, upsertSeriesLocal, renderSeriesSelector, renderActiveSeries, toast, setActiveEpisodeNo } = b;
-    const modal = getEl('seriesJsonImportModal');
-    const ta = getEl('seriesJsonPasteInput');
-    const fileInput = getEl('seriesJsonFileInput');
-    const modeSel = getEl('seriesJsonImportMode');
-    const previewBox = getEl('seriesJsonPreview');
+  function bosIstemDenetle(x) {
+    const bos = x.sahneler.findIndex(s => !s.prompt);
+    return bos === -1 ? x : { hata: `Sahne ${bos + 1} istemi boş.` };
+  }
 
-    const toggle = (show) => {
-      if (!modal) return;
-      modal.style.display = show ? 'flex' : 'none';
-      if (show && ta && ta.value.trim()) {
-        renderPreview(parseBulkClipsJson(ta.value), modeSel?.value || 'replace');
+  // =========================================================================
+  // PENCERE
+  // =========================================================================
+  const kip = () => (diziEl('seriesJsonImportMode') || {}).value || 'replace';
+  const metinAlani = () => diziEl('seriesJsonPasteInput');
+
+  function kipiYaz(deger) {
+    const gizli = diziEl('seriesJsonImportMode');
+    if (gizli && deger) gizli.value = deger;
+    document.querySelectorAll('#seriesJsonModeBolutlu button').forEach(b => b.setAttribute('aria-pressed', String(b.value === kip())));
+    diziGoster('seriesJsonYeri', diziSahneler().length > 0);
+  }
+
+  function onizle() {
+    const kutu = diziEl('seriesJsonPreview');
+    const ham = (metinAlani() || {}).value || '';
+    const bos = !ham.trim();
+    filmGoster(kutu, !bos);
+    const x = bos ? null : senaryoyuOku(ham);
+    diziKapali('btnConfirmSeriesJsonImport', !x || !!x.hata || !!diziMasa.istek);
+    if (bos || !kutu) return;
+    if (x.hata) { filmYaz(kutu, `<div class="uyari">${ikon('uyari')}<div>${vtKacis(x.hata)}</div></div>`); return; }
+    const gecis = { metin: 'Kesme (ilk karesiz)', zincir: 'Zincir', kesme: 'Kesme', erime: 'Erime' };
+    filmYaz(kutu, `<p class="dizi-onizleme-ozet">${x.sahneler.length} sahne bulundu, ${vtSayi(diziToplamSn(x.sahneler))} sn.${x.kadro.length ? ` Kadroya ${x.kadro.length} kayıt eklenir.` : ''}</p>
+      <ol>${x.sahneler.map((s, i) => `<li><span>${i + 1}</span><span>${vtKacis(s.name)}</span><span>${i ? `${gecis[s.baglanti]}, ` : ''}${vtSayi(diziSn(s))} sn</span></li>`).join('')}</ol>`);
+  }
+
+  function pencere(acik) {
+    diziPencere('seriesJsonImportModal', acik, 'seriesJsonPasteInput');
+    if (!acik) return;
+    kipiYaz();
+    onizle();
+  }
+
+  // Kadro kayıtları tek tek eklenir; biri eklenemezse senaryo yine alınır
+  async function kadroyuEkle(seriId, kadro) {
+    const esler = new Map();
+    let eklenemeyen = 0;
+    for (const k of kadro) {
+      const govde = { series_id: seriId, kind: k.kind, name: k.name, description_tr: k.description_tr, identity_en: k.identity_en };
+      if (/^(?:char|loc|prop)_[a-z0-9_]+$/.test(k.id)) govde.asset_id = k.id;
+      const onceki = new Set((diziMasa.liste.find(s => s.series_id === seriId) || { cast: [] }).cast.map(c => c.id));
+      try {
+        const data = await filmIste('/api/series/cast', govde);
+        diziYerineKoy(data.series);
+        const yeni = (data.series.cast || []).find(c => (k.id && c.id === k.id) || (!onceki.has(c.id) && c.name === k.name)) || (data.series.cast || []).find(c => c.name === k.name);
+        if (yeni) { if (k.id) esler.set(k.id, yeni.id); esler.set(k.name.toLowerCase(), yeni.id); }
+      } catch (e) {
+        eklenemeyen += 1;
       }
-    };
+    }
+    return { esler, eklenemeyen };
+  }
 
-    const refreshPreview = () => {
-      if (!ta || !ta.value.trim()) {
-        if (previewBox) previewBox.style.display = 'none';
-        return;
+  async function sahneleriAl() {
+    const x = senaryoyuOku((metinAlani() || {}).value);
+    if (x.hata) { onizle(); return; }
+    const yerine = kip() === 'replace' || !diziSahneler().length;
+    const oncekiler = diziBolum() ? { title: diziBolum().title, premise_tr: diziBolum().premise_tr, scenes: diziSahneler() } : null;
+    const sonuc = await diziIstek('ice', async () => {
+      let seri = diziSeri();
+      if (!seri) {
+        seri = (await filmIste('/api/series/create', {
+          title: x.diziAdi || 'Yeni dizi', logline: x.konu, visual_style: x.stil || 'zero_fx', aspect: x.bicim || 'landscape',
+          storyboard_engine: 'z_image_turbo', include_title_card: x.baslikKarti !== null ? x.baslikKarti : true,
+        })).series;
+        diziYerineKoy(seri);
+        Object.assign(diziMasa, { id: seri.series_id, bolumNo: 1, sahne: 0 });
       }
-      renderPreview(parseBulkClipsJson(ta.value), modeSel?.value || 'replace');
-    };
-
-    getEl('btnSeriesImportJson')?.addEventListener('click', () => toggle(true));
-    getEl('btnSeriesImportJsonEmpty')?.addEventListener('click', () => toggle(true));
-    getEl('btnCloseSeriesJsonModal')?.addEventListener('click', () => toggle(false));
-    getEl('btnCancelSeriesJsonModal')?.addEventListener('click', () => toggle(false));
-    ta?.addEventListener('input', refreshPreview);
-    modeSel?.addEventListener('change', refreshPreview);
-
-    fileInput?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (ta) ta.value = String(reader.result || '');
-        refreshPreview();
+      const bolum = diziBolum() || { episode_no: 1, scenes: [] };
+      const { esler, eklenemeyen } = await kadroyuEkle(seri.series_id, x.kadro);
+      const yeniler = x.sahneler.map(s => ({ ...s, cast_ids: s.cast_ids.map(id => esler.get(id) || esler.get(id.toLowerCase()) || id) }));
+      const govde = {
+        series_id: seri.series_id,
+        episode_no: bolum.episode_no || 1,
+        episode_title: (yerine && x.bolumAdi) || bolum.title || `Bölüm ${bolum.episode_no || 1}`,
+        premise_tr: (yerine && x.ozet) || bolum.premise_tr || '',
+        scenes: (yerine ? yeniler : [...(bolum.scenes || []), ...yeniler]).map((s, i) => ({ ...s, scene_no: i + 1 })),
       };
-      reader.onerror = () => toast('Dosya Hatası', 'JSON dosyası okunamadı.', 'error');
-      reader.readAsText(file, 'utf-8');
-      fileInput.value = '';
-    });
-
-    getEl('btnConfirmSeriesJsonImport')?.addEventListener('click', () => {
-      const parsed = parseBulkClipsJson(ta?.value || '');
-      if (!parsed.ok) {
-        renderPreview(parsed, modeSel?.value || 'replace');
-        return toast('JSON Hatası', parsed.error, 'error');
-      }
-
-      const mode = modeSel?.value || 'replace';
-      withBusy(getEl('btnConfirmSeriesJsonImport'), '⏳ Klipler Aktarılıyor...', 'İçe Aktarma Hatası', async () => {
-        let ser = activeSeries();
-        let ep = activeEpisode();
-        let createdNew = false;
-
-        if (!ser) {
-          const createRes = await postJson('/api/series/create', {
-            title: parsed.metaTitle || 'JSON İthal Film',
-            logline: parsed.metaLogline || '',
-            visual_style: parsed.metaStyle || 'zero_fx',
-            aspect: parsed.metaAspect || 'landscape',
-            storyboard_engine: 'z_image_turbo',
-            include_title_card: parsed.metaTitleCard !== null ? parsed.metaTitleCard : true,
-          });
-          ser = createRes.series;
-          upsertSeriesLocal(ser);
-          setActiveEpisodeNo(1);
-          ep = ser.episodes?.[0] || { episode_no: 1, title: 'Bölüm 1', premise_tr: '', scenes: [] };
-          createdNew = true;
-        }
-
-        const castIdMap = new Map();
-        if (parsed.castList.length > 0) {
-          for (const c of parsed.castList) {
-            try {
-              const payload = {
-                series_id: ser.series_id,
-                kind: c.kind,
-                name: c.name,
-                description_tr: c.description_tr,
-                identity_en: c.identity_en,
-              };
-              if (c.id && /^(?:char|loc|prop)_[a-z0-9_]+$/.test(c.id)) payload.asset_id = c.id;
-              const prevIds = new Set((ser.cast || []).map((x) => x.id));
-              const cRes = await postJson('/api/series/cast', payload);
-              if (cRes.series) {
-                ser = cRes.series;
-                upsertSeriesLocal(ser);
-                const saved = (ser.cast || []).find((x) => (c.id && x.id === c.id) || (!prevIds.has(x.id) && x.name === c.name))
-                  || (ser.cast || []).find((x) => x.name === c.name);
-                if (saved && saved.id) {
-                  if (c.id) castIdMap.set(c.id, saved.id);
-                  castIdMap.set(c.name.toLowerCase(), saved.id);
-                }
-              }
-            } catch (_) { /* cast uyarısı tüm içe aktarmayı kesmesin */ }
-          }
-        }
-
-        const existing = (mode === 'append' && !createdNew && Array.isArray(ep?.scenes)) ? ep.scenes : [];
-        const remappedScenes = parsed.scenes.map((sc) => ({
-          ...sc,
-          cast_ids: (sc.cast_ids || [])
-            .map((cid) => castIdMap.get(cid) || castIdMap.get(String(cid).toLowerCase()) || cid)
-            .filter(Boolean)
-            .slice(0, 8),
-        }));
-        const merged = [...existing, ...remappedScenes].slice(0, MAX_SCENES).map((sc, i) => ({
-          ...sc,
-          scene_no: i + 1,
-        }));
-
-        const updatePayload = {
-          series_id: ser.series_id,
-          episode_no: ep.episode_no || 1,
-          episode_title: parsed.epTitle && (mode === 'replace' || createdNew) ? parsed.epTitle : (ep.title || `Bölüm ${ep.episode_no || 1}`),
-          premise_tr: parsed.epPremise && (mode === 'replace' || createdNew) ? parsed.epPremise : (ep.premise_tr || ''),
-          scenes: merged,
-        };
-        if (parsed.metaAspect) updatePayload.aspect = parsed.metaAspect;
-        if (parsed.metaStyle) updatePayload.visual_style = parsed.metaStyle;
-        if (parsed.metaTitleCard !== null) updatePayload.include_title_card = parsed.metaTitleCard;
-
-        const res = await postJson('/api/series/update', updatePayload);
-
-        upsertSeriesLocal(res.series);
-        if (createdNew) renderSeriesSelector();
-        else renderActiveSeries();
-        if (ta) ta.value = '';
-        if (previewBox) previewBox.style.display = 'none';
-        toggle(false);
-        const totalSec = merged.reduce((acc, s) => acc + ((Number(s.frames) || 192) / 24), 0);
-        toast('📥 Klipler Aktarıldı', `${merged.length} klip (~${totalSec.toFixed(1)}s) bölüme yüklendi. İsterseniz önce Storyboard çizip ardından canlandırabilirsiniz.`, 'success', 6000);
-      });
-    });
+      if (x.bicim) govde.aspect = x.bicim;
+      if (x.stil) govde.visual_style = x.stil;
+      if (x.baslikKarti !== null) govde.include_title_card = x.baslikKarti;
+      diziYerineKoy((await filmIste('/api/series/update', govde)).series);
+      return { no: govde.episode_no, ilk: yerine ? 0 : (bolum.scenes || []).length, eklenemeyen };
+    }, { hata: (e) => filmYaz(diziEl('seriesJsonPreview'), `<div class="uyari">${ikon('uyari')}<div>${vtKacis(diziHataMetni(e))}</div></div>`) });
+    if (!sonuc) return;
+    metinAlani().value = '';
+    pencere(false);
+    diziBolumuAc(sonuc.no, { sahne: sonuc.ilk, sag: 'sahne' });
+    const geri = yerine && oncekiler && oncekiler.scenes.length ? { eylem: { metin: 'Geri al', calistir: () => geriAl(sonuc.no, oncekiler) }, sure: 12000 } : {};
+    vtBildir(`${x.sahneler.length} sahne alındı.${sonuc.eklenemeyen ? ` Kadrodan ${sonuc.eklenemeyen} kayıt eklenemedi, elle ekleyin.` : ''}`, sonuc.eklenemeyen ? 'dikkat' : 'hazir', geri);
   }
 
-  function registerFlfSceneHook() {
-    const b = getBridge();
+  function geriAl(no, onceki) {
+    const b = diziBolumler().find(y => Number(y.episode_no) === Number(no));
     if (!b) return;
-    const { mk, postJson, withBusy, saveDraftQuiet, upsertSeriesLocal, renderActiveSeries, toast, getEl } = b;
-    const prevHook = window.vtSeriesAutoHook;
-    window.vtSeriesAutoHook = {
-      onRenderSceneCard(ctx) {
-        if (prevHook && typeof prevHook.onRenderSceneCard === 'function') prevHook.onRenderSceneCard(ctx);
-        const { card, footer, ser, ep, idx, sc } = ctx;
-        if (sc.transition_note_tr) {
-          mk('div', 'sb-tr-ozet', `🔀 Geçiş Notu: ${sc.transition_note_tr}`, card);
-        }
-        const wrap = mk('div', '', '', card);
-        wrap.style.cssText = 'display:flex; flex-direction:column; gap:0.3rem; margin-top:0.2rem;';
-        const lbl = mk('div', '', `🏁 Son Kare (FLF / -EndImg)${sc.end_url ? ' — Hazır' : ''}`, wrap);
-        lbl.style.cssText = 'font-size:0.72rem; color:#94a3b8;';
-        if (sc.end_url) {
-          const thumb = mk('img', '', '', wrap);
-          thumb.src = `${sc.end_url}?t=${Date.now()}`;
-          thumb.alt = `Sahne ${idx + 1} Son Kare`;
-          thumb.style.cssText = 'width:100%; max-height:90px; object-fit:cover; border-radius:6px; border:1px solid rgba(148,163,184,0.25);';
-        }
-        const endTa = mk('textarea', 'studio-textarea sb-textarea', '', wrap);
-        endTa.rows = 2;
-        endTa.placeholder = 'İsteğe bağlı Son Kare (-EndImg / FLF) istemi...';
-        endTa.value = sc.end_prompt || '';
-        endTa.addEventListener('input', () => { sc.end_prompt = endTa.value; sc.use_flf = Boolean(endTa.value.trim() || sc.end_image); });
-        const btnEnd = mk('button', 'btn-tool', sc.end_url ? '🔄 Son Kareyi Yenile' : '🏁 Son Kareyi Çiz (FLF)', footer);
-        btnEnd.type = 'button';
-        if (sc.end_url && typeof window.vtSeriesDeleteImage === 'function') {
-          const btnEndDel = mk('button', 'btn-tool', '🗑️ Son Kareyi Sil', footer);
-          btnEndDel.type = 'button';
-          btnEndDel.addEventListener('click', () => window.vtSeriesDeleteImage(ser, ep, idx + 1, 'end', btnEndDel));
-        }
-        btnEnd.addEventListener('click', () => {
-          if (!endTa.value.trim()) return toast('İstem Gerekli', 'Son kare çizmek için FLF istemini doldurun.', 'error');
-          withBusy(btnEnd, '⏳ Son Kare...', 'FLF Hatası', async () => {
-            sc.end_prompt = endTa.value.trim();
-            await saveDraftQuiet(ser, ep);
-            const res = await postJson('/api/series/episode/storyboard', {
-              series_id: ser.series_id,
-              episode_no: ep.episode_no,
-              scene_no: idx + 1,
-              target: 'end',
-              end_prompt: sc.end_prompt,
-              engine: getEl('seriesMetaEngine')?.value || ser.storyboard_engine || 'z_image_turbo',
-              ref_images: (window.vtSeriesQwenRefs || []).filter(Boolean),
-            });
-            upsertSeriesLocal(res.series);
-            renderActiveSeries();
-            toast('Son Kare Hazır', `Sahne ${idx + 1} son karesi (-EndImg) çizildi.`, 'success');
-          });
-        });
-      },
-    };
+    Object.assign(b, onceki);
+    diziDegisti(no);
+    diziBolumuAc(no, { sag: 'sahne' });
   }
+
+  function dosyaAl(dosya) {
+    if (!dosya) return;
+    const o = new FileReader();
+    o.onload = () => { metinAlani().value = String(o.result || ''); onizle(); };
+    o.onerror = () => vtBildir('Dosya okunamadı.', 'dikkat');
+    o.readAsText(dosya, 'utf-8');
+  }
+
+  window.vtSeriesImport = { oku: senaryoyuOku };
 
   document.addEventListener('DOMContentLoaded', () => {
-    wireJsonImportModal();
-    registerFlfSceneHook();
+    ['btnSeriesImportJson', 'btnSeriesImportJsonBos', 'btnSeriesImportJsonEmpty'].forEach(k => diziDinle(k, 'click', () => pencere(true)));
+    ['btnCloseSeriesJsonModal', 'btnCancelSeriesJsonModal'].forEach(k => diziDinle(k, 'click', () => pencere(false)));
+    diziDinle('seriesJsonPasteInput', 'input', onizle);
+    diziDinle('btnConfirmSeriesJsonImport', 'click', sahneleriAl);
+    diziDinle('seriesJsonModeBolutlu', 'click', (e) => { const b = e.target.closest('button'); if (b) kipiYaz(b.value); });
+    const dosya = diziEl('seriesJsonFileInput');
+    diziDinle('btnSeriesJsonDosya', 'click', () => dosya && dosya.click());
+    diziDinle(dosya, 'change', () => { dosyaAl(dosya.files && dosya.files[0]); dosya.value = ''; });
   });
 })();

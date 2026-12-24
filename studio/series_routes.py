@@ -4,6 +4,7 @@ VideoTurko Studio — Mini Dizi Stüdyosu REST API Yardımcıları.
 studio/series_manager.py ve studio/series_ai.py ile /api/series/* uç noktalarını yönetir.
 """
 
+import contextlib
 import json
 import os
 import subprocess
@@ -12,7 +13,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from studio import series_ai, series_manager
+from studio import series_ai, series_manager, series_scenes, series_voice_job
 
 CF = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 _STILL_LOCK = threading.Lock()
@@ -20,7 +21,8 @@ _ACTIVE_STILL_PROCS: set[subprocess.Popen] = set()
 # Sunucuda o an cizilen storyboard karesi. Tarayici yenilense de istek sunucuda surer;
 # ikinci bir istek uret.ps1 GPU kilidine carpmasin diye once burada 409 ile durdurulur.
 _ACTIVE_SB: dict[str, Any] = {}
-_KILIT_MSG = "GPU su an baska bir uretim isinde (video, film veya onceki storyboard karesi). O is bitince tekrar deneyin."
+_GORSEL_KIMLIGI = "dizi_gorseli"        # kare ya da portre çizilirken ekran kartını tutan kayıt (sunucu/mesgul.py)
+_KILIT_MSG = "Ekran kartı şu an başka bir işte. O iş bitince yeniden deneyin."
 
 
 def _kill_proc_tree(proc: subprocess.Popen) -> None:
@@ -39,11 +41,37 @@ def _kill_proc_tree(proc: subprocess.Popen) -> None:
         pass
 
 
+def _kart_dolu(handler: Any, srv_mod: Any) -> bool:
+    """Ekran kartı başka bir işteyse 409 yanıtını gönderir."""
+    bilgi = srv_mod.surec.mesgul_bilgisi()
+    if bilgi:
+        handler.send_error_json(srv_mod.surec.mesgul_mesaji(bilgi), 409)
+    return bool(bilgi)
+
+
+@contextlib.contextmanager
+def _bolum_kaydi(srv_mod: Any, series_id: str, episode_no: int):
+    """(dizi, bölüm): diskteki son hâli, blok bitince kaydedilir. İstemler dakikalarca çevrilebilir; isteğin başında
+    okunan kayıt yazılsaydı o sırada yapılan değişiklikler silinirdi."""
+    with series_manager._YAZMA_KILIDI:
+        ser, ep = series_manager.ensure_episode(srv_mod.SERIES_DIR, series_id, episode_no)
+        yield ser, ep
+        series_manager.save_series(srv_mod.SERIES_DIR, ser)
+
+
+def _model_mesgul(handler: Any, srv_mod: Any) -> bool:
+    """Dil modeli ekran kartını kullanır: kart doluysa 409 yanıtını gönderir. Onay bekleyen film kartı tutmaz."""
+    if not srv_mod._is_gpu_busy_for_llm():
+        return False
+    handler.send_error_json(srv_mod.surec.mesgul_mesaji(), 409)
+    return True
+
+
 def cancel_active_still_renders() -> int:
-    """Terminates all active storyboard / reference portrait subprocesses."""
+    """Stops the drawing of storyboard frames and portraits, and any episode that is being voiced ("stop everything")."""
     with _STILL_LOCK:
         procs = list(_ACTIVE_STILL_PROCS)
-    stopped = 0
+    stopped = series_voice_job.iptal_et()
     for proc in procs:
         if proc.poll() is None:
             _kill_proc_tree(proc)
@@ -59,6 +87,8 @@ def _run_tracked_cmd(cmd: list[str], cwd: str | None = None, env: dict[str, str]
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         creationflags=CF,
     )
     with _STILL_LOCK:
@@ -74,14 +104,19 @@ def _run_tracked_cmd(cmd: list[str], cwd: str | None = None, env: dict[str, str]
             _ACTIVE_STILL_PROCS.discard(proc)
 
 
-def _translate_to_en_if_needed(text: str, kind: str, srv_mod: Any, model_variant: str = "censored") -> tuple[str, bool]:
+def _translate_to_en_if_needed(text: str, kind: str, srv_mod: Any, model_variant: str = "censored", istendi: bool = False) -> tuple[str, bool]:
     txt = str(text or "").strip()
-    if not txt or not series_ai.has_turkish_text(txt):
+    # Dil modeli ekran kartına yüklenir: süren üretimin belleğini yer. Kart doluyken metin olduğu gibi kalır.
+    if not txt or not series_ai.has_turkish_text(txt, istendi) or srv_mod._is_gpu_busy_for_llm():
         return txt, False
     sys_p, usr_p = series_ai.build_single_translation_prompt(kind, txt)
     res = srv_mod._run_qwen_cli(sys_p, usr_p, model_variant=model_variant)
     if res.get("success") and res.get("text"):
-        return res["text"].strip(), True
+        ceviri = res["text"].strip()
+        if kind == "video_prompt":      # dil modeli konuşmayı atladıysa ya da çevirdiyse geri konur
+            ceviri = ceviri.replace(", [camera move]", "")      # yönergedeki yer tutucuyu olduğu gibi yazıyor
+            ceviri += "".join(f" Spoken line in Turkish: '{k}'" for k in series_ai.tirnakli_konusmalar(txt) if k not in ceviri)
+        return ceviri, True
     return txt, False
 
 
@@ -94,6 +129,8 @@ def _render_still_image(
     srv_mod: Any,
     ref_image: Path | None = None,
     ref_images: list[Path] | None = None,
+    tohum: int | None = None,
+    sure_siniri: int = 300,
 ) -> tuple[bool, str | None]:
     engine_dir = srv_mod.get_engine_dir()
     sd_cli = engine_dir / ("sd-cli.exe" if sys.platform == "win32" else "sd-cli")
@@ -236,11 +273,13 @@ def _render_still_image(
         if valid_refs:
             cmd.extend(["-i", str(valid_refs[0].resolve()), "--strength", "0.65"])
 
+    if tohum is not None:
+        cmd.extend(["-s", str(int(tohum))])
     env = os.environ.copy()
     env["PATH"] = str(engine_dir.resolve()) + os.pathsep + env.get("PATH", "")
 
     try:
-        rc, out, err = _run_tracked_cmd(cmd, env=env, timeout=600 if use_realvis else 300)
+        rc, out, err = _run_tracked_cmd(cmd, env=env, timeout=600 if use_realvis else sure_siniri)
         if sdxl_tmp is not None:
             if rc != 0 or not sdxl_tmp.is_file():
                 return False, (err or out or f"sd-cli kod {rc}")[-300:]
@@ -278,11 +317,25 @@ def _fit_to_size(src: Path, dst: Path, width: int, height: int) -> bool:
     return bool(cv2.imwrite(str(dst), img))
 
 
+def _attach_render_progress(data: dict[str, Any] | None, srv_mod: Any) -> dict[str, Any] | None:
+    if not data or not isinstance(data.get("episodes"), list):
+        return data
+    for ep in data["episodes"]:
+        if isinstance(ep, dict):
+            prog = series_manager.get_episode_render_progress(srv_mod.FILM_JOBS_DIR, ep)
+            if prog is not None:
+                ep["render_progress"] = prog
+    return data
+
+
 def handle_series_get(handler: Any, path: str, srv_mod: Any) -> bool:
     if path == "/api/series":
-        items = series_manager.list_series(srv_mod.SERIES_DIR)
+        items = [_attach_render_progress(s, srv_mod) for s in series_manager.list_series(srv_mod.SERIES_DIR)]
         handler.send_json({"success": True, "series": items})
         return True
+
+    if path in srv_mod.dizi_ses.GET_ROTALARI:
+        return False                # seslendirme rotaları: sunucu/ek_rotalar.py yanıtlar
 
     if path.startswith("/api/series/"):
         sid = path[len("/api/series/") :].strip("/")
@@ -293,7 +346,7 @@ def handle_series_get(handler: Any, path: str, srv_mod: Any) -> bool:
         if not data:
             handler.send_error_json("Dizi bulunamadı", 404)
             return True
-        handler.send_json({"success": True, "series": data})
+        handler.send_json({"success": True, "series": _attach_render_progress(data, srv_mod)})
         return True
 
     return False
@@ -342,16 +395,69 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
                 premise_tr=body.get("premise_tr"),
                 scenes=body.get("scenes"),
             )
-        handler.send_json({"success": True, "series": ser})
+        handler.send_json({"success": True, "series": _attach_render_progress(ser, srv_mod)})
         return True
 
     if path == "/api/series/delete":
         sid = str(body.get("series_id") or "").strip()
-        ok = series_manager.delete_series(srv_mod.SERIES_DIR, sid)
+        ser_check = series_manager.get_series(srv_mod.SERIES_DIR, sid)
+        if not ser_check:
+            handler.send_error_json("Dizi bulunamadı", 404)
+            return True
+        active_fid = getattr(srv_mod, "_active_film_id", None)
+        active_alive = bool(getattr(srv_mod, "_active_film_thread", None) and srv_mod._active_film_thread.is_alive())
+        if active_alive and active_fid:
+            ep_fids = {str(f) for ep in (ser_check.get("episodes") or []) if isinstance(ep, dict)
+                       for f in [ep.get("film_id"), *(ep.get("film_ids") or [])]}
+            if active_fid in ep_fids:
+                handler.send_error_json("Bu diziye ait aktif bir üretim çalışıyor; önce durdurun.", 409)
+                return True
+        if series_voice_job.dizide_suren(sid):
+            handler.send_error_json("Bu dizinin bir bölümü seslendiriliyor. Önce durdurun.", 409)
+            return True
+        ok, deleted_films, freed_mb = series_manager.delete_series_with_assets(
+            srv_mod.SERIES_DIR, sid, srv_mod.FILM_JOBS_DIR
+        )
         if not ok:
             handler.send_error_json("Dizi bulunamadı", 404)
             return True
-        handler.send_json({"success": True})
+        handler.send_json({"success": True, "deleted_films": deleted_films, "freed_mb": freed_mb})
+        return True
+
+    if path == "/api/series/hard_reset":
+        if str(body.get("confirm") or "").strip() != "HARD_RESET":
+            handler.send_error_json("Hard reset için confirm='HARD_RESET' zorunludur.", 400)
+            return True
+        suren = srv_mod.surec.mesgul_bilgisi() or srv_mod.surec.film_birlestirme_bilgisi()
+        if suren:
+            handler.send_error_json(f"Şu an {srv_mod.surec.mesgul_ne(suren)} sürüyor. Silmeden önce durdurun.", 409)
+            return True
+        targets = [
+            srv_mod.SERIES_DIR,
+            srv_mod.FILM_JOBS_DIR,
+            srv_mod.JOBS_DIR,
+            srv_mod.MCP_JOBS_DIR,
+            srv_mod.MONTAJ_DIR,
+            srv_mod.ENHANCE_DIR,
+            srv_mod.RUNS_DIR / "lipsync",
+            srv_mod.RUNS_DIR / ".thumbs",
+        ]
+        from studio.sunucu import rota_galeri
+        kalanlar: list[str] = []
+        deleted_items, freed_mb = series_manager.hard_reset_runs(srv_mod.RUNS_DIR, targets, tek_klasorler=rota_galeri.tek_uretimler(), kalanlar=kalanlar)
+        try:
+            q_file = getattr(srv_mod, "QUEUE_FILE", None)
+            if q_file and series_manager.is_safe_subpath(q_file, [srv_mod.RUNS_DIR]):
+                q_file.write_text("[]", encoding="utf-8")
+        except OSError:
+            pass
+        handler.send_json({
+            "success": True,
+            "deleted_items": deleted_items,
+            "freed_mb": freed_mb,
+            "kalan": len(kalanlar),
+            "message": f"Hard reset tamamlandı: {deleted_items} klasör/dosya silindi ({freed_mb:.1f} MB boşaltıldı).",
+        })
         return True
 
     if path == "/api/series/cast":
@@ -385,9 +491,18 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
 
         if body.get("generate_portrait") and id_en:
             cast_dir = srv_mod.SERIES_DIR / sid / "cast"
-            p_name = f"portrait_{len(ser.get('cast', [])) + 1}.png"
+            no = len(ser.get("cast", [])) + 1
+            while (cast_dir / f"portrait_{no}.png").exists():      # başka karakterin ya da aynı karakterin önceki portresi
+                no += 1
+            p_name = f"portrait_{no}.png"
             out_p = cast_dir / p_name
-            ok, err = _render_still_image(id_en, out_p, 512, 512, ser.get("storyboard_engine", "z_image_turbo"), srv_mod)
+            if not srv_mod.surec.mesgul_al("dizi_gorseli", str(body.get("name") or ""), _GORSEL_KIMLIGI, devredilir=False):
+                handler.send_error_json(srv_mod.surec.mesgul_mesaji(), 409)
+                return True
+            try:
+                ok, err = _render_still_image(id_en, out_p, 512, 512, ser.get("storyboard_engine", "z_image_turbo"), srv_mod)
+            finally:
+                srv_mod.surec.mesgul_birak(_GORSEL_KIMLIGI)
             if not ok:
                 handler.send_error_json(err or "Portre üretilemedi", 500)
                 return True
@@ -421,8 +536,7 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
         if ep_count < 0 or ep_count > 12:
             handler.send_error_json("Bölüm sayısı 0-12 arasında olmalıdır", 400)
             return True
-        if srv_mod._is_gpu_busy_for_llm():
-            handler.send_error_json("GPU meşgul", 409)
+        if _model_mesgul(handler, srv_mod):
             return True
         variant = str(body.get("model_variant") or "censored")
         vstyle = str(body.get("visual_style") or "auto")
@@ -446,6 +560,13 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
     if path == "/api/series/episode/delete":
         sid = str(body.get("series_id") or "").strip()
         ep_no = int(body.get("episode_no") or 1)
+        if series_voice_job.dizide_suren(sid, ep_no):
+            handler.send_error_json("Bu bölüm seslendiriliyor. Önce durdurun.", 409)
+            return True
+        suren = "istem" if srv_mod.surec.metin_yaziliyor() else "dizi_gorseli" if _ACTIVE_SB else ""
+        if suren:       # sonuç bölüm numarasıyla kaydedilir, numaralar şimdi kaymasın
+            handler.send_error_json(f"Şu an {srv_mod.surec.mesgul_ne({'tur': suren})} sürüyor. Bitince yeniden deneyin.", 409)
+            return True
         try:
             ser = series_manager.delete_episode(srv_mod.SERIES_DIR, sid, ep_no)
             handler.send_json({"success": True, "series": ser})
@@ -459,8 +580,12 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
         variant = (ser or {}).get("model_variant", "censored")
         text = str(body.get("text") or "").strip()
         kind = str(body.get("kind") or "video_prompt")
-        en_txt, translated = _translate_to_en_if_needed(text, kind, srv_mod, variant)
-        handler.send_json({"success": True, "translated": translated, "english_text": en_txt})
+        istendi = bool(body.get("requested"))
+        turkce = series_ai.has_turkish_text(text, istendi)
+        if turkce and _model_mesgul(handler, srv_mod):
+            return True
+        en_txt, translated = _translate_to_en_if_needed(text, kind, srv_mod, variant, istendi)
+        handler.send_json({"success": True, "turkish": turkce, "translated": translated, "english_text": en_txt})
         return True
 
     if path == "/api/series/episode/script":
@@ -470,8 +595,7 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
         if not premise_tr:
             handler.send_error_json("Bölüm özeti (premise_tr) boş olamaz", 400)
             return True
-        if srv_mod._is_gpu_busy_for_llm():
-            handler.send_error_json("GPU meşgul", 409)
+        if _model_mesgul(handler, srv_mod):
             return True
         ser = series_manager.get_series(srv_mod.SERIES_DIR, sid)
         if not ser:
@@ -502,6 +626,7 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
             continuity_out=parsed.get("continuity_out"),
         )
         ep = next((e for e in ser.get("episodes", []) if int(e.get("episode_no", 0)) == ep_no), None)
+        _attach_render_progress(ser, srv_mod)
         handler.send_json({"success": True, "series": ser, "episode": ep})
         return True
 
@@ -524,6 +649,7 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
             handler.send_error_json(str(e), 400)
             return True
         ep = next((e for e in ser.get("episodes", []) if int(e.get("episode_no", 0)) == ep_no), None)
+        _attach_render_progress(ser, srv_mod)
         handler.send_json({"success": True, "series": ser, "episode": ep, "moved_to": moved, "target": target})
         return True
 
@@ -547,19 +673,30 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
         target = str(body.get("target") or "hero").strip().lower()
         if target not in ("hero", "end"):
             target = "hero"
+        with _STILL_LOCK:
+            busy = dict(_ACTIVE_SB)
+        if busy:
+            handler.send_error_json(f"Sahne {busy.get('scene_no')} için ilk kare çiziliyor; sayfa yenilense de sürer. Bitince yeniden deneyin.", 409)
+            return True
         raw_prompt = (
             body.get("end_prompt") or sc.get("end_prompt") or sc.get("hero_prompt") or sc.get("prompt") or ""
             if target == "end"
             else body.get("hero_prompt") or sc.get("hero_prompt") or sc.get("prompt") or ""
         )
+        if series_ai.has_turkish_text(raw_prompt) and _kart_dolu(handler, srv_mod):       # çeviri de ekran kartını kullanır
+            return True
         draw_p, tr_h = _translate_to_en_if_needed(raw_prompt, "hero_image", srv_mod, ser.get("model_variant", "censored"))
-        if target == "end":
-            if tr_h or (body.get("end_prompt") and body.get("end_prompt") != sc.get("end_prompt")):
-                sc["end_prompt"] = draw_p
-                series_manager.save_episode_draft(srv_mod.SERIES_DIR, sid, ep_no, scenes=ep.get("scenes"))
-        elif tr_h:
-            sc["hero_prompt"] = draw_p
-            series_manager.save_episode_draft(srv_mod.SERIES_DIR, sid, ep_no, scenes=ep.get("scenes"))
+        if tr_h or (target == "end" and body.get("end_prompt") and body.get("end_prompt") != sc.get("end_prompt")):
+            yer = next(i for i, s in enumerate(ep["scenes"], start=1) if s is sc)
+            with _bolum_kaydi(srv_mod, sid, ep_no) as (ser, taze):
+                scene_no = series_scenes.simdiki_no(taze["scenes"], yer, ep["scenes"])
+                if scene_no:
+                    taze["scenes"][scene_no - 1]["end_prompt" if target == "end" else "hero_prompt"] = draw_p
+                    taze["scenes"] = series_scenes.sahneleri_duzenle(taze["scenes"], taze["scenes"])
+            if not scene_no:
+                handler.send_error_json("Sahne bu sırada silindi, karesi çizilmedi.", 409)
+                return True
+            ep, sc = taze, taze["scenes"][scene_no - 1]
 
         ref_imgs: list[Path] = []
         if target == "end" and sc.get("hero_image"):
@@ -587,22 +724,23 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
                     ref_imgs.append(cand)
                     if len(ref_imgs) >= 4:
                         break
+        eng = str(body.get("engine") or ser.get("storyboard_engine") or "z_image_turbo")
+        # Library outfits are photographed on a white mannequin: Qwen is told to leave it out, the other engines would start from it
+        if any(r.parent.name.startswith("kiyafet_") for r in ref_imgs):
+            if eng.startswith("qwen"):
+                draw_p = f"{draw_p.rstrip(' .')}. The reference picture with a mannequin shows only clothes: take the clothes, no mannequin and no white mannequin surface in the scene, bare arms and legs are natural skin."
+            else:
+                ref_imgs = [r for r in ref_imgs if not r.parent.name.startswith("kiyafet_")]
         ref_img = ref_imgs[0] if ref_imgs else None
 
-        fname = f"sb_scene_{scene_no}_end.png" if target == "end" else f"sb_scene_{scene_no}.png"
+        kok = f"ep_{ep_no}/sb_scene_{scene_no}" + ("_end" if target == "end" else "")
+        fname = series_scenes.bos_ad(kok, series_scenes.oteki_kareler(ser["episodes"], haric=sc)).rsplit("/", 1)[-1] + ".png"
         out_p = srv_mod.SERIES_DIR / sid / f"ep_{ep_no}" / fname
-        eng = str(body.get("engine") or ser.get("storyboard_engine") or "z_image_turbo")
-        with _STILL_LOCK:
-            busy = dict(_ACTIVE_SB)
-            if not busy:
-                _ACTIVE_SB.update({"series_id": sid, "episode_no": ep_no, "scene_no": scene_no, "target": target})
-        if busy:
-            handler.send_error_json(
-                f"Sahne {busy.get('scene_no')} storyboard karesi hâlâ çiziliyor (sayfa yenilense de sunucuda sürer). "
-                "Bitince kare kaydedilir; sonra 'Tüm Eksik Kareleri Çiz' ile devam edin.",
-                409,
-            )
+        if not srv_mod.surec.mesgul_al("dizi_gorseli", str(ser.get("title") or ""), _GORSEL_KIMLIGI, devredilir=False):
+            handler.send_error_json(srv_mod.surec.mesgul_mesaji(), 409)
             return True
+        with _STILL_LOCK:
+            _ACTIVE_SB.update({"series_id": sid, "episode_no": ep_no, "scene_no": scene_no, "target": target})
         # Yeniden uretim: once gecici dosyaya ciz; basariliysa eski kareyi _silinen/'e tasi
         # ve yenisini yerine koy. Basarisiz olursa eski kare oldugu gibi kalir.
         tmp_p = out_p.with_name(out_p.stem + ".yeni" + out_p.suffix)
@@ -624,9 +762,10 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
             elif ok:
                 ok, err = False, "Çizilen kare dosyası bulunamadı"
         finally:
-            tmp_p.unlink(missing_ok=True)
             with _STILL_LOCK:
                 _ACTIVE_SB.clear()
+            srv_mod.surec.mesgul_birak(_GORSEL_KIMLIGI)      # silme hata verse de kart boşa çıkar
+            tmp_p.unlink(missing_ok=True)
         if not ok:
             if "VT-E-KILIT" in str(err or ""):
                 handler.send_error_json(_KILIT_MSG, 409)
@@ -635,11 +774,18 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
             return True
 
         rel = f"runs/series/{sid}/ep_{ep_no}/{fname}"
+        simdi = (series_manager.get_series(srv_mod.SERIES_DIR, sid) or {}).get("episodes") or []
+        sahneler = next((e.get("scenes") or [] for e in simdi if int(e.get("episode_no", 0)) == ep_no), [])
+        scene_no = series_scenes.simdiki_no(sahneler, next(i for i, s in enumerate(ep["scenes"], start=1) if s is sc), ep["scenes"])
+        if not scene_no:
+            handler.send_error_json(f"Kare çizildi ama sahnesi bu sırada silindi. Dosyası duruyor: {rel}", 409)
+            return True
         if target == "end":
             ser = series_manager.set_scene_end_image(srv_mod.SERIES_DIR, sid, ep_no, scene_no, rel)
         else:
             ser = series_manager.set_scene_storyboard_image(srv_mod.SERIES_DIR, sid, ep_no, scene_no, rel)
         ep = next((e for e in ser.get("episodes", []) if int(e.get("episode_no", 0)) == ep_no), None)
+        _attach_render_progress(ser, srv_mod)
         handler.send_json({"success": True, "series": ser, "episode": ep, "image": {"url": f"/media/{rel}", "path": rel, "duration": 1.0, "target": target}})
         return True
 
@@ -655,13 +801,15 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
             handler.send_error_json("Render edilecek sahne bulunamadı", 400)
             return True
 
+        if _kart_dolu(handler, srv_mod):
+            return True
+
         sahneler = []
-        changed = False
+        ceviriler: dict[str, str] = {}
         for idx, sc in enumerate(ep.get("scenes", []), start=1):
             prm, tr_p = _translate_to_en_if_needed(sc.get("prompt") or "", "video_prompt", srv_mod, ser.get("model_variant", "censored"))
             if tr_p:
-                sc["prompt"] = prm
-                changed = True
+                ceviriler[sc["prompt"]] = prm
             frames = int(sc.get("frames") or 192)
             has_hero = bool(sc.get("hero_image"))
             has_end = bool(sc.get("end_image"))
@@ -680,8 +828,10 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
                 item["son_kare"] = str((srv_mod.ROOT / sc["end_image"]).resolve())
             sahneler.append(item)
 
-        if changed:
-            ser = series_manager.save_episode_draft(srv_mod.SERIES_DIR, sid, ep_no, scenes=ep.get("scenes"))
+        if ceviriler:
+            with _bolum_kaydi(srv_mod, sid, ep_no) as (ser, ep):
+                for sc in ep["scenes"]:
+                    sc["prompt"] = ceviriler.get(sc.get("prompt"), sc.get("prompt"))
 
         senaryo: dict[str, Any] = {
             "baslik": f"{ser.get('title', 'Dizi')} - {ep.get('title', f'Bölüm {ep_no}')}",
@@ -696,8 +846,53 @@ def handle_series_post(handler: Any, path: str, body: dict[str, Any], srv_mod: A
         if ser.get("include_title_card", True):
             senaryo["baslik_karti"] = {"baslik": ser.get("title", ""), "alt_baslik": ep.get("title", f"Bölüm {ep_no}")}
 
-        film_id = srv_mod._launch_film_job(senaryo)
-        handler.send_json({"success": True, "film_id": film_id, "series": ser, "message": "Bölüm üretimi başlatıldı"})
+        want_resume = bool(body.get("resume", False))
+        reuse_film_id: str | None = None
+        prog_before: dict[str, Any] | None = None
+        if want_resume:
+            cand_id = str(ep.get("film_id") or "").strip()
+            prog_before = series_manager.get_episode_render_progress(srv_mod.FILM_JOBS_DIR, {**ep, "film_id": cand_id})
+            if not prog_before or not prog_before.get("film_id"):
+                handler.send_error_json("Devam ettirilecek kayıtlı bir bölüm üretimi bulunamadı", 404)
+                return True
+            reuse_film_id = prog_before["film_id"]
+
+        try:
+            if reuse_film_id:
+                try:
+                    film_id = srv_mod._launch_film_job(senaryo, film_id=reuse_film_id)
+                except TypeError:
+                    film_id = srv_mod._launch_film_job(senaryo)
+            else:
+                onceki_film = Path(str(ep.get("film_id") or "")).name
+                if onceki_film:
+                    srv_mod.otomatik_film.fc.secilen_cekimleri_tasi(srv_mod.FILM_JOBS_DIR / onceki_film, senaryo)
+                film_id = srv_mod._launch_film_job(senaryo)
+        except srv_mod.surec.MesgulHatasi as e:         # denetim ile başlatma arasında başka bir iş kartı aldı
+            handler.send_error_json(str(e), 409)
+            return True
+        with _bolum_kaydi(srv_mod, sid, ep_no) as (ser, ep):
+            if not reuse_film_id:
+                ep.update(final_video="", final_video_url="", final_frame="", status="draft")
+                for alan in ("voiced_video", "voiced_video_url", "voiced_film_id"):     # önceki filmin seslendirmesi; dosyası durur
+                    ep.pop(alan, None)
+            ep["film_id"] = film_id
+            fids = [str(x) for x in (ep.get("film_ids") or []) if str(x)]
+            ep["film_ids"] = fids if film_id in fids else [*fids, film_id]
+        _attach_render_progress(ser, srv_mod)
+        if want_resume and prog_before:
+            done_n = int(prog_before.get("done_count") or 0)
+            total_n = len(sahneler)
+            msg = f"Bölüm kaldığı yerden devam ediyor ({done_n}/{total_n} klip hazır, {prog_before.get('next_scene', done_n + 1)}. klipten sürdürülüyor)"
+        else:
+            msg = "Bölüm üretimi başlatıldı"
+        handler.send_json({
+            "success": True,
+            "film_id": film_id,
+            "resumed": bool(reuse_film_id),
+            "series": ser,
+            "message": msg,
+        })
         return True
 
     return False

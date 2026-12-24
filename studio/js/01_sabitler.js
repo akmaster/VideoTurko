@@ -1,14 +1,13 @@
-// VideoTurko Studio — 1. Sabitler ve yapılandırma
-// app.js'den bölündü. Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
+// VideoTurko Studio: 1. Sabitler
+// Üst düzey adlar bütün js/ dosyalarınca paylaşılır; sıra index.html'deki <script> sırasıdır (bkz. studio/MODULLER.md).
   // =========================================================================
-  // 1. CONSTANTS & CONFIGURATION
+  // 1. SABİTLER
   // =========================================================================
-  // CHG-123: photo engines and horror-film transformation presets
   const PHOTO_ENGINE_LABELS = {
-    z_image_turbo: 'Z-Image-Turbo Q8_0',
+    z_image_turbo: 'Z-Image-Turbo',
     qwen_edit: 'Qwen-Image-Edit 2509',
     qwen_edit_2511: 'Qwen-Image-Edit 2511',
-    realvis_xl: 'RealVisXL V5.0 (SDXL)',
+    realvis_xl: 'RealVisXL 5.0',
     minimax_h3: 'MiniMax H3',
   };
   const isQwenEditEngine = (v) => v === 'qwen_edit' || v === 'qwen_edit_2511';
@@ -19,54 +18,10 @@
     ghost: `Transform the person in image 1 into a ghost from a classic horror film. ${HORROR_KEEP_ID} Translucent pale skin, hollow dark-ringed eyes, long wet hair, old white nightgown, faint ethereal glow. Dark abandoned Victorian corridor, peeling wallpaper, drifting mist, moonlight through a cracked window. Photorealistic cinematic still, low-key lighting, desaturated cold tones, subtle film grain.`,
   };
 
+  // Modelin üretebildiği kare sayıları (17k + 5)
   const FRAME_SEQUENCE = [56, 73, 90, 107, 124, 141, 158, 175, 192, 209, 226, 243];
-  const FRAME_DURATIONS = {
-    56: 2.3,
-    73: 3.0,
-    90: 3.8,
-    107: 4.5,
-    124: 5.2,
-    141: 5.9,
-    158: 6.6,
-    175: 7.3,
-    192: 8.0,
-    209: 8.7,
-    226: 9.4,
-    243: 10.1
-  };
 
-  const TURBO_ESTIMATED_TIMES = {
-    56: '~1.2 Dk (74s)',
-    73: '~1.5 Dk',
-    90: '~1.8 Dk',
-    107: '~2.1 Dk',
-    124: '~2.4 Dk',
-    141: '~2.6 Dk',
-    158: '~2.8 Dk',
-    175: '~2.9 Dk',
-    192: '~3.0 Dk',
-    209: '~3.0 Dk (182s)',
-    226: '~3.3 Dk',
-    243: '~3.6 Dk'
-  };
-
-  const STANDARD_ESTIMATED_TIMES = {
-    56: '~2.0 Dk',
-    73: '~3.0 Dk',
-    90: '~4.5 Dk',
-    107: '~6.0 Dk',
-    124: '~8.0 Dk',
-    141: '~9.5 Dk',
-    158: '~10.5 Dk',
-    175: '~11.5 Dk',
-    192: '~12.5 Dk',
-    209: '~13.0 Dk',
-    226: '~14.0 Dk',
-    243: '~15.0 Dk'
-  };
-
-  const PRESETS = {};
-
+  const ISTEM_SINIRI = 20000;         // sunucunun kabul ettiği en uzun istem
   const MAX_LOG_HISTORY = 2000;
 
   // ---- Per-engine photo capabilities ---------------------------------------
@@ -79,55 +34,38 @@
     minimax_h3: { init_img: true, strength: false, batch: false, vram_mode: false, vae_tiling: false, refs: 0, negative: false, flow_shift: false, resolution: false, advanced: false },
   };
   const PHOTO_ENGINE_STEPS = { z_image_turbo: 8, qwen_edit: 20, qwen_edit_2511: 20, realvis_xl: 30, minimax_h3: 6 };
-  const PHOTO_ENGINE_SHORT = { z_image_turbo: 'Z-Image', qwen_edit: 'Qwen 2509', qwen_edit_2511: 'Qwen 2511', realvis_xl: 'RealVisXL', minimax_h3: 'MiniMax H3' };
-  const PHOTO_ENGINE_BADGES = { z_image_turbo: 'Z-Image-Turbo Q8_0', qwen_edit: 'Qwen-Image-Edit 2509', qwen_edit_2511: 'Qwen-Image-Edit 2511', realvis_xl: 'RealVisXL V5.0 (SDXL)', minimax_h3: 'MiniMax H3 (56 kare → orta kare)' };
-  const PHOTO_ENGINE_RECIPES = {
-    z_image_turbo: 'Reçete: 8 adım • CFG 1.0 • Euler + Simple • Flash-Attn • negatif istem kullanılmaz',
-    qwen_edit: 'Reçete: 20 adım • CFG 2.5 • Euler • flow-shift 3 • çoklu referans (<code>-r</code>)',
-    qwen_edit_2511: 'Reçete: 20 adım • CFG 2.5 • Euler • flow-shift 3 • çoklu referans (<code>-r</code>) • <code>qwen_image_zero_cond_t</code>',
-    realvis_xl: 'Reçete: 30 adım • CFG 5.0 • DPM++ 2M Karras • yerleşik negatif istem • 1024 px SDXL kovası (küçük boyutlar kovaya büyütülür)',
-    minimax_h3: 'Reçete: 56 kare video (6 adım • CFG 1.0 • 24 FPS) → orta kare otomatik ayıklanır',
-  };
-  const PHOTO_ENGINE_CHIPS = {
-    z_image_turbo: ['8 adım', 'CFG 1.0', 'Euler + Simple'],
-    qwen_edit: ['20 adım', 'CFG 2.5', 'Flow-shift 3'],
-    qwen_edit_2511: ['20 adım', 'CFG 2.5', 'Flow-shift 3'],
-    realvis_xl: ['30 adım', 'CFG 5.0', 'DPM++ 2M Karras'],
-    minimax_h3: ['56 kare', '6 adım', 'CFG 1.0', 'Tiled VAE kapalı'],
-  };
+
+  // Fotoğraf modunda "Bu modelde iyi sonuç için" altındaki öneriler
+  const QWEN_ONERILERI = [
+    'Görselleri istemde numarasıyla anın: "the man from image 1", "the woman from image 2".',
+    'Neyin aynı kalacağını, neyin değişeceğini açıkça yazın: yüz, saç, kıyafet, arka plan.',
+    'Flow shift ayarına yalnız sonuç tutarsızsa dokunun; varsayılanı 3.'
+  ];
   const PHOTO_ENGINE_TIPS = {
     z_image_turbo: [
-      '<strong>Betimlemeli istem:</strong> "şunu değiştir" yerine <strong>oluşmasını istediğiniz son fotoğrafı İngilizce tarif edin</strong> (örn. <em>"realistic portrait of the woman wearing a vibrant royal blue dress, natural light"</em>) veya <strong>✨ TR ➔ Sinematik EN</strong> menüsünden <em>Fotoğraf</em> modunu kullanın.',
-      '<strong>Yüz ve kimlik:</strong> Referanstaki kişinin ana hatlarını istemde koruyun.',
-      '<strong>Dönüşüm gücü:</strong> 8 adımlı modelde <code>0.25</code> altı 0–1 adım çalıştırdığı için alt sınır <strong>0.25</strong>\'tir; kıyafet/renk/sahne değişimi için <strong>0.60</strong> önerilir.'
+      '"Şunu değiştir" demek yerine görmek istediğiniz fotoğrafı İngilizce anlatın: "realistic portrait of the woman wearing a royal blue dress, natural light".',
+      'Yüz benzesin istiyorsanız kişinin yaşını, saçını ve yüz hatlarını istemde de yazın.',
+      'Kıyafet, renk ya da sahne değişecekse değişim miktarını Orta bırakın.'
     ],
-    qwen_edit: [
-      '<strong>Referansları adıyla anın:</strong> <em>"the man from image 1"</em>, <em>"the woman from image 2"</em>.',
-      '<strong>Neyin korunacağını yazın:</strong> yüz, saç, kıyafet ve arka plandan hangisinin değişeceğini açıkça belirtin.',
-      '<strong>Negatif istem</strong> isteğe bağlıdır; yerleşik çıplaklık engeli her zaman eklenir.',
-      '<strong>Flow shift</strong> (Gelişmiş) varsayılan 3\'tür; yalnız sonuç tutarsızsa değiştirin.'
-    ],
+    qwen_edit: QWEN_ONERILERI,
+    qwen_edit_2511: QWEN_ONERILERI,
     realvis_xl: [
-      '<strong>İngilizce ve betimleyici yazın:</strong> özne, ışık, lens, ortam.',
-      '<strong>SDXL kovaları</strong> en iyi sonucu verir (1024×1024, 1152×896, 896×1152, 1344×768, 768×1344); küçük boyutlar sunucuda kovaya büyütülür.',
-      '<strong>Dönüşüm gücü</strong> 30 adım üzerinden çalışır; yüzü korumak için 0.40–0.60 deneyin.'
+      'İngilizce ve betimleyerek yazın: kişi, ışık, lens, ortam.',
+      '1024x1024, 1152x896, 896x1152, 1344x768 ve 768x1344 en iyi sonucu verir; küçük boyutlar bunlara büyütülür.',
+      'Yüzü korumak için değişim miktarını 0,40 ile 0,60 arasında tutun.'
     ],
     minimax_h3: [
-      'Bu motor <strong>56 karelik kısa bir video</strong> üretip orta kareyi fotoğraf olarak alır.',
-      'Video istemi gibi yazın; hareket az olursa orta kare daha net olur.',
-      'Boyut sabittir: yalnız yatay (640×384) veya dikey (384×640) seçilir.'
+      'Bu model 56 karelik kısa bir video üretir, ortadaki kareyi fotoğraf olarak verir.',
+      'Video istemi gibi yazın. Hareket azsa kare daha net çıkar.'
     ],
   };
-  PHOTO_ENGINE_TIPS.qwen_edit_2511 = PHOTO_ENGINE_TIPS.qwen_edit;
-  const PHOTO_ENGINE_DEFAULT_RES = { z_image_turbo: [768, 1344], qwen_edit: [1024, 1024], qwen_edit_2511: [1024, 1024], realvis_xl: [1024, 1024], minimax_h3: [640, 384] };
 
-
+  // İstem çeviri biçimleri (js/06). Sunucudaki beyaz listeyle aynı olmalı: llm_bridge.py ALLOWED_PROMPT_MODES
   const AI_MODE_LABELS = {
-    cinematic: '✨ TR ➔ Sinematik EN ▾',
-    slices: '🎞️ TR ➔ 4 Zaman Dilimi ▾',
-    realistic_raw: '📷 TR ➔ Sıfır Efekt EN ▾',
-    photo: '📸 TR ➔ Fotoğraf EN ▾',
-    translate_only: '🌐 TR ➔ Birebir Çeviri ▾',
-    short: '⚡ TR ➔ Kısa Taslak ▾',
+    cinematic: 'Video',
+    slices: 'Dört dilim',
+    realistic_raw: 'Doğal',
+    photo: 'Fotoğraf',
+    translate_only: 'Birebir',
+    short: 'Kısa',
   };
-

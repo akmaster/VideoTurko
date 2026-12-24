@@ -9,6 +9,7 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
 import time
 
 srv = None  # bound by studio/server.py at import time
@@ -79,15 +80,34 @@ def get_ram_usage() -> dict:
         return {"load_pct": 0, "used_gb": 0.0, "total_gb": 0.0}
 
 
+_YOKLAMA_KILIDI = {"gpu": threading.Lock(), "kapi": threading.Lock()}
+_yoklamalar: dict = {}      # name: (valid until, value)
+
+
+def _sakla(ad: str, sor, sn):
+    """Runs a probe that starts a process at most once per ``sn(value)`` seconds; concurrent requests share the result."""
+    with _YOKLAMA_KILIDI[ad]:
+        son, deger = _yoklamalar.get(ad, (0.0, None))
+        if deger is None or time.monotonic() >= son:
+            deger = sor()
+            _yoklamalar[ad] = (time.monotonic() + sn(deger), deger)
+        return deger
+
+
 def get_gpu_info() -> dict:
-    """Queries GPU name, VRAM, compute capability, driver and utilization via nvidia-smi."""
+    """GPU name, VRAM, compute capability, driver and utilization. The status line, the job poll and the estimates ask
+    several times a second: one nvidia-smi answer serves them for 2 s."""
+    return dict(_sakla("gpu", _nvidia_smi, lambda _: 2.0))
+
+
+def _nvidia_smi() -> dict:
     try:
         cmd = [
             "nvidia-smi",
             "--query-gpu=name,memory.used,memory.total,compute_cap,driver_version,utilization.gpu,utilization.memory",
             "--format=csv,noheader,nounits",
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=5, creationflags=srv.CF)
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5, creationflags=srv.CF)
         if res.returncode == 0 and res.stdout.strip():
             lines = res.stdout.strip().splitlines()
             first = [item.strip() for item in lines[0].split(",")]
@@ -171,7 +191,12 @@ def get_system_telemetry() -> dict:
 
 
 def get_gate_ready() -> tuple[bool, str]:
-    """Tests if Python and OpenCV/NumPy are available for the quality gate."""
+    """Are Python, OpenCV and NumPy available for the quality gate? Installed packages stay installed: a yes is kept
+    for 10 minutes, a no for 10 s."""
+    return _sakla("kapi", _kapi_yokla, lambda y: 600.0 if y[0] else 10.0)
+
+
+def _kapi_yokla() -> tuple[bool, str]:
     python_bin = os.environ.get("VT_PYTHON", sys.executable)
     try:
         res = subprocess.run(
@@ -207,6 +232,7 @@ def get_system_status() -> dict:
     realvis_ready = srv.check_realvis_ready()
 
     ready = engine_found and all_models_found
+    sinir = srv.profiller.kare_sinirlari((gpu or {}).get("vram_total_mb") or 0)
 
     return {
         "ready": ready,
@@ -233,14 +259,16 @@ def get_system_status() -> dict:
         "gate_message": gate_msg,
         "active_job": active_job,
         "active_film_id": srv._active_film_id,
+        "mesgul": srv.surec.mesgul_bilgisi(),       # {"tur", "ad", "kimlik"} of any work on the card, or None
         "valid_frames": srv.VALID_FRAMES,
         "default_resolution": {"width": 640, "height": 384},
         "fps": 24,
         "max_frames": {
-            "default": 243 if ((gpu.get("vram_total_mb", 0) if gpu else 0) >= 8000) else 209,
+            "default": sinir["metin"],
             "single_scene_8gb": 243,
             "single_scene_4gb": 209,
-            "init_img": 209 if ((gpu.get("vram_total_mb", 0) if gpu else 0) >= 8000) else 192,
+            "init_img": sinir["ilk"],
+            "end_img": sinir["son"],        # this card; the two below are fixed values for older clients
             "end_img_small_gpu": 175,
             "end_img_large_gpu": 192,
         },

@@ -1,155 +1,267 @@
-/* VideoTurko Studio — İstem rehberi ve ajan modalı
-   style.css'ten bölündü; sıra style.css'teki @import sırasıdır (cascade). */
-/* =========================================================================
-   18. PROMPT GUIDE & AI AGENT MODAL
-   ========================================================================= */
-.guide-header-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.agent-info-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-md);
-  margin-bottom: 14px;
-  line-height: 1.5;
-  color: var(--text-main);
-}
-.code-box-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.code-box-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.agent-code-pre {
-  background: #0d1117;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.6;
-  color: #c9d1d9;
-  white-space: pre-wrap;
-  word-break: break-word;
-  max-height: 480px;
-  overflow-y: auto;
-}
-.formula-cards-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.formula-card {
-  display: flex;
-  gap: 14px;
-  padding: 14px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  transition: border-color 0.2s ease;
-}
-.formula-card:hover {
-  border-color: var(--border-medium);
-}
-.formula-card-num {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: #cfd3da;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 13px;
-  flex-shrink: 0;
-}
-.formula-card-body h4 {
-  margin: 0 0 6px;
-  font-size: 14px;
-  color: var(--text-main);
-}
-.formula-card-body p {
-  margin: 0 0 8px;
-  font-size: 13px;
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-.formula-card-body code {
-  display: block;
-  background: #0d1117;
-  padding: 8px 10px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #e6edf3;
-  word-break: break-word;
-  margin-bottom: 6px;
-}
-.formula-card-body small {
-  color: var(--accent-emerald);
-  font-size: 11px;
-}
-.example-prompt-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 14px;
-  margin-bottom: 12px;
-}
-.example-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-.example-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.example-desc {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.example-textarea {
-  width: 100%;
-  background: #0d1117;
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  padding: 8px 10px;
-  font-size: 12px;
-  color: #c9d1d9;
-  font-family: inherit;
-  resize: vertical;
-}
-.btn-use-example {
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  color: #10b981;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.btn-use-example:hover {
-  background: #10b981;
-  color: #fff;
+/* VideoTurko Studio: İstem rehberi ve İngilizceye çevir pencereleri */
+
+/* ---- İstem rehberi ---- */
+.rehber {
+  padding-block: 0;
 }
 
+.rehber-bolum {
+  padding-block: var(--a-4);
+}
+
+.rehber-bolum + .rehber-bolum {
+  border-top: 1px solid var(--cizgi-guclu);
+}
+
+.rehber-bolum h3 {
+  font: 600 var(--y-15);
+}
+
+.rehber-bolum h4 {
+  font: 600 var(--y-13);
+}
+
+.rehber-bolum .alan-ipucu {
+  max-width: 78ch;
+  margin-top: var(--a-1);
+}
+
+.rehber-bolum.katlanir > summary {
+  font: 600 var(--y-15);
+}
+
+/* Dört parça: süre cetvelinin aynısı, dört eşit aralık */
+.dort-parca {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: var(--a-4);
+  border-top: 1px solid var(--cizgi-canli);
+}
+
+.dort-parca > li {
+  position: relative;
+  padding: 10px var(--a-4) 0 0;
+}
+
+.dort-parca > li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--yazi);
+}
+
+.parca-zaman {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--yazi-2);
+  font: var(--y-12);
+  font-stretch: var(--dar);
+  font-variant-numeric: tabular-nums;
+}
+
+.dort-parca p {
+  margin-block: 2px var(--a-2);
+  color: var(--yazi-2);
+}
+
+.rehber code {
+  color: var(--yazi-3);
+  font: 12px/16px var(--aile-gunluk);
+  overflow-wrap: anywhere;
+}
+
+/* Ses katmanları ve süreler: çizgili liste */
+.katmanlar > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--a-3);
+  padding-block: var(--a-2);
+}
+
+.katmanlar > div + div {
+  border-top: 1px solid var(--cizgi);
+}
+
+.katmanlar dt {
+  font-weight: 600;
+}
+
+.katmanlar dd {
+  margin: 0;
+  color: var(--yazi-2);
+}
+
+.sure-tablosu {
+  width: 100%;
+  max-width: 640px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.sure-tablosu th {
+  padding: var(--a-3) 0 var(--a-1);
+  font: 600 var(--y-13);
+  text-align: left;
+}
+
+.sure-tablosu tbody:first-child th {
+  padding-top: 0;
+}
+
+.sure-tablosu th small {
+  display: block;
+  color: var(--yazi-3);
+  font: var(--y-12);
+}
+
+.sure-tablosu td {
+  width: 33.33%;
+  padding-block: 3px;
+  border-top: 1px solid var(--cizgi);
+  color: var(--yazi-2);
+}
+
+.sure-tablosu td:first-child {
+  color: var(--yazi);
+}
+
+/* Hazır örnekler */
+.example-prompt-card + .example-prompt-card {
+  margin-top: var(--a-5);
+}
+
+.ornek-bas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--a-3);
+}
+
+.ornek-bas > .dugme {
+  margin-left: auto;
+}
+
+.ornek-bilgi {
+  color: var(--yazi-3);
+  font: var(--y-12);
+}
+
+.example-prompt-card > p {
+  margin-block: 2px var(--a-2);
+  color: var(--yazi-2);
+}
+
+.yonerge-bas {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--a-4);
+}
+
+.yonerge-bas > .alan-ipucu {
+  flex: 1;
+}
+
+.yonerge {
+  max-height: 320px;
+  margin-top: var(--a-3);
+  padding: var(--a-3);
+  border-radius: 2px;
+  background: var(--oluk);
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.yonerge > code {
+  color: var(--yazi-2);
+}
+
+/* ---- İngilizceye çevir ---- */
+.ceviri {
+  display: flex;
+  flex-direction: column;
+  gap: var(--a-4);
+}
+
+.ceviri > .alan,
+.modal-body.ceviri > .alan + .alan,
+.ceviri > .ayar {
+  margin-top: 0;
+}
+
+.ceviri textarea {
+  max-height: 240px;
+  font: var(--y-15);
+  field-sizing: content;
+}
+
+/* Biçim: bitişik altı seçenek, seçili olan açık gri */
+.bicimler {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--cizgi-guclu);
+  border-radius: var(--kose);
+  background: var(--cizgi-guclu);
+  overflow: hidden;
+}
+
+.bicimler > button {
+  padding: 7px var(--a-3) var(--a-2);
+  border: 0;
+  background: var(--zemin);
+  color: var(--yazi-2);
+  font: 500 var(--y-13);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--sure) var(--egri);
+}
+
+.bicimler > button:hover {
+  background: var(--satir-ustu);
+  color: var(--yazi);
+}
+
+.bicimler > button:focus-visible {
+  outline-offset: -3px;
+}
+
+.bicimler > .active {
+  background: var(--secili);
+  color: var(--yazi);
+}
+
+.bicimler small {
+  display: block;
+  color: var(--yazi-3);
+  font: var(--y-12);
+}
+
+.bicimler > .active small {
+  color: var(--yazi-2);
+}
+
+@media (max-width: 900px) {
+  .dort-parca {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--a-4);
+    border-top: 0;
+  }
+
+  .bicimler {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .katmanlar > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  /* Dört seçenek dar pencerede yazısı kadar yer alır */
+  #aiFrameRefGrid > button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+  }
+}

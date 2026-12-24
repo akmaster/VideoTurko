@@ -164,15 +164,23 @@ def build_qwen_system_prompt(
 
 
 def _clean_llama_output(raw: str) -> str:
-    txt = str(raw or "").strip()
-    # Strip llama-cli prompt/perf footers
+    """Yalnız modelin yanıtı. Güncel llama-cli stdout'a açılış yazısını, istemin yankısını ve kapanışı da basar."""
+    txt = str(raw or "").replace("\r\n", "\n")
+    # Yankı: uzun istemin ilk 500 karakteri "... (truncated)" ile, kısa istemin tamamı asistan etiketiyle biter.
+    for yanki_sonu in (" ... (truncated)\n", "<|im_start|>assistant\n"):
+        if yanki_sonu in txt:
+            txt = txt.split(yanki_sonu, 1)[1]
+            break
+    else:
+        txt = re.sub(r"\A(?:.*\n)*?available commands:\n(?:[ \t]+/.*\n?)+", "", txt, count=1)
+    txt = re.split(r"<\|im_(?:start|end)\|>|<\|endoftext\|>", txt)[0]
     lines = []
     for ln in txt.splitlines():
         s = ln.strip()
-        if s.startswith("> ") or s.startswith("[ Prompt:") or s == "Exiting..." or s.startswith("llama_perf"):
+        if s == ">" or s.startswith("> ") or s.startswith("[ Prompt:") or s == "Exiting..." or s.startswith("llama_perf"):
             continue
         lines.append(ln)
-    cleaned = "\n".join(lines).strip()
+    cleaned = "\n".join(lines).strip().removesuffix("[end of text]").rstrip()
     if cleaned.startswith('"') and cleaned.endswith('"') and len(cleaned) > 2:
         cleaned = cleaned[1:-1].strip()
     return cleaned
@@ -220,17 +228,20 @@ def run_qwen_cli(
             "--temp", str(float(temperature)),
             "-ngl", "99",
             "--no-display-prompt",
+            "-st",
         ]
-        res = runner(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180, creationflags=CF)
+        # -st ve kapalı stdin: yanıttan sonra yeni soru beklemesin. Beklerse Studio'nun konsolunda 180 sn asılı kalır.
+        res = runner(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                     timeout=180, creationflags=CF)
         if res.returncode != 0:
             err = (res.stderr or res.stdout or "").strip()[-300:]
-            return {"success": False, "error": f"LLM çıkarım hatası (kod {res.returncode}): {err}"}
+            return {"success": False, "error": f"Dil modeli çalışmadı (kod {res.returncode}). {err}"}
         out_txt = _clean_llama_output(res.stdout)
         if not out_txt:
-            return {"success": False, "error": "LLM boş yanıt döndürdü."}
+            return {"success": False, "error": "Dil modeli boş yanıt verdi. Yeniden deneyin."}
         return {"success": True, "text": out_txt, "model_variant": model_variant}
     except subprocess.TimeoutExpired:
-        return {"success": False, "error": "LLM çıkarımı zaman aşımına uğradı (180 sn)."}
+        return {"success": False, "error": "Dil modeli 3 dakikada yanıt vermedi. Ekran kartını kullanan başka programları kapatıp yeniden deneyin."}
     except Exception as e:
         return {"success": False, "error": str(e)}
     finally:
@@ -257,7 +268,7 @@ def enhance_prompt_with_qwen(
     if is_gpu_busy_fn and is_gpu_busy_fn():
         return {
             "success": False,
-            "error": "GPU meşgul: Video üretimi devam ederken LLM çalıştırılamaz.",
+            "error": "Ekran kartı meşgul. Süren üretim bitince yeniden deneyin.",
             "error_code": "VRAM_BUSY",
         }
     clean_p = str(prompt or "").strip()
@@ -275,7 +286,11 @@ def enhance_prompt_with_qwen(
         character_context=character_context,
     )
     runner = qwen_runner or run_qwen_cli
-    res = runner(sys_p, clean_p, model_variant=model_variant)
+    if mode == "translate_only":
+        from studio import ceviri       # word for word: style, sound and frame notes are not added
+        res = ceviri.birebir(clean_p, runner, model_variant, str(character_context or "").strip())
+    else:                               # a long prompt was cut off at 512 tokens
+        res = runner(sys_p, clean_p, model_variant=model_variant, max_tokens=max(512, min(4096, 256 + len(clean_p) // 2)))
     if not res.get("success"):
         return res
     return {

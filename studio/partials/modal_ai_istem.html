@@ -1,129 +1,82 @@
+  <!-- İngilizceye çevir: Üret'teki istem, filmdeki tek sahne ya da bütün sahneler (js/06 openAiPromptModal) -->
   <div class="modal-overlay" id="aiPromptModal" style="display: none;">
     <div class="modal-content modal-content-md">
       <div class="modal-header">
-        <h3>✨ Qwen 2.5 AI İstem Modları</h3>
-        <button type="button" class="btn-modal-close" id="btnCloseAiPromptModal" title="Kapat">✕</button>
+        <h2 id="aiPromptBaslik">İngilizceye çevir</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnCloseAiPromptModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
-      <div class="modal-body ai-prompt-modal-body">
-        <div class="form-group">
-          <div class="ai-label-row">
-            <label class="form-label">Model Türü (Sansürlü / Sansürsüz):</label>
-            <span class="ai-sub-hint" id="aiModelVariantHint">İstediğiniz modeli tek tıkla seçebilirsiniz</span>
+      <div class="modal-body ceviri">
+        <div class="ayar">
+          <span class="ayar-ad" id="aiModelAdi">Senaryo modeli</span>
+          <div class="bolutlu" id="aiModelVariantGrid" role="group" aria-labelledby="aiModelAdi">
+            <button type="button" class="active" data-ai-variant="censored">Standart</button>
+            <button type="button" data-ai-variant="uncensored">Sansürsüz</button>
           </div>
-          <div class="ai-pill-grid ai-variant-grid" id="aiModelVariantGrid">
-            <button type="button" class="btn-ai-pill active" data-ai-variant="censored">
-              <strong>🛡️ Sansürlü (Resmi Qwen 2.5)</strong>
-              <small>Q4_K_M • En yüksek format ve kural uyumu</small>
-            </button>
-            <button type="button" class="btn-ai-pill btn-ai-pill-uncensored" data-ai-variant="uncensored">
-              <strong>🔓 Sansürsüz (Abliterated v2)</strong>
-              <small>i1-Q5_K_M • Kısıtlamasız özgür çeviri</small>
-            </button>
+        </div>
+        <div class="uyari" id="aiModelVariantHint" hidden>
+          <svg class="ikon" aria-hidden="true"><use href="#ik-uyari"></use></svg>
+          <div>Senaryo modeli kurulu değil. Kurmak için VideoTurko klasöründe bu komutu çalıştırın:
+            <div class="komut"><code>py -3 scripts/llm_hazirla.py</code><button type="button" class="dugme dugme-dar" data-kopyala>Kopyala</button></div>
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="aiModalSourceInput" class="form-label">Türkçe İstem / Sahne Fikri:</label>
-          <textarea id="aiModalSourceInput" class="studio-textarea ai-modal-source-textarea" rows="3" placeholder="Çevirmek veya zenginleştirmek istediğiniz sahne fikrini yazın..."></textarea>
+        <div class="alan">
+          <label class="alan-etiket" for="aiModalSourceInput">Türkçe istem</label>
+          <textarea id="aiModalSourceInput" class="girdi" rows="6" placeholder="Yağmurlu bir gece, kadın boş perona iner. Kamera yavaşça yaklaşır."></textarea>
         </div>
 
-        <div class="form-group">
-          <label class="form-label">1. Dönüştürme Modu:</label>
-          <div class="ai-pill-grid ai-mode-grid" id="aiModeGrid">
-            <button type="button" class="btn-ai-pill active" data-ai-mode="cinematic">
-              <strong>🎬 Sinematik Video</strong>
-              <small>Tek kesintisiz çekim, kamera ve ışık</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-mode="slices">
-              <strong>🎞️ 4 Zaman Dilimi</strong>
-              <small>MiniMax H3 Pro [0..s] yönetmen formatı</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-mode="realistic_raw">
-              <strong>📷 Gerçekçi / Sıfır Efekt</strong>
-              <small>Ham doğal gerçeklik, sıfır CGI/filtre</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-mode="photo">
-              <strong>📸 Fotoğraf / Görsel</strong>
-              <small>Z-Image-Turbo sabit kare (hareket/ses yok)</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-mode="translate_only">
-              <strong>🌐 Sadece Çeviri (Birebir)</strong>
-              <small>Ekstra süsleme eklemeden TR ➔ EN</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-mode="short">
-              <strong>⚡ Kısa &amp; Net Taslak</strong>
-              <small>Öz, kompakt ve hızlı İngilizce</small>
-            </button>
+        <div class="alan">
+          <span class="alan-etiket" id="aiBicimAdi">Biçim</span>
+          <div class="bicimler" id="aiModeGrid" role="group" aria-labelledby="aiBicimAdi">
+            <button type="button" class="active" data-ai-mode="translate_only">Birebir<small>Yazdığınızı çevirir</small></button>
+            <button type="button" data-ai-mode="cinematic">Video<small>Yeniden yazar, kamera ve ışık ekler</small></button>
+            <button type="button" data-ai-mode="slices">Dört dilim<small>Dört eşit zaman parçası</small></button>
+            <button type="button" data-ai-mode="realistic_raw">Doğal<small>Efektsiz</small></button>
+            <button type="button" data-ai-mode="photo">Fotoğraf<small>Hareket ve ses yazmaz</small></button>
+            <button type="button" data-ai-mode="short">Kısa<small>Bir iki cümle</small></button>
           </div>
         </div>
 
-        <div class="form-group" id="aiFrameRefGroup">
-          <div class="ai-label-row">
-            <label class="form-label">2. Referans Kare Uyumu:</label>
-            <span class="ai-sub-hint" id="aiFrameRefHint">Birebir Çeviri dahil tüm video modlarıyla çalışır</span>
+        <div class="ayar-kume" id="aiFrameRefGroup">
+          <div class="ayar">
+            <span class="ayar-ad" id="aiReferansAdi">Referans kare</span>
+            <div class="bolutlu" id="aiFrameRefGrid" role="group" aria-labelledby="aiReferansAdi">
+              <button type="button" class="active" data-ai-ref="none">Yok</button>
+              <button type="button" data-ai-ref="init_only">İlk kare</button>
+              <button type="button" data-ai-ref="end_only">Son kare</button>
+              <button type="button" data-ai-ref="flf_both">İkisi</button>
+            </div>
           </div>
-          <div class="ai-pill-grid ai-ref-grid" id="aiFrameRefGrid">
-            <button type="button" class="btn-ai-pill active" data-ai-ref="none">
-              <strong>🚫 Yok (Metinden)</strong>
-              <small>Görsel referans yok</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-ref="init_only">
-              <strong>▶️ Sadece İlk Kare</strong>
-              <small>-InitImg başlangıç akışı</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-ref="end_only">
-              <strong>⏹️ Sadece Son Kare</strong>
-              <small>-EndImg hedef bitiş akışı</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-ref="flf_both">
-              <strong>🔄 İlk &amp; Son Kare</strong>
-              <small>FLF iki kare arası geçiş</small>
-            </button>
-          </div>
+          <p class="alan-ipucu ayar-ipucu" id="aiFrameRefHint" hidden></p>
         </div>
 
-        <div class="form-group">
-          <label class="form-label">3. Görsel Stil / Efekt Düzeyi:</label>
-          <div class="ai-pill-grid ai-style-grid" id="aiVisualStyleGrid">
-            <button type="button" class="btn-ai-pill active" data-ai-style="auto">
-              <strong>✨ Otomatik</strong>
-              <small>Moda uygun</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-style="zero_fx">
-              <strong>📷 Sıfır Efekt</strong>
-              <small>Ham doğal kamera</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-style="cinema_35mm">
-              <strong>🎞️ 35mm Sinema</strong>
-              <small>Film dokusu</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-style="cyberpunk">
-              <strong>🌆 Siberpunk</strong>
-              <small>Neon atmosfer</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-style="animation_3d">
-              <strong>🎨 3D Animasyon</strong>
-              <small>Stüdyo animasyon</small>
-            </button>
-            <button type="button" class="btn-ai-pill" data-ai-style="documentary">
-              <strong>📹 Belgesel</strong>
-              <small>Doğal gün ışığı</small>
-            </button>
-          </div>
+        <div class="ayar">
+          <label class="ayar-ad" for="aiVisualStyleGrid">Görsel stil</label>
+          <select class="secim" id="aiVisualStyleGrid">
+            <option value="auto" data-ai-style="auto" selected>Modele bırak</option>
+            <option value="zero_fx" data-ai-style="zero_fx">Doğal</option>
+            <option value="cinema_35mm" data-ai-style="cinema_35mm">35 mm film</option>
+            <option value="cyberpunk" data-ai-style="cyberpunk">Siberpunk</option>
+            <option value="animation_3d" data-ai-style="animation_3d">3D animasyon</option>
+            <option value="documentary" data-ai-style="documentary">Belgesel</option>
+          </select>
         </div>
 
-        <div class="form-group" id="aiAudioToggleRow">
-          <div class="toggle-wrapper">
-            <input type="checkbox" id="chkAiIncludeAudio" class="toggle-input" checked>
-            <label for="chkAiIncludeAudio" class="toggle-label"></label>
-            <span class="toggle-text">🔊 Ses Katmanı (<code>audio:</code>) Ekle</span>
-          </div>
+        <label class="anahtar" id="aiAudioToggleRow">
+          <span>Ses tarifi ekle</span>
+          <input type="checkbox" id="chkAiIncludeAudio" checked>
+        </label>
+
+        <div class="uyari" id="aiCeviriHatasi" role="alert" hidden>
+          <svg class="ikon" aria-hidden="true"><use href="#ik-uyari"></use></svg>
+          <span id="aiCeviriHataMetni"></span>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-secondary" id="btnCancelAiPromptModal">Vazgeç</button>
-        <button type="button" class="btn-primary-generate" id="btnConfirmAiEnhance">
-          <span id="btnConfirmAiEnhanceText">✨ Dönüştür ve Uygula</span>
+        <button type="button" class="dugme" id="btnCancelAiPromptModal">Vazgeç</button>
+        <button type="button" class="dugme dugme-acik" id="btnConfirmAiEnhance">
+          <span class="doner" id="aiCeviriDoner" hidden></span>
+          <span id="btnConfirmAiEnhanceText">Çevir</span>
         </button>
       </div>
     </div>

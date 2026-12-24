@@ -5,8 +5,10 @@ test_series_backend.py: Faz 2 REST API & Z-Image-Turbo Storyboard entegrasyon te
 """
 
 import json
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -21,6 +23,19 @@ try:  # birleşik index.html / uygulama betikleri / style.css (bkz. tests/_studi
     from tests import _studio_kaynak as kaynak
 except ImportError:  # unittest discover -s tests
     import _studio_kaynak as kaynak
+
+
+# Mini dizi masası yalnız gerçek düğümle çizer: taklit sayfada onun düğümlerine eksik işlevler eklenir, ekran da sınanır
+DIZI_DUGUMU = r"""
+const diziDugumu = (d) => {
+  const alt = new Map();        // aynı seçici hep aynı alt düğümü verir
+  const bul = (secici) => { if (!alt.has(secici)) alt.set(secici, diziDugumu(makeEl())); return alt.get(secici); };
+  Object.assign(d, { toggleAttribute() {}, contains() { return false; }, querySelector: bul, getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }) });
+  d.style.setProperty = () => {};
+  return d;
+};
+for (const [id, d] of elements) if (/^(dizi|series)/.test(id)) diziDugumu(d);
+"""
 
 
 def _req(url: str, method: str = "GET", payload: dict | None = None) -> tuple[int, dict]:
@@ -349,26 +364,37 @@ PROMPT: One continuous shot with no cuts, no edits and no transitions, tracking 
         self.assertLessEqual(len(series_auto_js.splitlines()), 250, f"series_auto.js sınırı aşıldı: {len(series_auto_js.splitlines())}")
         self.assertLessEqual(len(clip_js.splitlines()), 250, f"clipboard_upload.js sınırı aşıldı: {len(clip_js.splitlines())}")
         self.assertLessEqual(len(series_css.splitlines()), 550, f"series.css sınırı aşıldı: {len(series_css.splitlines())}")
-        self.assertIn("series.css?v=20261220_0315", html)
-        self.assertIn("clipboard_upload.js?v=20261126_0125", html)
-        self.assertIn("series.js?v=20261220_0315", html)
-        self.assertIn("series_auto.js?v=20261126_0125", html)
+        for parca in sorted(Path("studio/js").glob("30_dizi_*.js")):
+            self.assertLessEqual(len(parca.read_text(encoding="utf-8").splitlines()), 500, f"{parca.name} sınırı aşıldı")
+        # Damga her arayüz değişikliğinde yükselir: sabit değer değil, yeni tasarımdan eski olmaması aranır
+        dizi_betikleri = [f"js/{p.name}" for p in sorted(Path("studio/js").glob("30_dizi_*.js"))] + [p.name for p in sorted(Path("studio").glob("series*.js"))]
+        self.assertGreaterEqual(len(dizi_betikleri), 12)
+        for dosya, en_eski in (("series.css", "20261223_0000"), ("clipboard_upload.js", "20261126_0125"), *((b, "20261223_0000") for b in dizi_betikleri)):
+            damga = re.search('"' + re.escape(dosya) + r'\?v=(\d{8}_\d{4})"', html)
+            self.assertIsNotNone(damga, f"{dosya}: sayfada yok ya da sürüm damgası yok")
+            self.assertGreaterEqual(damga.group(1), en_eski, dosya)
         self.assertIn('id="btnSubmodeMiniSeries"', html)
         self.assertIn('id="miniSeriesContainer"', html)
         self.assertIn('id="btnSeriesAutoSetup"', html)
         self.assertIn('id="seriesAutoSetupModal"', html)
         self.assertIn('id="btnSeriesDeleteEpisode"', html)
+        # Karaktere ses, replik, seslendirme ve dudak senkronu bu ekrandan yapılır
+        for kimlik in ("btnDiziSesVer", "diziSesModal", "diziReplikler", "btnDiziReplikEkle", "diziSahneDudak", "diziDudak", "btnDiziSeslendir", "btnDiziSesDurdur"):
+            self.assertIn(f'id="{kimlik}"', html, f"seslendirme denetimi eksik: {kimlik}")
 
         all_css = style_css + "\n" + series_css
-        for cls in (
-            ".studio-select", ".checkbox-inline", ".form-group", ".form-label",
-            ".btn-modal-cancel", ".btn-modal-primary", ".badge-accent", ".badge-neutral",
-            ".vt-paste-zone", ".vt-paste-flash", ".btn-paste-mini", ".btn-paste-clipboard", ".upload-mini-thumb",
-            ".series-cast-form", ".series-cast-desc-tr", ".sb-tr-ozet", ".series-ep-title-row",
-            ".series-auto-hint", ".btn-tr-translate", ".series-ep-video-box",
-            "#seriesNewModal .modal-body", "#seriesAutoSetupModal .modal-body", "#seriesCastIdentity",
-        ):
+        for cls in (".vt-paste-zone", ".vt-paste-flash", ".upload-mini-thumb"):
             self.assertIn(cls, all_css, f"CSS tanımı eksik: {cls}")
+        # Mini dizi ekranının kullandığı her sınıfın bir CSS tanımı vardır
+        tanimli = set(re.findall(r"\.([A-Za-z_][\w-]*)", re.sub(r"/\*.*?\*/", "", all_css, flags=re.S)))
+        dizi_kaynaklari = [
+            *Path("studio/partials").glob("modal_dizi_*.html"), Path("studio/partials/kurgu_mini_dizi.html"),
+            *Path("studio/js").glob("30_dizi_*.js"), *Path("studio").glob("series*.js"),
+        ]
+        for kaynak_dosya in dizi_kaynaklari:
+            for ham in re.findall(r'class="([^"]*)"', kaynak_dosya.read_text(encoding="utf-8")):
+                for cls in re.findall(r"(?<!\S)[A-Za-z_][\w-]*(?!\S)", re.sub(r"\$\{[^}]*\}", " ", ham)):
+                    self.assertIn(cls, tanimli, f"{kaynak_dosya.name}: CSS tanımı eksik: .{cls}")
 
         node = shutil.which("node")
         if not node:
@@ -425,19 +451,27 @@ function makeEl(id = '', tag = 'div', attrs = {}) {
   node.classList = createClassList(node);
   return node;
 }
-let m; const re = /\bid="([^"]+)"/g;
+// Kimliği olan her etiket, sınıfı ve data-* değerleriyle: çalışma alanı düğmeleri ve bölmeleri bunlarla bulunur
+let m; const re = /<\w+\b[^>]*?\sid="([^"]+)"[^>]*>/g;
 while ((m = re.exec(html)) !== null) {
   const el = makeEl(m[1]);
+  el.className = (m[0].match(/\sclass="([^"]*)"/) || [])[1] || '';
+  for (const [, ad, deger] of m[0].matchAll(/\sdata-([\w-]+)="([^"]*)"/g)) el.dataset[ad.replace(/-(\w)/g, (_, h) => h.toUpperCase())] = deger;
   if (m[1] === 'seriesEpSceneCount') el.value = '2';
   if (m[1] === 'seriesEpConnMode') el.value = 'storyboard';
   if (m[1] === 'chkSeriesTitleCard' || m[1] === 'chkSeriesIncludeAudio' || m[1] === 'chkSeriesSingleProcess' || m[1] === 'chkSeriesApprovalMode') el.checked = true;
   elements.set(m[1], el);
 }
+__DIZI_DUGUMU__
 const docListeners = {}, store = new Map();
 const document = {
   getElementById(id) { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); },
-  querySelector(sel) { return sel.startsWith('#') ? this.getElementById(sel.slice(1)) : makeEl(); },
-  querySelectorAll() { return []; },
+  querySelector(sel) { return sel.startsWith('#') ? this.getElementById(sel.slice(1)) : (this.querySelectorAll(sel)[0] || makeEl()); },
+  querySelectorAll(sel) {
+    const [, sinif, veri, deger] = sel.match(/^\.([\w-]+)(?:\[data-([\w-]+)(?:="([^"]*)")?\])?$/) || [];
+    if (!sinif) return [];
+    return [...elements.values()].filter(x => x.classList.contains(sinif) && (!veri || (veri in x.dataset && (deger === undefined || x.dataset[veri] === deger))));
+  },
   createElement(t) { return makeEl('', t); },
   addEventListener(t, fn) { (docListeners[t] = docListeners[t] || []).push(fn); },
   removeEventListener() {}, body: makeEl('body', 'body'), documentElement: makeEl('html', 'html'),
@@ -501,7 +535,12 @@ const sandbox = {
       seriesMock.episodes[0].scenes[body.scene_no - 1].hero_url = `/media/runs/series/sb_${body.scene_no}.png`;
       return { ok: true, json: async () => ({ success: true, series: seriesMock, image: { duration: 1.5, url: `/media/runs/series/sb_${body.scene_no}.png` } }) };
     }
+    if (url.startsWith('/api/film/takes')) {
+      const sahneler = seriesMock.episodes[0].scenes.map((s, i) => ({ sahne: i + 1, ad: s.name, kare: s.frames, baglanti: s.baglanti, istem: s.prompt, cekimler: [] }));
+      return { ok: true, json: async () => ({ success: true, film_id: seriesMock.episodes[0].film_id, baslik: 'Sisli Liman', ayarlar: { onayli_mod: true }, sahneler }) };
+    }
     if (url === '/api/series/episode/render') {
+      seriesMock.episodes[0].film_id = 'film_20261125_112000_aaaaaa';
       return { ok: true, json: async () => ({ success: true, film_id: 'film_20261125_112000_aaaaaa', series: seriesMock, message: 'Basladi' }) };
     }
     return { ok: true, json: async () => ({ success: true, ready: true, variants: { censored: { ready: true }, uncensored: { ready: true } } }) };
@@ -520,52 +559,73 @@ docListeners['DOMContentLoaded'].forEach(fn => fn());
   assert.strictEqual(document.getElementById('miniSeriesContainer').style.display, 'block');
   assert.strictEqual(document.getElementById('autoFilmContainer').style.display, 'none');
 
-  document.getElementById('btnSeriesAutoSetupEmpty').click();
-  assert.strictEqual(document.getElementById('seriesAutoSetupModal').style.display, 'flex');
-  document.getElementById('autoSetupStoryInput').value = 'İki dost gizli hazine arar.';
-  document.getElementById('btnConfirmAutoSetup').click();
+  // Boş hâlden hikâyeyle dizi kurma: sunucu metni "story" adıyla bekler
+  const $ = (id) => document.getElementById(id);
+  const yaz = (id, metin) => { $(id).value = metin; $(id).dispatchEvent({ type: 'input' }); };
+  const cagri = (yol) => calls.filter(c => c.url === yol);
+  assert.strictEqual($('seriesEmptyHint').hidden, false);
+  $('btnSeriesAutoSetupEmpty').click();
+  assert.strictEqual($('seriesAutoSetupModal').style.display, 'flex');
+  $('autoSetupStoryInput').value = 'İki dost gizli hazine arar.';
+  $('btnConfirmAutoSetup').click();
   await new Promise(r => setTimeout(r, 30));
-  assert(calls.some(c => c.url === '/api/series/blueprint'));
-  assert.strictEqual(document.getElementById('seriesWorkspaceBody').style.display, 'flex');
-  assert.strictEqual(document.getElementById('seriesEpisodePremise').value, 'Türkçe bölüm 1 açıklaması.');
+  assert.strictEqual(cagri('/api/series/blueprint')[0].body.story, 'İki dost gizli hazine arar.');
+  assert.strictEqual($('seriesAutoSetupModal').style.display, 'none');
+  assert.strictEqual($('seriesEmptyHint').hidden, true);
+  assert.strictEqual(($('seriesEpisodeTabs').innerHTML.match(/data-bolum=/g) || []).length, 2);
+  assert($('seriesEpisodeTabs').innerHTML.includes('İlk İpucu'));
+  assert.strictEqual($('seriesEpisodePremise').value, 'Türkçe bölüm 1 açıklaması.');
 
-  document.getElementById('btnSeriesDeleteEpisode').click();
+  $('btnSeriesDeleteEpisode').click();
   await new Promise(r => setTimeout(r, 30));
-  assert(calls.some(c => c.url === '/api/series/episode/delete'));
+  assert.strictEqual(cagri('/api/series/episode/delete').length, 1);
   assert.strictEqual(seriesMock.episodes.length, 1);
+  assert.strictEqual(($('seriesEpisodeTabs').innerHTML.match(/data-bolum=/g) || []).length, 1);
 
-  document.getElementById('seriesCastName').value = 'Kerem';
-  document.getElementById('seriesCastDescTr').value = 'Yorgun dedektif';
-  document.getElementById('seriesCastIdentity').value = 'Detective Kerem in coat';
-  document.getElementById('btnSeriesCastSave').click();
+  // Kadroya karakter: ad, not ve görünüş kayda gider
+  $('btnDiziKadroEkle').click();
+  yaz('seriesCastName', 'Kerem');
+  yaz('seriesCastDescTr', 'Yorgun dedektif');
+  yaz('seriesCastIdentity', 'Detective Kerem in coat');
+  $('btnSeriesCastSave').click();
   await new Promise(r => setTimeout(r, 30));
-  assert.strictEqual(document.getElementById('seriesCastCountBadge').textContent, '1 Varlık');
+  const kayit = cagri('/api/series/cast')[0].body;
+  assert.deepStrictEqual([kayit.name, kayit.description_tr, kayit.identity_en], ['Kerem', 'Yorgun dedektif', 'Detective Kerem in coat']);
+  assert.strictEqual($('seriesCastCountBadge').textContent, '1');
+  assert($('seriesCastGrid').innerHTML.includes('Kerem'));
 
-  document.getElementById('seriesEpisodePremise').value = 'Kerem limana gider';
-  document.getElementById('btnSeriesWriteScript').click();
+  $('diziSekmeBolumler').click();
+  yaz('seriesEpisodePremise', 'Kerem limana gider');
+  $('btnSeriesWriteScript').click();
   await new Promise(r => setTimeout(r, 40));
-  assert.strictEqual(document.getElementById('seriesScenesBoard').children.length, 2);
+  assert.strictEqual(cagri('/api/series/episode/script')[0].body.premise_tr, 'Kerem limana gider');
+  assert.strictEqual(($('seriesScenesBoard').querySelector('.serit-klipler').innerHTML.match(/data-sira="\d+"/g) || []).length, 2);
+  assert.strictEqual($('diziVideoIstemi').value, 'P1');
 
-  const firstCard = document.getElementById('seriesScenesBoard').children[0];
-  const footer = firstCard.children[firstCard.children.length - 1];
-  const trBtn = footer.children.find(x => x._className.includes('btn-tr-translate'));
-  assert(trBtn, 'TR -> EN butonu sahne kartında bulunamadı');
-  trBtn.click();
+  $('btnDiziCevir').click();
   await new Promise(r => setTimeout(r, 40));
   assert(calls.some(c => c.url === '/api/series/translate_prompt'));
+  assert.strictEqual($('diziVideoIstemi').value, 'English translated prompt');
 
-  document.getElementById('btnSeriesDrawAllStoryboards').click();
+  $('btnSeriesDrawAllStoryboards').click();
   await new Promise(r => setTimeout(r, 60));
-  assert.strictEqual(calls.filter(c => c.url === '/api/series/episode/storyboard').length, 2);
+  assert.deepStrictEqual(cagri('/api/series/episode/storyboard').map(c => c.body.scene_no), [1, 2]);
 
-  document.getElementById('btnSeriesRenderEpisode').click();
+  // Bölüm burada üretilir; film izlenir ve istenirse Film alanında açılır
+  $('btnSeriesRenderEpisode').click();
   await new Promise(r => setTimeout(r, 40));
-  assert.strictEqual(document.getElementById('autoFilmContainer').style.display, 'block');
-  assert.strictEqual(document.getElementById('miniSeriesContainer').style.display, 'none');
+  assert.strictEqual(cagri('/api/series/episode/render').length, 1);
+  assert.strictEqual(cagri('/api/series/episode/render')[0].body.approval_mode, true);
+  assert.strictEqual($('miniSeriesContainer').style.display, 'block');
   assert(calls.some(c => c.url.includes('film_id=film_20261125_112000_aaaaaa')));
+  $('btnDiziFilmde').click();
+  await new Promise(r => setTimeout(r, 40));
+  assert.strictEqual($('autoFilmContainer').style.display, 'block');
+  assert.strictEqual($('miniSeriesContainer').style.display, 'none');
+  process.exit(0);      // sayfanın düzenli sorguları süreci açık tutmasın
 })().catch(e => { console.error(e); process.exit(1); });
 """
-        p = subprocess.run([node, "-e", kaynak.node_betigi(smoke_js)], capture_output=True, text=True)
+        p = subprocess.run([node, "-e", kaynak.node_betigi(smoke_js.replace("__DIZI_DUGUMU__", DIZI_DUGUMU))], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, f"Mini Dizi DOM smoke hatası:\n{p.stderr}\n{p.stdout}")
 
     def test_06_http_blueprint_ep_delete_and_auto_tr_translate(self):
@@ -774,21 +834,19 @@ function makeEl(id = '', tag = 'div') {
 }
 let m; const re = /\bid="([^"]+)"/g;
 while ((m = re.exec(html)) !== null) elements.set(m[1], makeEl(m[1]));
+__DIZI_DUGUMU__
 
 const g = (id) => { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); };
 g('collageModal').style.display = 'none';
-g('characterModal').style.display = 'none';
 g('miniSeriesContainer').style.display = 'none';
-g('seriesWorkspaceBody').style.display = 'none';
 g('collageModal').appendChild(g('collageDropzone0'));
 g('collageModal').appendChild(g('collageDropzone1'));
 g('collageModal').appendChild(g('collageDropzone2'));
 g('collageModal').appendChild(g('collageDropzone3'));
-g('characterModal').appendChild(g('charFaceDropzone'));
-g('miniSeriesContainer').appendChild(g('seriesWorkspaceBody'));
-g('seriesWorkspaceBody').appendChild(g('seriesCastDropzone'));
+g('miniSeriesContainer').appendChild(g('diziPanelKayit'));
+g('diziPanelKayit').appendChild(g('seriesCastDropzone'));
 
-const docListeners = {}, store = new Map(), uploads = [];
+const docListeners = {}, store = new Map(), uploads = [], fotoIstekleri = [];
 const document = {
   activeElement: null,
   body: makeEl('body', 'body'), documentElement: makeEl('html', 'html'),
@@ -834,6 +892,7 @@ const sandbox = {
       uploads.push({ isJson, parsed });
       return { ok: true, json: async () => ({ success: true, path: `girdi/p_${idx}.png`, filepath: `girdi/p_${idx}.png`, preview_url: `/media/girdi/p_${idx}.png` }) };
     }
+    if (url === '/api/library/photo') fotoIstekleri.push(JSON.parse(opts.body));
     if (url === '/api/series') {
       return {
         ok: true,
@@ -865,7 +924,7 @@ const firePaste = (items) => {
   await new Promise(r => setTimeout(r, 30));
   assert.deepStrictEqual(
     [...sandbox.vtImageClipboard.getRegisteredZones()],
-    ['init', 'end', 'char_face', 'collage_0', 'collage_1', 'collage_2', 'collage_3', 'series_cast']
+    ['init', 'end', 'collage_0', 'collage_1', 'collage_2', 'collage_3', 'kutup_foto', 'series_cast']
   );
 
   // 1. Metin yapıştırma engellenmemeli
@@ -904,28 +963,146 @@ const firePaste = (items) => {
   assert.strictEqual(g('slotPreview2').style.display, 'block');
   g('collageModal').style.display = 'none';
 
-  // 6. Karakter modalı açıkken Ctrl+V -> char_face
-  g('characterModal').style.display = 'flex';
+  // 6. Karakter alanında Ctrl+V -> seçili açının fotoğrafı
+  vm.runInContext("vtAlan = 'karakter'; kutup.taslak.karakter = { ...kutupBos('karakter'), id: 'lena', kirli: false }; kutup.aci.karakter = 'yandan';", sandbox);
+  g('kutupYan').dispatchEvent({ type: 'mouseenter' });
   assert.strictEqual(firePaste([{ kind: 'file', type: 'image/png', getAsFile: () => new MockFile(['cf'], 'face.png') }]), true);
   await new Promise(r => setTimeout(r, 25));
   assert.strictEqual(uploads.length, 4);
-  assert.strictEqual(g('charFacePreviewImg').style.display, 'inline-block');
-  g('characterModal').style.display = 'none';
+  assert.deepStrictEqual(fotoIstekleri, [{ koleksiyon: 'karakter', id: 'lena', aci: 'yandan', yol: 'girdi/p_4.png' }]);
+  g('kutupYan').dispatchEvent({ type: 'mouseleave' });
+  vm.runInContext("vtAlan = 'dizi'", sandbox);
 
-  // 7. Mini Dizi Stüdyosu içinde odaklıyken Ctrl+V -> series_cast
+  // 7. Mini dizide yeni kadro kaydı açık, görsel alanı odaktayken Ctrl+V -> series_cast
   g('miniSeriesContainer').style.display = 'block';
-  g('seriesWorkspaceBody').style.display = 'flex';
+  g('btnDiziKadroEkle').click();
+  assert.strictEqual(g('seriesCastPreviewImg').style.display, 'none');
   g('seriesCastDropzone').focus();
   assert.strictEqual(firePaste([{ kind: 'file', type: 'image/png', getAsFile: () => new MockFile(['sc'], 'cast.png') }]), true);
   await new Promise(r => setTimeout(r, 25));
   assert.strictEqual(uploads.length, 5);
-  assert.strictEqual(uploads[4].isJson, true);
+  assert.strictEqual(uploads[4].parsed.file.name, 'cast.png');
   assert.strictEqual(g('seriesCastPreviewImg').style.display, 'inline-block');
+  assert(g('seriesCastPreviewImg').src.startsWith('/media/girdi/p_5.png'));
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
 """
-        p = subprocess.run([node, "-e", kaynak.node_betigi(paste_smoke_js)], capture_output=True, text=True)
+        p = subprocess.run([node, "-e", kaynak.node_betigi(paste_smoke_js.replace("__DIZI_DUGUMU__", DIZI_DUGUMU))], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, f"Pano/Ctrl+V DOM testi hatası:\n{p.stderr}\n{p.stdout}")
+
+    def test_08_episode_render_progress_and_resume(self):
+        _, created = _req(f"{self.base}/api/series/create", "POST", {"title": "Resume Dizi"})
+        sid = created["series"]["series_id"]
+        _req(
+            f"{self.base}/api/series/update",
+            "POST",
+            {
+                "series_id": sid,
+                "episode_no": 1,
+                "scenes": [
+                    {"name": "S1", "baglanti": "metin", "frames": 209, "prompt": "Scene one English prompt"},
+                    {"name": "S2", "baglanti": "kesme", "frames": 209, "prompt": "Scene two English prompt"},
+                    {"name": "S3", "baglanti": "kesme", "frames": 209, "prompt": "Scene three English prompt"},
+                ],
+            },
+        )
+        old_film_id = "film_20261221_100000_aabbcc"
+        old_dir = self.film_dir / old_film_id
+        for sno in (1, 2):
+            sd = old_dir / f"sahne_{sno}"
+            sd.mkdir(parents=True, exist_ok=True)
+            (sd / "video.avi").write_bytes(b"RIFF" + b"\x00" * 120000)
+        (old_dir / "film_durum.json").write_text(
+            json.dumps({"film_id": old_film_id, "durum": "durduruldu", "toplam_sahne": 3}),
+            encoding="utf-8",
+        )
+        ser = srv.series_manager.get_series(self.series_dir, sid)
+        ser["episodes"][0]["film_id"] = old_film_id
+        srv.series_manager.save_series(self.series_dir, ser)
+
+        code, got = _req(f"{self.base}/api/series/{sid}")
+        self.assertEqual(code, 200)
+        prog = got["series"]["episodes"][0]["render_progress"]
+        self.assertTrue(prog["can_resume"])
+        self.assertEqual(prog["done_count"], 2)
+        self.assertEqual(prog["total_count"], 3)
+        self.assertEqual(prog["next_scene"], 3)
+
+        launched = {}
+
+        def _fake_launch(senaryo, film_id=None):
+            launched["film_id"] = film_id
+            launched["count"] = len(senaryo["sahneler"])
+            return film_id or "film_new"
+
+        with mock.patch.object(srv, "_launch_film_job", side_effect=_fake_launch), \
+             mock.patch.object(srv, "_active_film_thread", None):
+            code, res = _req(
+                f"{self.base}/api/series/episode/render",
+                "POST",
+                {"series_id": sid, "episode_no": 1, "resume": True, "approval_mode": True},
+            )
+        self.assertEqual(code, 200, res)
+        self.assertTrue(res["resumed"])
+        self.assertEqual(res["film_id"], old_film_id)
+        self.assertEqual(launched["film_id"], old_film_id)
+        self.assertEqual(launched["count"], 3)
+        self.assertIn("2/3", res["message"])
+
+    def test_09_series_delete_cleans_film_jobs_and_hard_reset(self):
+        _, created = _req(f"{self.base}/api/series/create", "POST", {"title": "Silinecek Dizi"})
+        sid = created["series"]["series_id"]
+        fid1 = "film_20261221_110000_111111"
+        fid2 = "film_20261221_120000_222222"
+        other_fid = "film_20261221_130000_999999"
+        for fid in (fid1, fid2, other_fid):
+            (self.film_dir / fid).mkdir(parents=True, exist_ok=True)
+            (self.film_dir / fid / "video.avi").write_bytes(b"RIFF" + b"\x00" * 2048)
+
+        ser = srv.series_manager.get_series(self.series_dir, sid)
+        ser["episodes"][0]["film_id"] = fid2
+        ser["episodes"][0]["film_ids"] = [fid1, fid2]
+        srv.series_manager.save_series(self.series_dir, ser)
+
+        # Keep a user file in girdi/ to ensure hard reset never touches it
+        user_ref = self.girdi / "user_ref.png"
+        user_ref.write_bytes(b"PNG_USER")
+
+        code, del_res = _req(f"{self.base}/api/series/delete", "POST", {"series_id": sid})
+        self.assertEqual(code, 200, del_res)
+        self.assertEqual(del_res["deleted_films"], 2)
+        self.assertFalse((self.series_dir / sid).exists())
+        self.assertFalse((self.film_dir / fid1).exists())
+        self.assertFalse((self.film_dir / fid2).exists())
+        self.assertTrue((self.film_dir / other_fid).exists())
+
+        code_bad, _ = _req(f"{self.base}/api/series/hard_reset", "POST", {"confirm": "NO"})
+        self.assertEqual(code_bad, 400)
+        self.assertTrue((self.film_dir / other_fid).exists())
+
+        # Gallery items directly under runs/ and lip sync go too; the backup folder and other files stay
+        for ad in ("20261220_209kare", "yedek", "lipsync/lip_1"):
+            (self.runs / ad).mkdir(parents=True)
+            (self.runs / ad / "video.avi").write_bytes(b"RIFF" + b"\x00" * 2048)
+        (self.runs / "olaylar.txt").write_text("x", encoding="utf-8")
+        with mock.patch.object(srv, "RUNS_DIR", self.runs), \
+             mock.patch.object(srv, "JOBS_DIR", self.runs / "studio_jobs"), \
+             mock.patch.object(srv, "MCP_JOBS_DIR", self.runs / "mcp_jobs"), \
+             mock.patch.object(srv, "MONTAJ_DIR", self.runs / "montaj"), \
+             mock.patch.object(srv, "ENHANCE_DIR", self.runs / "enhanced"), \
+             mock.patch.object(srv, "QUEUE_FILE", self.runs / "queue.json"):
+            code_hr, hr_res = _req(f"{self.base}/api/series/hard_reset", "POST", {"confirm": "HARD_RESET"})
+        self.assertEqual((code_hr, hr_res["kalan"]), (200, 0), hr_res)
+        self.assertEqual([(self.runs / ad).exists() for ad in ("20261220_209kare", "lipsync/lip_1", "yedek/video.avi", "olaylar.txt")], [False, False, True, True])
+        self.assertFalse((self.film_dir / other_fid).exists())
+        if sys.platform == "win32":     # an open video stays, the rest goes, and the page hears about it
+            for ad in ("film_acik", "film_kapali"):
+                (self.film_dir / ad).mkdir()
+                (self.film_dir / ad / "video.avi").write_bytes(b"RIFF")
+            with open(self.film_dir / "film_acik" / "video.avi", "rb"):
+                _, hr_res = _req(f"{self.base}/api/series/hard_reset", "POST", {"confirm": "HARD_RESET"})
+            self.assertEqual((hr_res["kalan"], [p.name for p in self.film_dir.iterdir()]), (1, ["film_acik"]))
+        self.assertTrue(user_ref.is_file(), "girdi/ klasöründeki kullanıcı dosyası korunmalıdır!")
 
 
 if __name__ == "__main__":

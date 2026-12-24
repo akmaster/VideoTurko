@@ -1,43 +1,43 @@
+  <!-- Karakter ekle (js/19_karakter.js) -->
   <div class="modal-overlay" id="characterModal" style="display: none;">
-    <div class="modal-content modal-content-sm">
+    <form class="modal-content modal-content-sm" id="charForm" novalidate>
       <div class="modal-header">
-        <h3 id="charModalTitle">Yeni Sabit Karakter Ekle</h3>
-        <button type="button" class="btn-modal-close" id="btnCloseCharModal">✕</button>
+        <h2 id="charModalTitle">Karakter ekle</h2>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnCloseCharModal" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
       </div>
       <div class="modal-body">
-        <form id="charForm" onsubmit="return false;">
-          <input type="hidden" id="charIdInput">
-          <div class="form-group">
-            <label class="form-label">Karakter Adı:</label>
-            <input type="text" id="charNameInput" class="studio-input" placeholder="Örn: Kaptan Demir, Başmühendis..." required>
+        <input type="hidden" id="charIdInput">
+        <div class="alan">
+          <label class="alan-etiket" for="charNameInput">Ad</label>
+          <input type="text" class="girdi" id="charNameInput" placeholder="Kaptan Demir" maxlength="60" autocomplete="off">
+        </div>
+        <div class="alan">
+          <label class="alan-etiket" for="charRoleInput">Rol</label>
+          <input type="text" class="girdi" id="charRoleInput" placeholder="Gemi kaptanı" maxlength="60" autocomplete="off">
+        </div>
+        <div class="alan">
+          <label class="alan-etiket" for="charDescInput">Not</label>
+          <input type="text" class="girdi" id="charDescInput" placeholder="Yalnız size görünür" autocomplete="off">
+        </div>
+        <div class="alan">
+          <label class="alan-etiket" for="charPromptSnippetInput">Görünüş (İngilizce)</label>
+          <textarea class="girdi" id="charPromptSnippetInput" rows="3" placeholder="a 40-year-old sea captain with a grey beard, dark blue wool coat"></textarea>
+          <p class="alan-ipucu">Seçince görünüş tarifi isteme eklenir.</p>
+        </div>
+        <div class="alan">
+          <span class="alan-etiket">Yüz görseli</span>
+          <div class="yuz-alani vt-paste-zone" id="charFaceDropzone" tabindex="0" role="group" aria-label="Yüz görseli">
+            <input type="file" id="charFaceFileInput" accept="image/png,image/jpeg,image/webp" hidden>
+            <img id="charFacePreviewImg" class="upload-mini-thumb" alt="Seçilen yüz" style="display: none;">
+            <span class="yuz-adi" id="charFaceName"></span>
+            <button type="button" class="dugme dugme-dar" id="btnSelectCharFace">Görsel seç</button>
+            <button type="button" class="dugme dugme-dar" id="btnPasteCharFace">Yapıştır</button>
           </div>
-          <div class="form-group">
-            <label class="form-label">Rol & Ünvan:</label>
-            <input type="text" id="charRoleInput" class="studio-input" placeholder="Örn: Kaşif, Pilot, Araştırmacı...">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Kısa Açıklama:</label>
-            <input type="text" id="charDescInput" class="studio-input" placeholder="Örn: 40 yaşlarında, gözlüklü, samimi tebessümlü">
-          </div>
-          <div class="form-group">
-            <label class="form-label">İstem Parçacığı (Prompt Snippet - İngilizce):</label>
-            <textarea id="charPromptSnippetInput" class="studio-textarea" rows="3" placeholder="Örn: A friendly 40-year-old Turkish software engineer wearing stylish glasses..."></textarea>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Yüz/Aktör Görseli (Opsiyonel):</label>
-            <div class="char-face-uploader vt-paste-zone" id="charFaceDropzone" tabindex="0">
-              <input type="file" id="charFaceFileInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
-              <button type="button" class="btn-secondary" id="btnSelectCharFace">Görsel Seç</button>
-              <button type="button" class="btn-tool btn-paste-clipboard" id="btnPasteCharFace" title="Panodaki resmi yapıştır (Ctrl+V)">📋 Panodan (Ctrl+V)</button>
-              <img id="charFacePreviewImg" class="upload-mini-thumb" style="display:none;" alt="Karakter Önizleme">
-              <span id="charFaceName" class="file-name-hint">Görsel seçin, sürükleyin veya Ctrl+V</span>
-            </div>
-          </div>
-        </form>
+        </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-secondary" id="btnCancelCharModal">Vazgeç</button>
-        <button type="button" class="btn-primary-generate" id="btnSaveCharacter">Kaydet</button>
+        <button type="button" class="dugme" id="btnCancelCharModal">Vazgeç</button>
+        <button type="submit" class="dugme dugme-acik" id="btnSaveCharacter">Kaydet</button>
       </div>
-    </div>
+    </form>
   </div>

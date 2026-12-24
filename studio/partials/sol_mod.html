@@ -1,0 +1,17 @@
+<!-- Üret: video mu fotoğraf mı; fotoğrafta hangi model -->
+<div class="bolum uret-tur">
+  <div class="bolutlu bolutlu-buyuk" role="group" aria-label="Ne üretilecek">
+    <button type="button" id="btnModeVideo" class="active" data-mode="video">Video</button>
+    <button type="button" id="btnModePhoto" data-mode="photo">Fotoğraf</button>
+  </div>
+  <div class="ayar yalniz-foto" id="cardZImageSettings">
+    <label class="ayar-ad" for="photoEngineSelect">Model</label>
+    <select id="photoEngineSelect" class="secim">
+      <option value="z_image_turbo" selected>Z-Image-Turbo (hızlı)</option>
+      <option value="qwen_edit">Qwen-Image-Edit 2509 (birden çok kişi)</option>
+      <option value="qwen_edit_2511">Qwen-Image-Edit 2511 (yüzü en iyi korur)</option>
+      <option value="realvis_xl">RealVisXL 5.0 (gerçekçi fotoğraf)</option>
+      <option value="minimax_h3">MiniMax H3 (videodan kare)</option>
+    </select>
+  </div>
+</div>

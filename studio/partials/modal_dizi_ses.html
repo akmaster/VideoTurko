@@ -1,0 +1,61 @@
+  <!-- Karakterin sesi (js/30_dizi_ses_karakter.js) -->
+  <div class="modal-overlay" id="diziSesModal" style="display: none;">
+    <div class="modal-content modal-content-sm">
+      <div class="modal-header">
+        <h2>Karakterin sesi</h2>
+        <span class="dizi-ses-kim" id="diziSesKarakter"></span>
+        <button type="button" class="dugme dugme-sessiz dugme-simge" data-pencere-kapat id="btnDiziSesKapat" aria-label="Pencereyi kapat"><svg class="ikon" aria-hidden="true"><use href="#ik-kapat"></use></svg></button>
+      </div>
+      <div class="modal-body dizi-pencere">
+        <div class="alan">
+          <span class="alan-etiket" id="diziSesMotorAdi">Ses modeli</span>
+          <div class="bolutlu" role="group" aria-labelledby="diziSesMotorAdi" data-ses-alan="motor">
+            <button type="button" value="chatterbox">Duygulu (Chatterbox)</button><button type="button" value="mms">Tekdüze ve hızlı (MMS)</button>
+          </div>
+          <p class="alan-ipucu" id="diziSesMotorNotu" hidden></p>
+        </div>
+        <div class="alan-yan">
+          <div class="alan">
+            <span class="alan-etiket" id="diziSesDilAdi">Dil</span>
+            <div class="bolutlu" role="group" aria-labelledby="diziSesDilAdi" data-ses-alan="dil">
+              <button type="button" value="tr">Türkçe</button><button type="button" value="en">İngilizce</button>
+            </div>
+          </div>
+          <div class="alan">
+            <span class="alan-etiket" id="diziSesTonAdi">Ses tonu</span>
+            <div class="bolutlu" role="group" aria-labelledby="diziSesTonAdi" data-ses-alan="perde">
+              <button type="button" value="dogal">Doğal</button><button type="button" value="kalin">Kalın</button><button type="button" value="ince">İnce</button>
+            </div>
+          </div>
+        </div>
+        <div class="alan">
+          <span class="alan-etiket" id="diziSesDuyguAdi">Duygu</span>
+          <div class="bolutlu" role="group" aria-labelledby="diziSesDuyguAdi" data-ses-alan="duygu">
+            <button type="button" value="0.3">Sakin</button><button type="button" value="0.5">Doğal</button><button type="button" value="0.8">Yoğun</button>
+          </div>
+        </div>
+        <div class="alan" id="diziSesOrnekBolumu">
+          <div class="bolum-bas"><span class="alan-etiket">Ses örneği ekle</span><button type="button" class="dugme dugme-sessiz dugme-dar" id="btnDiziSesOrnekCikar" hidden>Örneği çıkar</button></div>
+          <div class="yukleme dizi-ses-ornek" id="diziSesOrnekAlani" role="button" tabindex="0" aria-label="Ses örneği seç">
+            <input type="file" id="diziSesOrnekDosya" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac" hidden>
+            <span id="diziSesOrnekAdi">Ses dosyası seçin ya da buraya bırakın</span>
+          </div>
+          <p class="alan-ipucu">Karakter bu sese benzer bir sesle konuşur. Yaklaşık 10 saniyelik, arka planı sessiz bir kayıt yeterlidir.</p>
+          <label class="kutu" id="diziSesIzinAlani" hidden><input type="checkbox" id="diziSesIzin"><span>Bu ses bana ait ya da sahibinden izin aldım</span></label>
+        </div>
+        <div class="alan">
+          <label class="alan-etiket" for="diziSesCumle">Deneme cümlesi</label>
+          <textarea class="girdi" id="diziSesCumle" rows="2" maxlength="400"></textarea>
+          <div class="arac">
+            <button type="button" class="dugme" id="btnDiziSesDene"><svg class="ikon" aria-hidden="true"><use href="#ik-oynat"></use></svg><span>Dinle</span></button>
+            <span class="dizi-ses-durumu" id="diziSesDurumu" role="status"></span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="dugme dugme-sessiz dizi-ayak-sol" id="btnDiziSesKaldir" hidden>Sesi kaldır</button>
+        <button type="button" class="dugme" id="btnDiziSesVazgec">Vazgeç</button>
+        <button type="button" class="dugme dugme-acik" id="btnDiziSesKaydet">Kaydet</button>
+      </div>
+    </div>
+  </div>
